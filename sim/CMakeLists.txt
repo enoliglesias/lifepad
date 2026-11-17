@@ -32,3 +32,4 @@ add_subdirectory(../core core)
 
 add_executable(lifepad_sim main.c)
 target_link_libraries(lifepad_sim PRIVATE lifepad_ui SDL2::SDL2-static)
+lifepad_warnings(lifepad_sim)
