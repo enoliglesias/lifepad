@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lifepad Screen Sketches</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0c0d10; --surface: #17191e; --surface-2: #22252c; --line: #30343d;
+  --text: #f4f6f8; --text-2: #a5adb9; --accent: #f0b94d; --on-accent: #1a1408; --danger: #ec7a70;
+  --gain: #4ade80; --loss: #f87171;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #050608; color: var(--text); font-family: Montserrat, system-ui, sans-serif; padding: 32px 24px 80px; }
+header, .doc { max-width: 1000px; }
+header h1 { margin: 0 0 8px; font-size: 28px; font-weight: 800; }
+header p, figcaption p, .doc p, .doc li { color: var(--text-2); font-size: 14px; line-height: 1.55; margin: 4px 0; }
+.doc b, figcaption b { color: var(--text); }
+section { margin: 44px 0; }
+section > h2 { font-size: 20px; font-weight: 800; margin: 0 0 16px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.doc h3 { font-size: 16px; margin: 22px 0 6px; }
+table.ref { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.ref th, table.ref td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.45; }
+table.ref th { color: var(--text-2); font-weight: 700; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+table.ref td:first-child { font-weight: 700; white-space: nowrap; }
+table.ref td { color: var(--text-2); } table.ref td:first-child { color: var(--text); }
+code { font-size: 13px; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+.row { display: flex; flex-wrap: wrap; gap: 32px; }
+figure { margin: 0; width: 480px; max-width: 100%; }
+figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
+.screen { width: 480px; height: 480px; position: relative; overflow: hidden; background: var(--bg); box-shadow: 0 0 0 1px #262a31; user-select: none; -webkit-user-select: none; }
+.live { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--on-accent); background: var(--accent); border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: 2px; }
+
+/* ---------- Player panels ---------- */
+.panel { position: absolute; border-radius: 18px; overflow: hidden; }
+.panel .in { position: absolute; inset: 0; }
+.panel.r180 .in { transform: rotate(180deg); }
+.panel.active::after { content: ""; position: absolute; inset: 0; border-radius: 18px; box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px rgba(0,0,0,.3); pointer-events: none; z-index: 3; }
+.panel.flash::after { content: ""; position: absolute; inset: 0; border-radius: 18px; animation: flash 1s ease-out 2; z-index: 3; pointer-events: none; }
+@keyframes flash { 0% { background: rgba(255,255,255,.35); } 100% { background: rgba(255,255,255,0); } }
+.half { position: absolute; top: 0; bottom: 0; width: 50%; cursor: pointer; z-index: 1; }
+/* The minus half is a muted tone of the player's color so the two zones read apart at a glance. */
+.half.minus { left: 0; background: rgba(0,0,0,.2); } .half.plus { right: 0; }
+.half.minus:active { background: rgba(0,0,0,.06); } .half.plus:active { background: rgba(255,255,255,.12); }
+.badges { position: absolute; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; pointer-events: none; z-index: 1; color: var(--accent); filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
+.badges svg { display: block; }
+.sym { position: absolute; font-weight: 500; color: rgba(255,255,255,.72); pointer-events: none; line-height: 1; z-index: 1; }
+.life { position: absolute; left: 0; right: 0; text-align: center; font-weight: 800; line-height: 1; letter-spacing: -2px; pointer-events: none; z-index: 1; }
+.name { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); height: 36px; padding: 0 14px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; background: rgba(0,0,0,.2); white-space: nowrap; z-index: 2; }
+.name.active { background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.name .ico { width: 15px; height: 15px; }
+.delta { position: absolute; height: 28px; padding: 0 11px; border-radius: 14px; background: #000; font-size: 17px; font-weight: 800; display: none; align-items: center; pointer-events: none; z-index: 2; }
+.delta.show { display: flex; } .delta.up { color: var(--gain); } .delta.down { color: var(--loss); }
+.chips { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 6px; justify-content: center; z-index: 2; pointer-events: none; }
+.chip { height: 30px; border-radius: 15px; background: rgba(0,0,0,.25); display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: auto; cursor: pointer; }
+.chip .sep { width: 4px; }
+.chip .lethal { color: var(--loss); }
+.dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255,255,255,.85); display: inline-block; flex: none; }
+.ico { width: 14px; height: 14px; flex: none; }
+.pick { position: absolute; inset: 0; background: rgba(0,0,0,.78); display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; z-index: 4; cursor: pointer; font-size: 16px; font-weight: 800; }
+.pick svg { color: var(--accent); }
+
+.quad .life { top: 70px; font-size: 84px; }
+.quad .badges { top: 48px; } .quad .badges svg { height: 32px; width: auto; }
+.quad .sym { top: 96px; font-size: 36px; } .quad .sym.s-minus { left: 16px; } .quad .sym.s-plus { right: 16px; }
+.quad .delta { top: 160px; left: 50%; transform: translateX(-50%); }
+/* Centered names in wide panels would sit under the hub, so they go to the outer corner. */
+.wide .name { left: 16px; transform: none; }
+.wide .life { top: 62px; font-size: 120px; }
+.wide .badges { left: auto; right: 18px; top: 12px; } .wide .badges svg { height: 40px; width: auto; }
+.wide .sym { top: 96px; font-size: 48px; } .wide .sym.s-minus { left: 34px; } .wide .sym.s-plus { right: 34px; }
+.wide .delta { top: 108px; left: calc(50% + 100px); }
+.tall .half { width: auto; left: 0; right: 0; height: 50%; }
+.tall .half.plus { top: 0; bottom: auto; } .tall .half.minus { top: auto; bottom: 0; }
+.tall .life { top: 188px; font-size: 104px; }
+.tall .badges { top: 52px; } .tall .badges svg { height: 32px; width: auto; }
+.tall .sym { left: 0; right: 0; text-align: center; font-size: 48px; } .tall .sym.s-plus { top: 92px; } .tall .sym.s-minus { top: 342px; }
+.tall .delta { top: 300px; left: 50%; transform: translateX(-50%); }
+
+.hub { position: absolute; left: 204px; top: 204px; width: 72px; height: 72px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); display: grid; place-items: center; text-align: center; z-index: 5; cursor: pointer; }
+.hub:active { background: var(--surface-2); }
+.hub small { display: block; font-size: 10px; font-weight: 700; color: var(--text-2); letter-spacing: 1px; }
+.hub b { font-size: 26px; font-weight: 800; line-height: 1; }
+.toast { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--bg); font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 16px; z-index: 9; white-space: nowrap; }
+
+/* ---------- Menus ---------- */
+.page { position: relative; width: 480px; height: 480px; padding: 40px 40px 0; display: flex; flex-direction: column; gap: 14px; }
+.page.sub { padding-top: 24px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 3px; color: var(--text-2); }
+.title { font-size: 34px; font-weight: 800; margin: -10px 0 0; display: flex; align-items: center; gap: 12px; }
+.label { font-size: 13px; font-weight: 600; color: var(--text-2); margin-bottom: -6px; }
+.hint { position: absolute; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.hint.down { bottom: 10px; } .hint.down::after { content: " \25BE"; }
+.hint.up { top: 10px; } .hint.up::before { content: "\25B4 "; }
+.cards { display: flex; gap: 12px; }
+.card { flex: 1; background: var(--surface); border: 2px solid var(--line); border-radius: 14px; padding: 12px 16px; cursor: pointer; }
+.card b { display: block; font-size: 18px; font-weight: 800; }
+.card span { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.card.sel { border-color: var(--accent); background: var(--surface-2); }
+.resume { display: flex; align-items: center; gap: 14px; background: var(--surface-2); border-radius: 14px; padding: 0 16px; height: 60px; }
+.resume .grow { flex: 1; font-weight: 800; font-size: 16px; }
+.resume .grow span { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.resume .go { background: var(--accent); color: var(--on-accent); border-radius: 12px; padding: 10px 14px; font-weight: 800; font-size: 14px; }
+.circles { display: flex; gap: 12px; }
+.circ { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2px solid var(--line); font-size: 24px; font-weight: 800; cursor: pointer; flex: none; }
+.circ.sel { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.circ.off { opacity: .4; pointer-events: none; }
+.primary { height: 60px; border-radius: 14px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: 18px; font-weight: 800; cursor: pointer; }
+.secondary { height: 60px; border-radius: 14px; background: var(--surface-2); display: grid; place-items: center; font-size: 16px; font-weight: 700; cursor: pointer; }
+.dice-row { display: flex; gap: 8px; }
+.die { flex: 1; height: 56px; border-radius: 14px; background: var(--surface); border: 2px solid var(--line); display: grid; place-items: center; font-weight: 800; font-size: 17px; cursor: pointer; }
+.die.sel { border-color: var(--accent); background: var(--surface-2); color: var(--accent); }
+.roll-row { display: flex; align-items: center; gap: 12px; }
+.roll-row .circ { width: 56px; height: 56px; font-size: 26px; font-weight: 600; }
+.roll-row .count { width: 64px; text-align: center; font-size: 16px; font-weight: 700; }
+.roll-row .primary { flex: 1; height: 56px; }
+.stage { position: relative; height: 150px; border-radius: 14px; background: var(--surface); display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; }
+.stage svg { overflow: visible; }
+.stage .rolling { animation: roll .9s cubic-bezier(.2,.7,.3,1); }
+@keyframes roll { 0% { transform: rotate(0) scale(1); } 30% { transform: rotate(260deg) scale(.8); } 70% { transform: rotate(610deg) scale(1.08); } 100% { transform: rotate(720deg) scale(1); } }
+.stage .total { position: absolute; top: 8px; right: 10px; font-size: 12px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border-radius: 12px; padding: 4px 10px; }
+.stage .total b { color: var(--text); font-size: 15px; }
+.coin-wrap { flex: 1; display: grid; place-items: center; perspective: 800px; }
+.coin { width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f6d48b, #c08a2c 70%); color: #3a2706; display: grid; place-items: center; text-align: center; font-size: 32px; font-weight: 800; box-shadow: inset 0 0 0 10px rgba(0,0,0,.12); cursor: pointer; transition: transform .6s ease-out; }
+.coin small { display: block; font-size: 12px; letter-spacing: 2px; }
+.history { display: flex; gap: 6px; justify-content: center; margin-bottom: 40px; min-height: 30px; }
+.history .chip { background: var(--surface-2); cursor: default; }
+.rows { display: flex; flex-direction: column; gap: 8px; }
+.rowi { min-height: 60px; border-radius: 14px; background: var(--surface); display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.rowi.compact { min-height: 58px; }
+.rowi .sub { font-size: 12px; font-weight: 600; color: var(--text-2); display: block; }
+.rowi .grow { flex: 1; }
+.chev { color: var(--text-2); font-size: 22px; }
+.sw { width: 18px; height: 18px; border-radius: 50%; display: inline-block; flex: none; }
+.toggle { width: 52px; height: 30px; border-radius: 15px; background: var(--line); position: relative; flex: none; }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--text); transition: left .15s; }
+.toggle.on { background: var(--accent); } .toggle.on::after { left: 25px; }
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface-2); }
+.seg div { flex: 1; height: 48px; border-radius: 10px; display: grid; place-items: center; font-size: 14px; font-weight: 700; cursor: pointer; color: var(--text-2); }
+.seg div.sel { background: var(--accent); color: var(--on-accent); }
+.lay { display: flex; gap: 12px; }
+.lay .card { display: flex; align-items: center; gap: 14px; padding: 12px; }
+.thumb { width: 64px; height: 64px; position: relative; flex: none; }
+.thumb i { position: absolute; border-radius: 5px; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 800; }
+.dots { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 3; }
+.dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line); transition: height .2s; }
+.dots i.on { height: 22px; background: var(--accent); }
+.pager { width: 480px; height: 480px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; }
+.pager::-webkit-scrollbar { display: none; }
+.pager .page { scroll-snap-align: start; }
+.back { width: 56px; height: 56px; border-radius: 14px; background: var(--surface); display: grid; place-items: center; font-size: 28px; flex: none; cursor: pointer; }
+.slider { position: relative; height: 56px; display: flex; align-items: center; }
+.slider .track { height: 8px; border-radius: 4px; background: var(--line); width: 100%; position: relative; }
+.slider .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--accent); }
+.slider .knob { position: absolute; top: 50%; width: 32px; height: 32px; border-radius: 50%; background: var(--text); transform: translate(-50%, -50%); box-shadow: 0 0 0 12px rgba(240,185,77,.15); }
+.scrim { position: absolute; inset: 0; background: rgba(5,6,8,.72); z-index: 6; }
+.sheet { position: absolute; z-index: 7; background: var(--surface); border-radius: 22px; border: 1px solid var(--line); padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; transition: transform .2s ease-out; }
+.sheet h4 { margin: 0; font-size: 19px; font-weight: 800; display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.sheet h4 .grow { flex: 1; }
+.crow { display: flex; align-items: center; gap: 12px; height: 60px; }
+.crow .grow { flex: 1; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.crow .circ { width: 56px; height: 56px; font-size: 26px; font-weight: 600; }
+.crow .val { width: 44px; text-align: center; font-size: 24px; font-weight: 800; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tile { height: 84px; border-radius: 14px; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; cursor: pointer; text-align: center; }
+.tile .ico { width: 24px; height: 24px; }
+.tile.armed { background: var(--danger); color: #210806; }
+.btnrow { display: flex; gap: 10px; margin-top: auto; } .btnrow > * { flex: 1; }
+.ptabs { display: flex; gap: 8px; }
+.ptab { flex: 1; height: 56px; border-radius: 14px; display: grid; place-items: center; font-size: 14px; font-weight: 800; cursor: pointer; }
+.ptab.sel { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.swatch { height: 70px; border-radius: 14px; display: grid; place-items: center; font-size: 12px; font-weight: 700; cursor: pointer; position: relative; }
+.swatch.sel { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
+.swatch.sel::after { content: "\2713"; position: absolute; top: 6px; right: 9px; font-size: 16px; }
+.swatch.taken { opacity: .45; }
+.tokens { display: flex; flex-wrap: wrap; gap: 10px; }
+.token { width: 112px; border-radius: 12px; overflow: hidden; background: var(--surface); font-size: 12px; }
+.token div { height: 56px; display: grid; place-items: center; font-weight: 800; font-size: 15px; }
+.token p { margin: 0 !important; padding: 6px 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lifepad: screens and interaction guide</h1>
+  <p>Every screen is 1:1 with the 480x480 display. Colors, shapes and type follow the <code>ui-design</code> skill. Screens marked <span class="live">LIVE</span> work: tap the halves of a panel, end turns, open the game menu, roll dice, flip the coin. This page is both the design reference and the user documentation, so it is updated with every screen change.</p>
+</header>
+
+<section class="doc">
+  <h2>How to play with Lifepad</h2>
+  <table class="ref">
+    <tr><th>To</th><th>Do this</th></tr>
+    <tr><td>Lose or gain 1 life</td><td>Tap the <b>darker left half</b> (&minus;) or the <b>brighter right half</b> (+) of your panel. In the 2-player "same side" columns, the darker lower half is &minus; and the upper half +.</td></tr>
+    <tr><td>Lose or gain 10</td><td>Hold the half. After 0.5 s it changes by 10, and again every 0.4 s while held.</td></tr>
+    <tr><td>Check what changed</td><td>A pill under the total adds up a burst of taps: <b style="color:var(--gain);background:#000;padding:0 6px;border-radius:8px">+N</b> in green for gains, <b style="color:var(--loss);background:#000;padding:0 6px;border-radius:8px">&minus;N</b> in red for losses. It disappears 1.5 s after the last tap.</td></tr>
+    <tr><td>End your turn</td><td>The active player's name pill is gold and reads <b>End turn &#9656;</b>. Tap it: the turn passes clockwise (to the left, as in Magic) and the gold outline moves to the next player.</td></tr>
+    <tr><td>Read the turn number</td><td>The center hub shows each player's own turn number: it goes up when play comes back to the first player.</td></tr>
+    <tr><td>Open the game menu</td><td>Tap the center hub. It holds the turn number, dice, coin, first player, Monarch, initiative, restart and the way back to the main menu. Nothing in it is a long press.</td></tr>
+    <tr><td>Fix a turn mistake</td><td>Game menu &rarr; <b>Turn</b> &minus; / +.</td></tr>
+    <tr><td>Pick who starts</td><td>Game menu &rarr; <b>First player</b>. A random player flashes, becomes active, and the turn count restarts at 1.</td></tr>
+    <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A large gold crown appears above their life total (in the outer top corner on the wide 2- and 3-player halves). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel.</td></tr>
+    <tr><td>Take the initiative</td><td>Same as the Monarch, with Game menu &rarr; <b>Initiative</b>; the holder gets a large gold shield. A player holding both shows the crown and the shield side by side.</td></tr>
+    <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
+    <tr><td>Track poison</td><td>Off by default. Settings &rarr; Game rules &rarr; <b>Poison counters</b> adds a poison chip to each panel and a Poison row to the counters sheet.</td></tr>
+    <tr><td>Leave the game</td><td>Game menu &rarr; <b>Main menu</b>. One tap is enough because the game is kept: the Play page shows <b>Resume game</b> until you start a new one.</td></tr>
+    <tr><td>Restart</td><td>Game menu &rarr; <b>Restart</b>, then tap it again within 3 s. Life, counters, badges and turns reset; format and players stay.</td></tr>
+    <tr><td>Dice or coin mid-game</td><td>Game menu &rarr; <b>Dice</b> or <b>Coin</b>. The tool opens with a Back button that returns to the table.</td></tr>
+    <tr><td>Read the game menu from your seat</td><td>It opens facing the bottom edge; the &#8635; button turns it 90&deg; per tap.</td></tr>
+    <tr><td>Move between menu pages</td><td>Swipe up or down. The hints at the top and bottom name the previous and next page; the dots on the right show where you are.</td></tr>
+    <tr><td>Wake the screen</td><td>Touch it anywhere. That first touch only wakes the screen; it never changes a life total.</td></tr>
+  </table>
+  <h3>Seats</h3>
+  <p>Players are numbered clockwise from the bottom-left, so their numbers follow the turn order. Panels in the top row are flipped for the players sitting across, unless the layout is "Same side".</p>
+</section>
+
+<section>
+  <h2>1. Main menu: vertical pager</h2>
+  <div class="row" id="menu-row"></div>
+</section>
+
+<section>
+  <h2>2. Game tables</h2>
+  <div class="row" id="table-row"></div>
+</section>
+
+<section>
+  <h2>3. In-game menus and sheets</h2>
+  <div class="row" id="sheet-row"></div>
+</section>
+
+<section>
+  <h2>4. Settings sub-screens</h2>
+  <div class="row" id="settings-row"></div>
+</section>
+
+<section class="doc">
+  <h2>5. Colors</h2>
+  <p>A dark neutral base, one warm accent for selection and the active player, and eight player colors that all keep white text above 5:1 contrast. Gains and losses use their own green and red on black, never a player color.</p>
+  <h3>Interface</h3>
+  <div class="tokens" id="ui-tokens"></div>
+  <h3>Players (defaults: indigo, crimson, emerald, violet)</h3>
+  <div class="tokens" id="player-tokens"></div>
+</section>
+
+<section class="doc">
+  <h2>6. Ideas for later</h2>
+  <ul>
+    <li><b>Life history:</b> long list of the last changes per player with undo of the last one.</li>
+    <li><b>Out of the game:</b> dim a panel at 0 life, 21 commander damage from one commander, or 10 poison, with a tap to undo.</li>
+    <li><b>Turn timer:</b> optional per-turn clock in the hub, off by default.</li>
+    <li><b>Player names:</b> choose from a short preset list (no keyboard on a 480x480 screen) or keep "Player N".</li>
+    <li><b>Starting life for house rules:</b> a stepper per format in Game rules.</li>
+    <li><b>Keep the game across power loss:</b> save it to NVS on the firmware so Resume survives a restart.</li>
+  </ul>
+</section>
+
+<script>
+const C = { indigo: '#3d4fb0', crimson: '#b23a48', emerald: '#1d7a5f', violet: '#7b45a6', copper: '#a4531f', ocean: '#0f6e8c', rose: '#a83d78', graphite: '#4a5260' };
+const SEAT_COLORS = [C.indigo, C.crimson, C.emerald, C.violet];
+const ICON = {
+  poison: '<svg class="ico" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1C8 1 3 7 3 10a5 5 0 0 0 10 0C13 7 8 1 8 1Z"/></svg>',
+  crown: '<svg class="ico" viewBox="0 0 16 16"><path fill="currentColor" d="M2 5l3 3 3-5 3 5 3-3-1 8H3z"/></svg>',
+  shield: '<svg class="ico" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1l6 2v4c0 4-3 7-6 8-3-1-6-4-6-8V3z"/></svg>',
+  dice: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="16" cy="16" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>',
+  coin: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  first: '<svg class="ico" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg>',
+  restart: '<svg class="ico" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>',
+};
+ICON.crownBig = ICON.crown.replace('class="ico"', 'class="ico" style="width:24px;height:24px"');
+ICON.shieldBig = ICON.shield.replace('class="ico"', 'class="ico" style="width:24px;height:24px"');
+/* Large badges drawn over a player's panel. */
+const BADGE = {
+  crown: '<svg viewBox="0 0 48 32" width="48" height="32"><path fill="currentColor" d="M4 9l10 9 10-14 10 14 10-9-4 15H8z"/><circle cx="4" cy="8" r="3" fill="currentColor"/><circle cx="24" cy="4" r="3" fill="currentColor"/><circle cx="44" cy="8" r="3" fill="currentColor"/><rect x="8" y="26" width="32" height="4" rx="1.5" fill="currentColor"/></svg>',
+  shield: '<svg viewBox="0 0 32 32" width="32" height="32"><path fill="currentColor" d="M16 2l12 4v9c0 8-6 13-12 15C10 28 4 23 4 15V6z"/><path fill="rgba(0,0,0,.25)" d="M16 7v18c4-2 7-5 7-10V10z"/></svg>',
+};
+BADGE.crownPick = BADGE.crown.replace('width="48" height="32"', 'width="72" height="48"');
+BADGE.shieldPick = BADGE.shield.replace('width="32" height="32"', 'width="48" height="48"');
+
+function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+function figure(rowId, title, notes, screen, live) {
+  const f = el(`<figure><div class="screen"></div><figcaption><h3>${title}${live ? '<span class="live">LIVE</span>' : ''}</h3>${notes.map(n => `<p>${n}</p>`).join('')}</figcaption></figure>`);
+  const s = f.querySelector('.screen');
+  if (typeof screen === 'string') s.innerHTML = screen; else s.append(screen);
+  document.getElementById(rowId).append(f);
+  return s;
+}
+
+/* ================= Interactive table ================= */
+const Q = 237, G = 6, F = 480;
+const POS = { bl: { x: 0, y: Q + G, w: Q, h: Q }, tl: { x: 0, y: 0, w: Q, h: Q }, tr: { x: Q + G, y: 0, w: Q, h: Q }, br: { x: Q + G, y: Q + G, w: Q, h: Q },
+  bottom: { x: 0, y: Q + G, w: F, h: Q }, top: { x: 0, y: 0, w: F, h: Q }, left: { x: 0, y: 0, w: Q, h: F }, right: { x: Q + G, y: 0, w: Q, h: F } };
+/* Seats are listed in turn order: clockwise from the bottom-left. */
+const LAYOUTS = {
+  around4: [['bl', 0], ['tl', 1], ['tr', 1], ['br', 0]],
+  same4: [['bl', 0], ['tl', 0], ['tr', 0], ['br', 0]],
+  around3: [['bottom', 0], ['tl', 1], ['tr', 1]],
+  face2: [['bottom', 0], ['top', 1]],
+  same2: [['left', 0], ['right', 0]],
+};
+
+function makeTable(o) {
+  const seats = LAYOUTS[o.layout].map(([p, flip]) => ({ ...POS[p], flip: !!flip }));
+  const n = seats.length, start = o.start ?? 40;
+  const st = {
+    life: o.life ? [...o.life] : Array(n).fill(start), poison: o.poison ? [...o.poison] : Array(n).fill(0),
+    cmd: o.cmd ? o.cmd.map(r => [...r]) : Array.from({ length: n }, () => Array(n).fill(0)),
+    active: o.active ?? 0, turn: o.turn ?? 1, monarch: o.monarch ?? -1, initiative: o.initiative ?? -1,
+    poisonOn: !!o.poisonOn, lowers: true, sheet: o.sheet ?? null, pick: o.pick ?? null, rot: 0, armed: false,
+    pending: Array(n).fill(0), timers: [], flash: -1,
+  };
+  const root = el('<div style="position:absolute;inset:0"></div>');
+  let toastTimer;
+
+  function toast(msg) {
+    root.querySelector('.toast')?.remove();
+    root.insertAdjacentHTML('beforeend', `<div class="toast">${msg}</div>`);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => root.querySelector('.toast')?.remove(), 1600);
+  }
+  function cmdChip(p) {
+    if (!o.commander) return '';
+    const parts = [];
+    for (let j = 0; j < n; j++) if (j !== p) parts.push(`<span class="dot" style="background:${SEAT_COLORS[j]}"></span><span class="${st.cmd[p][j] >= 21 ? 'lethal' : ''}">${st.cmd[p][j]}</span>`);
+    return `<span class="chip" data-counters="${p}">${parts.join('<span class="sep"></span>')}</span>`;
+  }
+  function panelHTML(p) {
+    const s = seats[p], kind = s.w > 300 ? 'wide' : s.h > 300 ? 'tall' : 'quad';
+    const badges = (st.monarch === p ? BADGE.crown : '') + (st.initiative === p ? BADGE.shield : '');
+    const active = st.active === p;
+    const pickHolder = st.pick && st[st.pick] === p;
+    return `<div class="panel ${kind}${s.flip ? ' r180' : ''}${active ? ' active' : ''}${st.flash === p ? ' flash' : ''}" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;background:${SEAT_COLORS[p]}">
+      <div class="in">
+        <div class="half minus" data-p="${p}" data-d="-1"></div><div class="half plus" data-p="${p}" data-d="1"></div>
+        <span class="sym s-minus">&minus;</span><span class="sym s-plus">+</span>
+        <div class="name${active ? ' active' : ''}" ${active ? 'data-end' : ''}>Player ${p + 1}${active ? ' &middot; End turn &#9656;' : ''}</div>
+        ${badges ? `<div class="badges">${badges}</div>` : ''}
+        <div class="life" data-life="${p}">${st.life[p]}</div>
+        <div class="delta" data-delta="${p}"></div>
+        <div class="chips">${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${cmdChip(p)}</div>
+        ${st.pick ? `<div class="pick" data-pick="${p}">${st.pick === 'monarch' ? BADGE.crownPick : BADGE.shieldPick}${pickHolder ? 'Remove' : 'Give'}</div>` : ''}
+      </div></div>`;
+  }
+  function gameSheet() {
+    return `<div class="scrim" data-close></div>
+      <div class="sheet" style="left:24px;top:24px;width:432px;height:432px;transform:rotate(${st.rot}deg)">
+        <h4><span class="grow">Game</span><span class="back" data-act="rot" style="width:48px;height:48px;font-size:22px;background:var(--surface-2)">&#8635;</span></h4>
+        <div class="crow"><span class="grow">Turn</span><div class="circ" data-act="turn-">&minus;</div><span class="val">${st.turn}</span><div class="circ" data-act="turn+">+</div></div>
+        <div class="tiles">
+          <div class="tile" data-act="dice">${ICON.dice}Dice</div>
+          <div class="tile" data-act="coin">${ICON.coin}Coin</div>
+          <div class="tile" data-act="first">${ICON.first}First player</div>
+          <div class="tile" data-act="monarch">${ICON.crownBig}Monarch</div>
+          <div class="tile" data-act="initiative">${ICON.shieldBig}Initiative</div>
+          <div class="tile${st.armed ? ' armed' : ''}" data-act="restart">${ICON.restart}${st.armed ? 'Tap again' : 'Restart'}</div>
+        </div>
+        <div class="btnrow"><div class="secondary" data-act="menu">Main menu</div><div class="primary" data-close>Resume</div></div>
+      </div>`;
+  }
+  function countersSheet(p) {
+    const row = (label, key, val) => `<div class="crow"><span class="grow">${label}</span><div class="circ" data-c="${key}" data-d="-1">&minus;</div><span class="val"${val >= 21 && key !== 'poison' ? ' style="color:var(--loss)"' : ''}>${val}</span><div class="circ" data-c="${key}" data-d="1">+</div></div>`;
+    let rows = st.poisonOn ? row(`${ICON.poison} Poison`, 'poison', st.poison[p]) : '';
+    if (o.commander) {
+      rows += '<div class="label" style="margin:2px 0 -4px">Commander damage taken</div>';
+      for (let j = 0; j < n; j++) if (j !== p) rows += row(`<span class="dot" style="background:${SEAT_COLORS[j]}"></span>From Player ${j + 1}`, j, st.cmd[p][j]);
+    }
+    return `<div class="scrim" data-close></div>
+      <div class="sheet" style="left:12px;top:12px;width:456px;height:456px;transform:rotate(${seats[p].flip ? 180 : 0}deg)">
+        <h4><span class="sw" style="background:${SEAT_COLORS[p]}"></span>Player ${p + 1} &middot; counters</h4>
+        ${rows}<div class="primary" data-close style="margin-top:auto">Done</div></div>`;
+  }
+  function hubHTML() {
+    return `<div class="hub" data-hub>${st.pick ? '<b style="font-size:24px">&#10005;</b>' : `<div><small>TURN</small><b>${st.turn}</b></div>`}</div>`;
+  }
+  function render() {
+    root.innerHTML = seats.map((_, p) => panelHTML(p)).join('') + hubHTML()
+      + (st.sheet === 'game' ? gameSheet() : st.sheet !== null ? countersSheet(st.sheet) : '');
+    wire();
+  }
+  function showLife(p) {
+    root.querySelector(`[data-life="${p}"]`).textContent = st.life[p];
+    const d = root.querySelector(`[data-delta="${p}"]`), v = st.pending[p];
+    d.className = `delta show ${v >= 0 ? 'up' : 'down'}`;
+    d.textContent = v >= 0 ? `+${v}` : `−${-v}`;
+    clearTimeout(st.timers[p]);
+    st.timers[p] = setTimeout(() => { st.pending[p] = 0; d.className = 'delta'; }, 1500);
+  }
+  function changeLife(p, d) { st.life[p] = Math.max(-999, Math.min(999, st.life[p] + d)); st.pending[p] += d; showLife(p); }
+
+  function wire() {
+    root.querySelectorAll('.half').forEach(h => {
+      const p = +h.dataset.p, d = +h.dataset.d;
+      let hold, rep, repeated = false;
+      const stop = () => { clearTimeout(hold); clearInterval(rep); };
+      h.onpointerdown = e => {
+        e.preventDefault(); repeated = false;
+        hold = setTimeout(() => { repeated = true; changeLife(p, 10 * d); rep = setInterval(() => changeLife(p, 10 * d), 400); }, 500);
+      };
+      h.onpointerup = () => { stop(); if (!repeated) changeLife(p, d); };
+      h.onpointerleave = stop;
+    });
+    root.querySelector('[data-end]')?.addEventListener('click', () => {
+      st.active = (st.active + 1) % n; if (st.active === 0) st.turn++; render();
+    });
+    root.querySelectorAll('[data-counters]').forEach(c => c.onclick = () => { st.sheet = +c.dataset.counters; render(); });
+    root.querySelector('[data-hub]').onclick = () => { if (st.pick) st.pick = null; else { st.sheet = 'game'; st.armed = false; } render(); };
+    root.querySelectorAll('[data-close]').forEach(c => c.onclick = () => { st.sheet = null; render(); });
+    root.querySelectorAll('[data-pick]').forEach(c => c.onclick = () => {
+      const p = +c.dataset.pick; st[st.pick] = st[st.pick] === p ? -1 : p; st.pick = null; render();
+    });
+    root.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+      const p = st.sheet, d = +b.dataset.d, key = b.dataset.c;
+      if (key === 'poison') st.poison[p] = Math.max(0, st.poison[p] + d);
+      else {
+        const j = +key, before = st.cmd[p][j];
+        st.cmd[p][j] = Math.max(0, before + d);
+        if (st.lowers && st.cmd[p][j] !== before) { st.life[p] -= (st.cmd[p][j] - before); }
+      }
+      render();
+    });
+    root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+      const a = b.dataset.act;
+      if (a === 'rot') st.rot = (st.rot + 90) % 360;
+      else if (a === 'turn-') st.turn = Math.max(1, st.turn - 1);
+      else if (a === 'turn+') st.turn++;
+      else if (a === 'dice' || a === 'coin') { st.sheet = null; render(); toast(`Opens the ${a === 'dice' ? 'Dice' : 'Coin'} page with a Back button`); return; }
+      else if (a === 'menu') { st.sheet = null; render(); toast('Main menu; Play now shows Resume game'); return; }
+      else if (a === 'first') {
+        st.sheet = null; st.active = Math.floor(Math.random() * n); st.turn = 1; st.flash = st.active; render();
+        setTimeout(() => { st.flash = -1; }, 2000); return;
+      }
+      else if (a === 'monarch' || a === 'initiative') { st.sheet = null; st.pick = a; }
+      else if (a === 'restart') {
+        if (!st.armed) { st.armed = true; render(); setTimeout(() => { if (st.armed) { st.armed = false; if (st.sheet === 'game') render(); } }, 3000); return; }
+        Object.assign(st, { life: Array(n).fill(start), poison: Array(n).fill(0), cmd: Array.from({ length: n }, () => Array(n).fill(0)),
+          active: 0, turn: 1, monarch: -1, initiative: -1, sheet: null, armed: false });
+        render(); toast('New game'); return;
+      }
+      render();
+    });
+  }
+  render();
+  return root;
+}
+
+/* ================= Menu pages ================= */
+const PAGE_NAMES = ['Play', 'Dice', 'Coin', 'Layout', 'Settings'];
+function hints(i) {
+  return (i > 0 ? `<div class="hint up">${PAGE_NAMES[i - 1]}</div>` : '') + (i < PAGE_NAMES.length - 1 ? `<div class="hint down">${PAGE_NAMES[i + 1]}</div>` : '');
+}
+function thumb(kind) {
+  const cell = (x, y, w, h, c, rot) => `<i style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${c};transform:rotate(${rot}deg)">A</i>`;
+  const [a, b, c, d] = SEAT_COLORS;
+  switch (kind) {
+    case 'face2': return `<div class="thumb">${cell(0, 0, 64, 31, b, 180)}${cell(0, 33, 64, 31, a, 0)}</div>`;
+    case 'same2': return `<div class="thumb">${cell(0, 0, 31, 64, a, 0)}${cell(33, 0, 31, 64, b, 0)}</div>`;
+    case 'around4': return `<div class="thumb">${cell(0, 0, 31, 31, b, 180)}${cell(33, 0, 31, 31, c, 180)}${cell(0, 33, 31, 31, a, 0)}${cell(33, 33, 31, 31, d, 0)}</div>`;
+    default: return `<div class="thumb">${cell(0, 0, 31, 31, b, 0)}${cell(33, 0, 31, 31, c, 0)}${cell(0, 33, 31, 31, a, 0)}${cell(33, 33, 31, 31, d, 0)}</div>`;
+  }
+}
+
+const pages = [
+  (resume) => `<div class="page" data-page="play">
+    ${resume ? '' : '<div class="eyebrow">LIFEPAD</div>'}<div class="title"${resume ? ' style="margin:0"' : ''}>Play</div>
+    ${resume ? '<div class="resume"><span class="grow">Resume game<span>Commander &middot; 4 players &middot; turn 4</span></span><span class="go">Resume</span></div>' : ''}
+    <div class="label">Format</div>
+    <div class="cards"><div class="card" data-fmt="std"><b>Standard</b><span>20 life &middot; 2 players</span></div>
+      <div class="card sel" data-fmt="cmd"><b>Commander</b><span>40 life &middot; 2&ndash;4 players</span></div></div>
+    <div class="label">Players</div>
+    <div class="circles"><div class="circ" data-n="2">2</div><div class="circ" data-n="3">3</div><div class="circ sel" data-n="4">4</div></div>
+    <div class="primary">${resume ? 'Start new game' : 'Start game'}</div>${hints(0)}</div>`,
+  () => `<div class="page" data-page="dice">
+    <div class="eyebrow">TOOLS</div><div class="title">Dice</div>
+    <div class="dice-row">${[4, 6, 8, 10, 12, 20].map(d => `<div class="die${d === 20 ? ' sel' : ''}" data-d="${d}">d${d}</div>`).join('')}</div>
+    <div class="stage" data-stage></div>
+    <div class="roll-row"><div class="circ" data-step="-1">&minus;</div><span class="count" data-count>1 die</span><div class="circ" data-step="1">+</div><div class="primary" data-roll>Roll</div></div>
+    ${hints(1)}</div>`,
+  () => `<div class="page" data-page="coin">
+    <div class="eyebrow">TOOLS</div><div class="title">Coin</div>
+    <div class="coin-wrap"><div class="coin" data-coin><div>?<small>TAP TO FLIP</small></div></div></div>
+    <div class="history" data-history></div>${hints(2)}</div>`,
+  () => `<div class="page" data-page="layout">
+    <div class="eyebrow">TABLE</div><div class="title">Layout</div>
+    <div class="label">2 players</div>
+    <div class="lay" data-group="2">
+      <div class="card sel">${thumb('face2')}<div><b>Face to face</b><span>Across the table</span></div></div>
+      <div class="card">${thumb('same2')}<div><b>Same side</b><span>Side by side</span></div></div></div>
+    <div class="label">3&ndash;4 players</div>
+    <div class="lay" data-group="4">
+      <div class="card sel">${thumb('around4')}<div><b>Around</b><span>Top row flipped</span></div></div>
+      <div class="card">${thumb('same4')}<div><b>Same side</b><span>All upright</span></div></div></div>
+    ${hints(3)}</div>`,
+  () => `<div class="page" data-page="settings">
+    <div class="eyebrow">LIFEPAD</div><div class="title">Settings</div>
+    <div class="rows">
+      <div class="rowi"><span class="grow">Player colors<span class="sub">One color per seat</span></span>${SEAT_COLORS.map(c => `<span class="sw" style="background:${c}"></span>`).join('')}<span class="chev">&rsaquo;</span></div>
+      <div class="rowi"><span class="grow">Display<span class="sub">Brightness 70 % &middot; sleep after 15 min</span></span><span class="chev">&rsaquo;</span></div>
+      <div class="rowi"><span class="grow">Game rules<span class="sub">Poison, commander damage, turns, badges</span></span><span class="chev">&rsaquo;</span></div>
+      <div class="rowi"><span class="grow">About<span class="sub">Version, license, credits</span></span><span class="chev">&rsaquo;</span></div>
+    </div>${hints(4)}</div>`,
+];
+
+const DIE_SHAPES = {
+  4: '<polygon points="50,6 95,90 5,90"/>',
+  6: '<rect x="8" y="8" width="84" height="84" rx="16"/>',
+  8: '<polygon points="50,3 96,50 50,97 4,50"/>',
+  10: '<polygon points="50,3 96,40 50,97 4,40"/>',
+  12: '<polygon points="50,3 97,37 79,94 21,94 3,37"/>',
+  20: '<polygon points="50,2 93,26 93,74 50,98 7,74 7,26"/><polygon points="50,20 80,70 20,70" fill="none"/>',
+};
+function dieSVG(sides, value, size, idle) {
+  const max = !idle && value === sides;
+  const y = sides === 4 ? 66 : sides === 20 ? 56 : 52;
+  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" data-die>
+    <g fill="${max ? 'var(--accent)' : '#eef1f5'}" stroke="${max ? '#b8862a' : '#c3cad4'}" stroke-width="3" stroke-linejoin="round">${DIE_SHAPES[sides]}</g>
+    <text x="50" y="${y}" text-anchor="middle" dominant-baseline="middle" font-family="Montserrat" font-weight="800" font-size="${sides === 4 || sides === 20 ? 26 : 32}" fill="#14171c">${value}</text></svg>`;
+}
+
+function wire(root) {
+  root.querySelectorAll('[data-page="play"]').forEach(p => {
+    const fmts = p.querySelectorAll('[data-fmt]'), ns = p.querySelectorAll('[data-n]');
+    fmts.forEach(f => f.onclick = () => {
+      fmts.forEach(x => x.classList.toggle('sel', x === f));
+      const std = f.dataset.fmt === 'std';
+      ns.forEach(n => { n.classList.toggle('off', std && n.dataset.n !== '2'); if (std) n.classList.toggle('sel', n.dataset.n === '2'); });
+    });
+    ns.forEach(n => n.onclick = () => ns.forEach(x => x.classList.toggle('sel', x === n)));
+  });
+  root.querySelectorAll('[data-page="dice"]').forEach(p => {
+    let sides = 20, count = 1, rolling = false, idle = true, values = [sides];
+    const countEl = p.querySelector('[data-count]'), stage = p.querySelector('[data-stage]');
+    const size = () => [0, 110, 104, 96, 84, 70][count];
+    /* Before the first roll each die shows its number of sides, in the neutral color. */
+    const draw = (total) => {
+      stage.innerHTML = values.map(v => dieSVG(sides, v, size(), idle)).join('') + (total ? `<span class="total">Total <b>${values.reduce((a, b) => a + b, 0)}</b></span>` : '');
+    };
+    const reset = () => { idle = true; values = Array(count).fill(sides); draw(false); };
+    p.querySelectorAll('[data-d]').forEach(d => d.onclick = () => {
+      if (rolling) return;
+      sides = +d.dataset.d; p.querySelectorAll('[data-d]').forEach(x => x.classList.toggle('sel', x === d)); reset();
+    });
+    p.querySelectorAll('[data-step]').forEach(s => s.onclick = () => {
+      if (rolling) return;
+      count = Math.min(5, Math.max(1, count + +s.dataset.step)); countEl.textContent = `${count} ${count === 1 ? 'die' : 'dice'}`; reset();
+    });
+    const roll = () => {
+      if (rolling) return;
+      rolling = true; idle = false;
+      const final = Array.from({ length: count }, () => 1 + Math.floor(Math.random() * sides));
+      values = values.map(() => 1 + Math.floor(Math.random() * sides)); draw(false);
+      stage.querySelectorAll('[data-die]').forEach(s => s.classList.add('rolling'));
+      const flicker = setInterval(() => {
+        stage.querySelectorAll('[data-die] text').forEach(t => { t.textContent = 1 + Math.floor(Math.random() * sides); });
+      }, 70);
+      setTimeout(() => { clearInterval(flicker); values = final; draw(count > 1); rolling = false; }, 900);
+    };
+    p.querySelector('[data-roll]').onclick = roll; stage.onclick = roll;
+    reset();
+  });
+  root.querySelectorAll('[data-page="coin"]').forEach(p => {
+    const coin = p.querySelector('[data-coin]'), hist = p.querySelector('[data-history]');
+    let turns = 0;
+    coin.onclick = () => {
+      const heads = Math.random() < .5;
+      turns += 4; coin.style.transform = `rotateY(${turns * 180}deg)`;
+      setTimeout(() => {
+        coin.innerHTML = `<div>${heads ? 'HEADS' : 'TAILS'}<small>TAP TO FLIP</small></div>`;
+        hist.insertAdjacentHTML('afterbegin', `<span class="chip">${heads ? 'H' : 'T'}</span>`);
+        while (hist.children.length > 8) hist.lastChild.remove();
+      }, 600);
+    };
+  });
+  root.querySelectorAll('[data-group]').forEach(g => {
+    const cards = g.querySelectorAll('.card');
+    cards.forEach(c => c.onclick = () => cards.forEach(x => x.classList.toggle('sel', x === c)));
+  });
+}
+
+/* Live pager */
+{
+  const wrap = el(`<div><div class="pager">${pages.map(p => p()).join('')}</div><div class="dots">${pages.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div></div>`);
+  const s = figure('menu-row', 'Main menu', [
+    'Swipe (or scroll) up and down; each page snaps to the screen. The hints at the top and bottom name the previous and next page, and the dots on the right show the current one.',
+    'On LVGL: a column container with <code>LV_SCROLL_SNAP_START</code> and <code>LV_OBJ_FLAG_SCROLL_ONE</code>, so one swipe moves exactly one page.',
+  ], wrap, true);
+  const pager = s.querySelector('.pager'), dots = s.querySelectorAll('.dots i');
+  pager.addEventListener('scroll', () => { const i = Math.round(pager.scrollTop / 480); dots.forEach((d, k) => d.classList.toggle('on', k === i)); });
+  wire(s);
+}
+const pageNotes = [
+  ['Pick a format and player count, then Start. Standard locks the count to 2. Tapping anywhere on a card selects it.'],
+  ['Choose the die type: the stage shows that die right away. Set how many (1 to 5) and tap Roll or the dice: they spin for 0.9 s while the faces flicker, then land. A die that rolls its maximum turns gold; with several dice the total appears in the corner.'],
+  ['Tap the coin to flip it. The last 8 results stay as chips below.'],
+  ['One choice for 2 players and one for 3 to 4. "Face to face" and "Around" flip the far side; "Same side" keeps every panel upright, for players sitting along one edge.'],
+  ['Top-level rows only, so the page never scrolls inside the pager. Each row opens a sub-screen (section 4).'],
+];
+pages.forEach((p, i) => {
+  const page = el(p());
+  page.insertAdjacentHTML('beforeend', `<div class="dots">${pages.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>`);
+  wire(figure('menu-row', `Page ${i + 1}: ${PAGE_NAMES[i]}`, pageNotes[i], page, i === 1 || i === 2).parentElement);
+});
+{
+  const page = el(pages[0](true));
+  page.insertAdjacentHTML('beforeend', `<div class="dots">${pages.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>`);
+  wire(figure('menu-row', 'Page 1: Play, with a game in progress', ['Leaving a game keeps it. Resume returns to the table as it was; starting a new game replaces it.'], page).parentElement);
+}
+
+/* ================= Tables ================= */
+const DEMO4 = { layout: 'around4', commander: true, life: [27, 40, 33, 12], cmd: [[0, 0, 8, 0], [0, 0, 0, 0], [5, 0, 0, 0], [0, 15, 0, 0]], active: 0, turn: 4, monarch: 2 };
+figure('table-row', '4 players, around the table', [
+  'Each panel is split in two tones of its color: the darker left half is &minus;1, the brighter right half +1; hold for steps of 10. Watch the <b style="color:var(--gain)">+N</b> / <b style="color:var(--loss)">&minus;N</b> pill.',
+  'Tap <b>End turn &#9656;</b> on the gold name pill to pass the turn clockwise. Tap the hub for the game menu. Player 3 is the Monarch (large crown above the total).',
+  'The chip at the bottom is commander damage taken, one dot per opponent; tap it for the counters sheet.',
+], makeTable(DEMO4), true);
+figure('table-row', '4 players, same side', ['All panels upright, for players sitting along one edge or one person keeping score.'],
+  makeTable({ ...DEMO4, layout: 'same4' }), true);
+figure('table-row', '3 players, around the table, poison on', ['Player 1 gets the bottom half; Players 2 and 3 share the top row, flipped. Poison counters are enabled here, so each panel has a poison chip too. Player 3 has the initiative (shield).'],
+  makeTable({ layout: 'around3', commander: true, poisonOn: true, life: [31, 40, 22], poison: [0, 3, 0], cmd: [[0, 0, 6], [9, 0, 0], [0, 0, 0]], active: 1, turn: 3, initiative: 2 }), true);
+figure('table-row', '2 players, face to face (Standard)', ['Halves with the largest totals (120 px). No commander chip in Standard.'],
+  makeTable({ layout: 'face2', start: 20, life: [17, 20], active: 0, turn: 6 }), true);
+figure('table-row', '2 players, same side (Standard)', ['Two upright columns: the brighter upper half of each is +1, the darker lower half &minus;1.'],
+  makeTable({ layout: 'same2', start: 20, life: [17, 20], active: 1, turn: 6 }), true);
+
+/* ================= Sheets ================= */
+figure('sheet-row', 'Game menu (tap the hub)', [
+  'One tap opens it; nothing inside needs a long press. Restart arms on the first tap ("Tap again") and fires on the second within 3 s. Main menu is a single tap because the game is kept.',
+  '&#8635; turns the menu 90&deg; per tap so whoever opened it can read it.',
+], makeTable({ ...DEMO4, sheet: 'game' }), true);
+figure('sheet-row', 'Giving the Monarch', [
+  'After Game menu &rarr; Monarch, every panel shows a large crown and "Give", facing its player; the current holder shows "Remove". The hub turns into &#10005; to cancel. Initiative works the same way.',
+], makeTable({ ...DEMO4, pick: 'monarch' }), true);
+figure('sheet-row', 'Counters sheet (Player 1)', [
+  'Opened from the chip in a panel; faces that player (flipped for the top row). Full-size &minus; / + per opponent. With poison on, a Poison row comes first.',
+  'With "Commander damage lowers life" on, each + here also takes 1 life from Player 1.',
+], makeTable({ ...DEMO4, sheet: 0 }), true);
+
+/* ================= Settings sub-screens ================= */
+function sub(title, body) {
+  return `<div class="page sub"><div style="display:flex;align-items:center;gap:14px"><div class="back">&lsaquo;</div><div class="title" style="margin:0">${title}</div></div>${body}</div>`;
+}
+const palette = Object.entries(C);
+const colorsScreen = el(sub('Player colors', `
+  <div class="ptabs">${SEAT_COLORS.map((c, i) => `<div class="ptab${i === 0 ? ' sel' : ''}" style="background:${c}" data-i="${i}">P${i + 1}</div>`).join('')}</div>
+  <div class="label">Color for Player 1</div>
+  <div class="swatches">${palette.map(([n, c]) => `<div class="swatch" style="background:${c}" data-c="${n}">${n}</div>`).join('')}</div>
+  <p style="margin:0;font-size:12px;font-weight:600;color:var(--text-2)">Dimmed colors belong to another seat; picking one swaps the two.</p>`));
+figure('settings-row', 'Player colors', ['Pick a seat at the top, then its color.'], colorsScreen, true);
+{
+  const tabs = colorsScreen.querySelectorAll('.ptab'), sws = colorsScreen.querySelectorAll('.swatch');
+  const chosen = ['indigo', 'crimson', 'emerald', 'violet']; let cur = 0;
+  const paint = () => {
+    tabs.forEach((t, i) => { t.classList.toggle('sel', i === cur); t.style.background = C[chosen[i]]; });
+    sws.forEach(s => { s.classList.toggle('sel', s.dataset.c === chosen[cur]); s.classList.toggle('taken', chosen.includes(s.dataset.c) && s.dataset.c !== chosen[cur]); });
+    colorsScreen.querySelector('.label').textContent = `Color for Player ${cur + 1}`;
+  };
+  tabs.forEach(t => t.onclick = () => { cur = +t.dataset.i; paint(); });
+  sws.forEach(s => s.onclick = () => { const o = chosen.indexOf(s.dataset.c); if (o >= 0) chosen[o] = chosen[cur]; chosen[cur] = s.dataset.c; paint(); });
+  paint();
+}
+figure('settings-row', 'Display', ['The whole row toggles. Sleep turns the backlight off; the first touch after it only wakes the screen.'], sub('Display', `
+  <div class="label">Brightness</div>
+  <div class="slider"><div class="track"><div class="fill" style="width:70%"></div><div class="knob" style="left:70%"></div></div></div>
+  <div class="label">Sleep after</div>
+  <div class="seg"><div>Never</div><div>5 min</div><div class="sel">15 min</div><div>30 min</div></div>
+  <div class="rows">
+    <div class="rowi"><span class="grow">Dim when idle<span class="sub">After 1 min without touches</span></span><span class="toggle on"></span></div>
+    <div class="rowi"><span class="grow">Stay awake during a game</span><span class="toggle"></span></div>
+  </div>`));
+const rulesScreen = el(sub('Game rules', `
+  <div class="rows">
+    <div class="rowi compact"><span class="grow">Poison counters<span class="sub">Off by default</span></span><span class="toggle"></span></div>
+    <div class="rowi compact"><span class="grow">Commander damage<span class="sub">Commander games only</span></span><span class="toggle on"></span></div>
+    <div class="rowi compact"><span class="grow">Commander damage lowers life</span><span class="toggle on"></span></div>
+    <div class="rowi compact"><span class="grow">Turn counter on the hub<span class="sub">Off: the hub shows a menu icon</span></span><span class="toggle on"></span></div>
+    <div class="rowi compact"><span class="grow">Monarch &amp; initiative</span><span class="toggle on"></span></div>
+  </div>`));
+rulesScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
+figure('settings-row', 'Game rules', ['Tap a row to toggle it. Hidden counters keep their values; turning them back on shows them again.'], rulesScreen, true);
+
+/* ================= Color tokens ================= */
+const uiTokens = [['bg', '#0c0d10'], ['surface', '#17191e'], ['surface-2', '#22252c'], ['line', '#30343d'], ['text', '#f4f6f8'], ['text-2', '#a5adb9'], ['accent', '#f0b94d'], ['danger', '#ec7a70'], ['gain', '#4ade80'], ['loss', '#f87171']];
+document.getElementById('ui-tokens').innerHTML = uiTokens.map(([n, c]) => `<div class="token"><div style="background:${c};color:${['text', 'text-2', 'accent', 'gain', 'loss', 'danger'].includes(n) ? '#111' : '#fff'}">Aa</div><p><b>${n}</b><br>${c}</p></div>`).join('');
+document.getElementById('player-tokens').innerHTML = palette.map(([n, c]) => `<div class="token"><div style="background:${c}">40</div><p><b>${n}</b><br>${c}</p></div>`).join('');
+</script>
+</body>
+</html>
