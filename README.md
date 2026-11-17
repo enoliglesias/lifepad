@@ -14,9 +14,15 @@ Built with C and [LVGL](https://lvgl.io/). The UI can be developed on a PC with 
 
 Requires Visual Studio Build Tools 2022 (MSVC and CMake). LVGL and SDL2 are downloaded by CMake on the first configure.
 
-From a "Developer PowerShell for VS 2022":
+From any PowerShell, this configures, builds, tests and launches the simulator:
 
+```powershell
+.\scripts\sim.ps1
 ```
+
+Or manually, from a "Developer PowerShell for VS 2022":
+
+```powershell
 cmake -S sim -B build -G Ninja
 cmake --build build
 ctest --test-dir build
@@ -27,4 +33,4 @@ LVGL is built as a DLL (`lvgl.dll`, placed next to the executable) because its C
 
 ## Authors
 
-Enol Iglesias and Rubén Sierra.
+Enol Iglesias.
