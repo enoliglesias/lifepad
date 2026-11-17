@@ -1,0 +1,622 @@
+#include "ui_internal.h"
+
+#define TABLE_SIZES (LP_MAX_PLAYERS - 1) /* 2, 3 and 4 players */
+#define PANEL_RADIUS 18
+#define DELTA_SHOW_MS 1500
+#define REPEAT_MS 400
+#define HOLD_STEP 10
+#define HUB_SIZE 72
+
+typedef enum {
+    KIND_QUAD, /* 237x237 */
+    KIND_WIDE, /* 480x237 */
+    KIND_TALL, /* 237x480 */
+} panel_kind_t;
+
+typedef struct {
+    int16_t x;
+    int16_t y;
+    int16_t w;
+    int16_t h;
+    bool flipped;
+} seat_rect_t;
+
+typedef struct {
+    uint8_t seat;
+    int8_t sign;
+} zone_ctx_t;
+
+typedef struct {
+    lv_obj_t *panel;
+    lv_obj_t *zones[2]; /* minus, plus */
+    lv_obj_t *seams[2];
+    lv_obj_t *frame;
+    lv_obj_t *life;
+    lv_obj_t *delta;
+    lv_obj_t *delta_label;
+    lv_obj_t *name;
+    lv_obj_t *name_label;
+    lv_obj_t *crown;
+    lv_obj_t *poison_chip;
+    lv_obj_t *poison_label;
+    lv_obj_t *damage_chip;
+    lv_obj_t *damage_pair[LP_MAX_PLAYERS - 1];
+    lv_obj_t *damage_dot[LP_MAX_PLAYERS - 1];
+    lv_obj_t *damage_label[LP_MAX_PLAYERS - 1];
+    lv_obj_t *pick;
+    lv_obj_t *pick_label;
+    lv_obj_t *flash;
+    panel_kind_t kind;
+    int32_t w;
+    int32_t h;
+    bool flipped;
+} panel_t;
+
+typedef struct {
+    lv_obj_t *screen;
+    lv_obj_t *hub_caption;
+    lv_obj_t *hub_value;
+    panel_t panels[LP_MAX_PLAYERS];
+    uint8_t players;
+} table_t;
+
+#define H UI_HALF
+#define F LP_SCREEN_W
+#define B (UI_HALF + UI_GAP)
+
+/* Seats are listed in turn order: clockwise from the bottom-left. */
+static const seat_rect_t k_seats[TABLE_SIZES][LP_LAYOUT_COUNT][LP_MAX_PLAYERS] = {
+    {
+        {{0, B, F, H, false}, {0, 0, F, H, true}},
+        {{0, 0, H, F, false}, {B, 0, H, F, false}},
+    },
+    {
+        {{0, B, F, H, false}, {0, 0, H, H, true}, {B, 0, H, H, true}},
+        {{0, B, F, H, false}, {0, 0, H, H, false}, {B, 0, H, H, false}},
+    },
+    {
+        {{0, B, H, H, false}, {0, 0, H, H, true}, {B, 0, H, H, true}, {B, B, H, H, false}},
+        {{0, B, H, H, false}, {0, 0, H, H, false}, {B, 0, H, H, false}, {B, B, H, H, false}},
+    },
+};
+
+#undef H
+#undef F
+#undef B
+
+static table_t s_tables[TABLE_SIZES][LP_LAYOUT_COUNT];
+static table_t *s_active;
+
+/* LVGL keeps user_data pointers, so every context is static. */
+static zone_ctx_t s_zone_ctx[LP_MAX_PLAYERS][2];
+static uint8_t s_seat_ctx[LP_MAX_PLAYERS] = {0, 1, 2, 3};
+
+static int s_tally[LP_MAX_PLAYERS];
+static lv_timer_t *s_tally_timer[LP_MAX_PLAYERS];
+static lv_timer_t *s_repeat_timer;
+static const zone_ctx_t *s_repeat_zone;
+
+static bool s_picking;
+
+static lp_game_t *game(void)
+{
+    return lpui_state.game;
+}
+
+static bool rule(lp_rule_t r)
+{
+    return lp_settings_rule(lpui_state.settings, r);
+}
+
+/* ---------- Life changes ---------- */
+
+/* The pill sits in the half matching the burst's net sign: centered on that half beside or below
+ * the total, or, in columns, between the total and the half's glyph. */
+static void place_delta(panel_t *p, bool gain)
+{
+    if (p->kind == KIND_TALL) {
+        lv_obj_align(p->delta, LV_ALIGN_TOP_MID, 0, gain ? 146 : 308);
+    } else {
+        const int32_t y = p->kind == KIND_QUAD ? 160 : 108;
+        lv_obj_align(p->delta, LV_ALIGN_TOP_MID, gain ? p->w / 4 : -p->w / 4, y);
+    }
+}
+
+static void show_life(uint8_t seat)
+{
+    if (s_active == NULL || seat >= s_active->players) {
+        return;
+    }
+    panel_t *p = &s_active->panels[seat];
+    lv_label_set_text_fmt(p->life, "%d", lp_game_life(game(), seat));
+    if (s_tally[seat] == 0) {
+        lv_obj_add_flag(p->delta, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    const bool gain = s_tally[seat] > 0;
+    lv_obj_set_style_text_color(p->delta_label, lv_color_hex(gain ? UI_GAIN : UI_LOSS), 0);
+    /* U+2212 MINUS SIGN reads better than a hyphen next to a number. */
+    lv_label_set_text_fmt(p->delta_label, gain ? "+%d" : "\xE2\x88\x92%d", gain ? s_tally[seat] : -s_tally[seat]);
+    place_delta(p, gain);
+    lv_obj_remove_flag(p->delta, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void change_life(uint8_t seat, int delta)
+{
+    const int before = lp_game_life(game(), seat);
+    if (!lp_game_adjust(game(), seat, delta)) {
+        return;
+    }
+    s_tally[seat] += lp_game_life(game(), seat) - before;
+    lv_timer_reset(s_tally_timer[seat]);
+    lv_timer_resume(s_tally_timer[seat]);
+    show_life(seat);
+}
+
+static void on_tally_timeout(lv_timer_t *timer)
+{
+    const uint8_t seat = *(const uint8_t *)lv_timer_get_user_data(timer);
+    lv_timer_pause(timer);
+    s_tally[seat] = 0;
+    show_life(seat);
+}
+
+static void on_repeat(lv_timer_t *timer)
+{
+    (void)timer;
+    if (s_repeat_zone != NULL) {
+        change_life(s_repeat_zone->seat, s_repeat_zone->sign * HOLD_STEP);
+    }
+}
+
+static void on_zone(lv_event_t *e)
+{
+    const lv_event_code_t code = lv_event_get_code(e);
+    const zone_ctx_t *zone = lv_event_get_user_data(e);
+    lv_obj_t *target = lv_event_get_current_target(e);
+    lv_obj_t *seam = lv_obj_get_child(target, 0);
+
+    switch (code) {
+    case LV_EVENT_PRESSED:
+        lv_obj_add_state(seam, LV_STATE_PRESSED);
+        break;
+    case LV_EVENT_SHORT_CLICKED:
+        change_life(zone->seat, zone->sign);
+        break;
+    case LV_EVENT_LONG_PRESSED:
+        change_life(zone->seat, zone->sign * HOLD_STEP);
+        s_repeat_zone = zone;
+        lv_timer_reset(s_repeat_timer);
+        lv_timer_resume(s_repeat_timer);
+        break;
+    case LV_EVENT_RELEASED:
+    case LV_EVENT_PRESS_LOST:
+        lv_obj_remove_state(seam, LV_STATE_PRESSED);
+        lv_timer_pause(s_repeat_timer);
+        s_repeat_zone = NULL;
+        break;
+    default:
+        break;
+    }
+}
+
+/* ---------- Other panel events ---------- */
+
+static void on_end_turn(lv_event_t *e)
+{
+    const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
+    if (seat == lp_game_active(game()) && lp_game_end_turn(game())) {
+        lpui_table_refresh();
+    }
+}
+
+static void on_chips(lv_event_t *e)
+{
+    lpui_sheet_open_counters(*(const uint8_t *)lv_event_get_user_data(e));
+}
+
+static void on_pick(lv_event_t *e)
+{
+    const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
+    lp_game_toggle_monarch(game(), seat);
+    s_picking = false;
+    lpui_table_refresh();
+}
+
+static void on_hub(lv_event_t *e)
+{
+    (void)e;
+    if (s_picking) {
+        lpui_table_cancel_pick();
+    } else {
+        lpui_sheet_open_game();
+    }
+}
+
+/* ---------- Building ---------- */
+
+static lv_obj_t *add_pill(lv_obj_t *parent, int32_t h, lv_opa_t opa)
+{
+    lv_obj_t *pill = lpui_box(parent, LV_SIZE_CONTENT, h);
+    lpui_fill(pill, 0x000000, opa, LV_RADIUS_CIRCLE);
+    lv_obj_set_flex_flow(pill, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(pill, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    return pill;
+}
+
+/* A half of the panel: a rounded rectangle whose seam child squares the corners at the split, so
+ * the two halves meet in a straight line without the cost of clip_corner. */
+static lv_obj_t *add_zone(panel_t *p, lv_obj_t *panel, int32_t w, int32_t h, bool minus, zone_ctx_t *ctx)
+{
+    const bool tall = p->kind == KIND_TALL;
+    const int32_t zw = tall ? w : w / 2;
+    const int32_t zh = tall ? h / 2 : h;
+
+    lv_obj_t *zone = lpui_box(panel, zw, zh);
+    lv_obj_add_flag(zone, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_radius(zone, PANEL_RADIUS, 0);
+    if (tall) {
+        lv_obj_set_pos(zone, 0, minus ? h - zh : 0);
+    } else {
+        lv_obj_set_pos(zone, minus ? 0 : w - zw, 0);
+    }
+
+    lv_obj_t *seam = lpui_box(zone, tall ? zw : PANEL_RADIUS, tall ? PANEL_RADIUS : zh);
+    if (tall) {
+        lv_obj_set_pos(seam, 0, minus ? 0 : zh - PANEL_RADIUS);
+    } else {
+        lv_obj_set_pos(seam, minus ? zw - PANEL_RADIUS : 0, 0);
+    }
+
+    /* Opaque fills (colors set in refresh_panel from the seat color): translucent ones would
+     * darken twice where the seam overlaps its zone. */
+    lv_obj_t *targets[2] = {zone, seam};
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_bg_opa(targets[i], minus ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        lv_obj_set_style_bg_opa(targets[i], LV_OPA_COVER, LV_STATE_PRESSED);
+    }
+
+    static const lv_event_code_t k_codes[] = {LV_EVENT_PRESSED, LV_EVENT_SHORT_CLICKED, LV_EVENT_LONG_PRESSED,
+                                              LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST};
+    for (size_t i = 0; i < sizeof k_codes / sizeof k_codes[0]; i++) {
+        lv_obj_add_event_cb(zone, on_zone, k_codes[i], ctx);
+    }
+    return zone;
+}
+
+static void add_glyphs(panel_t *p, lv_obj_t *panel, int32_t w, int32_t h, int32_t life_y)
+{
+    const int32_t len = p->kind == KIND_QUAD ? 22 : 28;
+    const int32_t thick = p->kind == KIND_QUAD ? 4 : 5;
+    int32_t minus_x, minus_y, plus_x, plus_y;
+    if (p->kind == KIND_TALL) {
+        minus_x = plus_x = w / 2;
+        plus_y = 116;
+        minus_y = h - 114;
+    } else {
+        const int32_t inset = p->kind == KIND_QUAD ? 16 : 34;
+        minus_x = inset + len / 2;
+        plus_x = w - inset - len / 2;
+        minus_y = plus_y = life_y;
+    }
+    lv_obj_t *minus = lpui_bar(panel, len, thick);
+    lv_obj_set_pos(minus, minus_x - len / 2, minus_y - thick / 2);
+    lv_obj_t *plus_h = lpui_bar(panel, len, thick);
+    lv_obj_set_pos(plus_h, plus_x - len / 2, plus_y - thick / 2);
+    lv_obj_t *plus_v = lpui_bar(panel, thick, len);
+    lv_obj_set_pos(plus_v, plus_x - thick / 2, plus_y - len / 2);
+}
+
+static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
+{
+    panel_t *p = &t->panels[seat];
+    const int32_t w = rect->w;
+    const int32_t h = rect->h;
+    p->kind = w > UI_HALF ? KIND_WIDE : (h > UI_HALF ? KIND_TALL : KIND_QUAD);
+    p->flipped = rect->flipped;
+    p->w = w;
+    p->h = h;
+
+    lv_obj_t *panel = lpui_box(t->screen, w, h);
+    lv_obj_set_pos(panel, rect->x, rect->y);
+    lv_obj_set_style_radius(panel, PANEL_RADIUS, 0);
+    lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
+    if (rect->flipped) {
+        lv_obj_set_style_transform_pivot_x(panel, w / 2, 0);
+        lv_obj_set_style_transform_pivot_y(panel, h / 2, 0);
+        lv_obj_set_style_transform_rotation(panel, 1800, 0);
+    }
+    p->panel = panel;
+
+    p->zones[0] = add_zone(p, panel, w, h, true, &s_zone_ctx[seat][0]);
+    p->zones[1] = add_zone(p, panel, w, h, false, &s_zone_ctx[seat][1]);
+    p->seams[0] = lv_obj_get_child(p->zones[0], 0);
+    p->seams[1] = lv_obj_get_child(p->zones[1], 0);
+
+    /* Vertical center of the life total in panel coordinates. */
+    const int32_t life_y = p->kind == KIND_QUAD ? 112 : (p->kind == KIND_WIDE ? 122 : h / 2);
+    add_glyphs(p, panel, w, h, life_y);
+
+    const lv_font_t *life_font = p->kind == KIND_QUAD ? &lp_font_life_84
+                                 : p->kind == KIND_WIDE ? &lp_font_life_120 : &lp_font_life_104;
+    p->life = lpui_label(panel, life_font, UI_TEXT, "");
+    /* Sized to its content (and re-centered by its alignment) so a change redraws only the digits. */
+    lv_obj_align(p->life, LV_ALIGN_TOP_MID, 0, life_y - life_font->line_height / 2);
+
+    p->delta = add_pill(panel, 28, LV_OPA_COVER);
+    lv_obj_set_style_pad_hor(p->delta, 11, 0);
+    p->delta_label = lpui_label(p->delta, &lp_font_bold_18, UI_GAIN, "");
+    lv_obj_add_flag(p->delta, LV_OBJ_FLAG_HIDDEN);
+
+    /* The frame marks the active player: an accent ring with a darker inner ring for contrast. */
+    p->frame = lpui_box(panel, w, h);
+    lv_obj_set_style_radius(p->frame, PANEL_RADIUS, 0);
+    lv_obj_set_style_border_width(p->frame, 3, 0);
+    lv_obj_set_style_border_color(p->frame, lv_color_hex(UI_ACCENT), 0);
+    lv_obj_set_style_outline_width(p->frame, 2, 0);
+    lv_obj_set_style_outline_color(p->frame, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_outline_opa(p->frame, 77, 0);
+    lv_obj_set_style_outline_pad(p->frame, -5, 0);
+
+    /* Centered names would sit under the hub in wide halves, so those go to the outer corner. */
+    p->name = add_pill(panel, 36, 51);
+    lv_obj_set_style_pad_hor(p->name, 14, 0);
+    lv_obj_set_ext_click_area(p->name, 10);
+    lv_obj_add_event_cb(p->name, on_end_turn, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
+    p->name_label = lpui_label(p->name, &lp_font_bold_14, UI_TEXT, "");
+    if (p->kind == KIND_WIDE) {
+        lv_obj_set_pos(p->name, 16, 12);
+    } else {
+        lv_obj_align(p->name, LV_ALIGN_TOP_MID, 0, 10);
+    }
+
+    const bool wide = p->kind == KIND_WIDE;
+    p->crown = lpui_image(panel, wide ? &lp_icon_crown_40 : &lp_icon_crown_32, UI_ACCENT);
+    if (wide) {
+        lv_obj_align(p->crown, LV_ALIGN_TOP_RIGHT, -18, 12);
+    } else {
+        lv_obj_align(p->crown, LV_ALIGN_TOP_MID, 0, p->kind == KIND_QUAD ? 48 : 52);
+    }
+
+    lv_obj_t *chips = lpui_box(panel, LV_SIZE_CONTENT, 30);
+    lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(chips, 6, 0);
+    lv_obj_align(chips, LV_ALIGN_BOTTOM_MID, 0, p->kind == KIND_TALL ? -14 : -12);
+
+    p->poison_chip = add_pill(chips, 30, 64);
+    lv_obj_set_style_pad_hor(p->poison_chip, 10, 0);
+    lv_obj_set_style_pad_column(p->poison_chip, 6, 0);
+    lv_obj_add_flag(p->poison_chip, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(p->poison_chip, 13);
+    lv_obj_add_event_cb(p->poison_chip, on_chips, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
+    lpui_image(p->poison_chip, &lp_icon_drop_14, UI_TEXT);
+    p->poison_label = lpui_label(p->poison_chip, &lp_font_bold_14, UI_TEXT, "");
+
+    p->damage_chip = add_pill(chips, 30, 64);
+    lv_obj_set_style_pad_hor(p->damage_chip, 10, 0);
+    lv_obj_set_style_pad_column(p->damage_chip, 10, 0);
+    lv_obj_add_flag(p->damage_chip, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(p->damage_chip, 13);
+    lv_obj_add_event_cb(p->damage_chip, on_chips, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
+    for (int i = 0; i < LP_MAX_PLAYERS - 1; i++) {
+        lv_obj_t *pair = lpui_box(p->damage_chip, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(pair, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(pair, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(pair, 5, 0);
+        lv_obj_t *dot = lpui_box(pair, 10, 10);
+        lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(dot, 1, 0);
+        lv_obj_set_style_border_color(dot, lv_color_hex(0xffffff), 0);
+        lv_obj_set_style_border_opa(dot, 217, 0);
+        p->damage_pair[i] = pair;
+        p->damage_dot[i] = dot;
+        p->damage_label[i] = lpui_label(pair, &lp_font_bold_14, UI_TEXT, "");
+    }
+
+    p->pick = lpui_box(panel, w, h);
+    lpui_fill(p->pick, 0x000000, 199, PANEL_RADIUS);
+    lv_obj_add_flag(p->pick, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_flex_flow(p->pick, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(p->pick, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(p->pick, 8, 0);
+    lv_obj_add_event_cb(p->pick, on_pick, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
+    lpui_image(p->pick, &lp_icon_crown_48, UI_ACCENT);
+    p->pick_label = lpui_label(p->pick, &lp_font_bold_16, UI_TEXT, "");
+
+    p->flash = lpui_box(panel, w, h);
+    lpui_fill(p->flash, 0xffffff, LV_OPA_TRANSP, PANEL_RADIUS);
+}
+
+static void build_table(table_t *t, uint8_t players, lp_layout_t layout)
+{
+    t->screen = lpui_screen_create();
+    t->players = players;
+    const seat_rect_t *rects = k_seats[players - 2][layout];
+    for (uint8_t seat = 0; seat < players; seat++) {
+        build_panel(t, seat, &rects[seat]);
+    }
+
+    lv_obj_t *hub = lpui_box(t->screen, HUB_SIZE, HUB_SIZE);
+    lpui_fill(hub, UI_SURFACE, LV_OPA_COVER, LV_RADIUS_CIRCLE);
+    lv_obj_set_style_bg_color(hub, lv_color_hex(UI_SURFACE_2), LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(hub, 2, 0);
+    lv_obj_set_style_border_color(hub, lv_color_hex(UI_LINE), 0);
+    lv_obj_add_flag(hub, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_center(hub);
+    lv_obj_set_flex_flow(hub, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(hub, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_add_event_cb(hub, on_hub, LV_EVENT_CLICKED, NULL);
+    t->hub_caption = lpui_label(hub, &lv_font_montserrat_12, UI_TEXT_2, "TURN");
+    lv_obj_set_style_text_letter_space(t->hub_caption, 1, 0);
+    t->hub_value = lpui_label(hub, &lp_font_value_28, UI_TEXT, "");
+}
+
+/* ---------- Refresh ---------- */
+
+static void refresh_panel(table_t *t, uint8_t seat)
+{
+    panel_t *p = &t->panels[seat];
+    const lp_game_t *g = game();
+    const bool active = lp_game_active(g) == seat;
+
+    /* Minus half: the seat color with 20 % black (6 % while pressed); plus half: 12 % white while pressed. */
+    const lv_color_t base = lpui_seat_color(seat);
+    lv_obj_set_style_bg_color(p->panel, base, 0);
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *parts[2] = {p->zones[i], p->seams[i]};
+        for (int k = 0; k < 2; k++) {
+            if (i == 0) {
+                lv_obj_set_style_bg_color(parts[k], lv_color_mix(lv_color_black(), base, 51), 0);
+                lv_obj_set_style_bg_color(parts[k], lv_color_mix(lv_color_black(), base, 15), LV_STATE_PRESSED);
+            } else {
+                lv_obj_set_style_bg_color(parts[k], lv_color_mix(lv_color_white(), base, 31), LV_STATE_PRESSED);
+            }
+        }
+    }
+    show_life(seat);
+    lpui_set_flag(p->frame, LV_OBJ_FLAG_HIDDEN, !active);
+
+    if (active) {
+        lv_label_set_text_fmt(p->name_label, "Player %u \xC2\xB7 End turn " LV_SYMBOL_RIGHT, (unsigned)seat + 1);
+    } else {
+        lv_label_set_text_fmt(p->name_label, "Player %u", (unsigned)seat + 1);
+    }
+    lv_obj_set_style_bg_color(p->name, lv_color_hex(active ? UI_ACCENT : 0x000000), 0);
+    lv_obj_set_style_bg_opa(p->name, active ? LV_OPA_COVER : 51, 0);
+    lv_obj_set_style_text_color(p->name_label, lv_color_hex(active ? UI_ON_ACCENT : UI_TEXT), 0);
+    lpui_set_flag(p->name, LV_OBJ_FLAG_CLICKABLE, active);
+
+    lpui_set_flag(p->crown, LV_OBJ_FLAG_HIDDEN, !rule(LP_RULE_MONARCH) || lp_game_monarch(g) != seat);
+
+    lpui_set_flag(p->poison_chip, LV_OBJ_FLAG_HIDDEN, !rule(LP_RULE_POISON));
+    lv_label_set_text_fmt(p->poison_label, "%u", (unsigned)lp_game_poison(g, seat));
+
+    const bool damage = lpui_state.format == LP_FORMAT_COMMANDER && rule(LP_RULE_COMMANDER_DAMAGE);
+    lpui_set_flag(p->damage_chip, LV_OBJ_FLAG_HIDDEN, !damage);
+    uint8_t pair = 0;
+    for (uint8_t source = 0; source < t->players; source++) {
+        if (source == seat) {
+            continue;
+        }
+        const uint8_t taken = lp_game_commander_damage(g, seat, source);
+        lv_obj_set_style_bg_color(p->damage_dot[pair], lpui_seat_color(source), 0);
+        lv_label_set_text_fmt(p->damage_label[pair], "%u", (unsigned)taken);
+        lv_obj_set_style_text_color(p->damage_label[pair],
+                                    lv_color_hex(taken >= UI_LETHAL_COMMANDER_DAMAGE ? UI_LOSS : UI_TEXT), 0);
+        lv_obj_remove_flag(p->damage_pair[pair], LV_OBJ_FLAG_HIDDEN);
+        pair++;
+    }
+    for (; pair < LP_MAX_PLAYERS - 1; pair++) {
+        lv_obj_add_flag(p->damage_pair[pair], LV_OBJ_FLAG_HIDDEN);
+    }
+
+    lpui_set_flag(p->pick, LV_OBJ_FLAG_HIDDEN, !s_picking);
+    if (s_picking) {
+        lv_label_set_text(p->pick_label, lp_game_monarch(g) == seat ? "Remove" : "Give");
+    }
+}
+
+void lpui_table_refresh(void)
+{
+    if (s_active == NULL) {
+        return;
+    }
+    for (uint8_t seat = 0; seat < s_active->players; seat++) {
+        refresh_panel(s_active, seat);
+    }
+    if (s_picking) {
+        lv_obj_add_flag(s_active->hub_caption, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(s_active->hub_value, LV_SYMBOL_CLOSE);
+    } else if (rule(LP_RULE_TURN_COUNTER)) {
+        lv_obj_remove_flag(s_active->hub_caption, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text_fmt(s_active->hub_value, "%u", (unsigned)lp_game_turn(game()));
+    } else {
+        lv_obj_add_flag(s_active->hub_caption, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(s_active->hub_value, LV_SYMBOL_LIST);
+    }
+}
+
+/* ---------- Public ---------- */
+
+lv_obj_t *lpui_table_show(void)
+{
+    const uint8_t players = lp_game_players(game());
+    if (players < 2 || players > LP_MAX_PLAYERS) {
+        return lpui_menu_screen();
+    }
+    s_active = &s_tables[players - 2][lp_settings_layout(lpui_state.settings, players)];
+    lpui_table_refresh();
+    return s_active->screen;
+}
+
+bool lpui_table_is_screen(const lv_obj_t *screen)
+{
+    return s_active != NULL && screen == s_active->screen;
+}
+
+void lpui_table_reset_tallies(void)
+{
+    for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
+        s_tally[seat] = 0;
+        lv_timer_pause(s_tally_timer[seat]);
+    }
+    lv_timer_pause(s_repeat_timer);
+    s_repeat_zone = NULL;
+    lpui_table_refresh();
+}
+
+void lpui_table_start_pick(void)
+{
+    s_picking = true;
+    lpui_table_refresh();
+}
+
+void lpui_table_cancel_pick(void)
+{
+    s_picking = false;
+    lpui_table_refresh();
+}
+
+bool lpui_table_seat_flipped(uint8_t seat)
+{
+    return s_active != NULL && seat < s_active->players && s_active->panels[seat].flipped;
+}
+
+static void anim_flash(void *var, int32_t opa)
+{
+    lv_obj_set_style_bg_opa(var, (lv_opa_t)opa, 0);
+}
+
+void lpui_table_flash(uint8_t seat)
+{
+    if (s_active == NULL || seat >= s_active->players) {
+        return;
+    }
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, s_active->panels[seat].flash);
+    lv_anim_set_exec_cb(&a, anim_flash);
+    lv_anim_set_values(&a, 90, 0);
+    lv_anim_set_duration(&a, 500);
+    lv_anim_set_repeat_count(&a, 2);
+    lv_anim_start(&a);
+}
+
+void lpui_tables_create(void)
+{
+    for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
+        s_zone_ctx[seat][0] = (zone_ctx_t){.seat = seat, .sign = -1};
+        s_zone_ctx[seat][1] = (zone_ctx_t){.seat = seat, .sign = 1};
+        s_tally_timer[seat] = lv_timer_create(on_tally_timeout, DELTA_SHOW_MS, &s_seat_ctx[seat]);
+        lv_timer_pause(s_tally_timer[seat]);
+    }
+    s_repeat_timer = lv_timer_create(on_repeat, REPEAT_MS, NULL);
+    lv_timer_pause(s_repeat_timer);
+
+    for (uint8_t size = 0; size < TABLE_SIZES; size++) {
+        for (int layout = 0; layout < LP_LAYOUT_COUNT; layout++) {
+            build_table(&s_tables[size][layout], (uint8_t)(size + 2), (lp_layout_t)layout);
+        }
+    }
+}

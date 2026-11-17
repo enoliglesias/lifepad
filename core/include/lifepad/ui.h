@@ -2,14 +2,31 @@
 #ifndef LIFEPAD_UI_H
 #define LIFEPAD_UI_H
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #include "lifepad/game.h"
+#include "lifepad/settings.h"
 
 /* Native resolution of the Waveshare ESP32-S3-Touch-LCD-4. */
 #define LP_SCREEN_W 480
 #define LP_SCREEN_H 480
 
-/* Builds every screen once on the active LVGL display and shows the format selector. Call once.
- * `game` must outlive the UI; it is started when the players pick a format and player count. */
-void lp_ui_create(lp_game_t *game);
+/* What the host provides to the UI. */
+typedef struct {
+    /* Sets the backlight in percent (0 = off). May be NULL when the target cannot control it.
+     * Called from LVGL context, possibly many times per second while the slider moves: it must not
+     * block or take the LVGL lock. */
+    void (*set_backlight)(uint8_t percent);
+} lp_ui_platform_t;
+
+/* Builds every screen once on the active LVGL display and shows the main menu. Call it once, after
+ * the display and input devices exist (it sets their long-press time), holding the LVGL lock; the UI
+ * then runs in LVGL context only, so other tasks must take that lock before touching `game` or
+ * `settings`. `game`, `settings` and `platform` must outlive the UI; `platform` may be NULL.
+ * Settings that fail lp_settings_is_valid are reset to the defaults. `seed` seeds the dice, the coin
+ * and the first-player pick. Returns false (building nothing) if `game` or `settings` is NULL or the
+ * UI was already created. */
+bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform_t *platform, uint32_t seed);
 
 #endif

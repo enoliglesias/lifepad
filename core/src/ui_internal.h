@@ -1,0 +1,135 @@
+/* Declarations shared by the ui*.c files only. */
+#ifndef LIFEPAD_UI_INTERNAL_H
+#define LIFEPAD_UI_INTERNAL_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "lifepad/dice.h"
+#include "lifepad/format.h"
+#include "lifepad/game.h"
+#include "lifepad/settings.h"
+#include "lifepad/ui.h"
+#include "lp_assets.h"
+#include "lvgl.h"
+
+#define UI_VERSION "0.1.0"
+
+/* Color tokens from the ui-design skill. */
+#define UI_BG 0x0c0d10
+#define UI_SURFACE 0x17191e
+#define UI_SURFACE_2 0x22252c
+#define UI_LINE 0x30343d
+#define UI_TEXT 0xf4f6f8
+#define UI_TEXT_2 0xa5adb9
+#define UI_ACCENT 0xf0b94d
+#define UI_ACCENT_PRESSED 0xd9a43c
+#define UI_ON_ACCENT 0x1a1408
+#define UI_DANGER 0xec7a70
+#define UI_ON_DANGER 0x210806
+#define UI_GAIN 0x4ade80
+#define UI_LOSS 0xf87171
+
+/* Player panel geometry: halves, quadrants and columns separated by 6 px gaps. */
+#define UI_GAP 6
+#define UI_HALF ((LP_SCREEN_W - UI_GAP) / 2)
+
+/* Commander damage from one commander that loses the game. */
+#define UI_LETHAL_COMMANDER_DAMAGE 21
+
+typedef enum {
+    UI_TOOL_DICE,
+    UI_TOOL_COIN,
+} lpui_tool_t;
+
+typedef enum {
+    UI_SETTINGS_COLORS,
+    UI_SETTINGS_DISPLAY,
+    UI_SETTINGS_RULES,
+    UI_SETTINGS_ABOUT,
+    UI_SETTINGS_COUNT
+} lpui_settings_screen_t;
+
+typedef enum {
+    UI_BTN_PRIMARY,   /* accent fill */
+    UI_BTN_SECONDARY, /* surface-2 fill */
+    UI_BTN_CARD,      /* surface with an outline; checked: accent outline */
+    UI_BTN_CIRCLE,    /* round; checked: accent fill */
+    UI_BTN_TILE,      /* surface-2 square */
+    UI_BTN_ROW,       /* full-width settings row */
+    UI_BTN_SEGMENT,   /* option inside a segmented control; checked: accent fill */
+    UI_BTN_KIND_COUNT
+} lpui_btn_kind_t;
+
+/* State shared by every screen. Owned by ui.c. */
+typedef struct {
+    lp_game_t *game;
+    lp_settings_t *settings;
+    const lp_ui_platform_t *platform;
+    lp_rng_t rng;
+    lp_format_t format;
+    bool in_game;
+} lpui_state_t;
+
+extern lpui_state_t lpui_state;
+
+/* lpui_theme.c */
+void lpui_theme_init(void);
+lv_color_t lpui_palette_color(lp_color_t color);
+const char *lpui_palette_name(lp_color_t color);
+lv_color_t lpui_seat_color(uint8_t seat);
+lv_obj_t *lpui_screen_create(void);
+lv_obj_t *lpui_box(lv_obj_t *parent, int32_t w, int32_t h);
+void lpui_fill(lv_obj_t *obj, uint32_t color, lv_opa_t opa, int32_t radius);
+lv_obj_t *lpui_label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, const char *text);
+lv_obj_t *lpui_button(lv_obj_t *parent, lpui_btn_kind_t kind, int32_t w, int32_t h, lv_event_cb_t cb, void *user_data);
+lv_obj_t *lpui_button_text(lv_obj_t *button, const lv_font_t *font, const char *text);
+lv_obj_t *lpui_image(lv_obj_t *parent, const lv_image_dsc_t *src, uint32_t color);
+lv_obj_t *lpui_switch(lv_obj_t *parent, bool on);
+void lpui_page_header(lv_obj_t *page, const char *eyebrow, const char *title);
+lv_obj_t *lpui_sub_header(lv_obj_t *screen, const char *title, lv_event_cb_t back_cb);
+lv_obj_t *lpui_bar(lv_obj_t *parent, int32_t w, int32_t h);
+void lpui_set_flag(lv_obj_t *obj, lv_obj_flag_t flag, bool on);
+
+/* ui.c: navigation */
+void lpui_show_menu(void);
+void lpui_start_game(lp_format_t format, uint8_t players);
+void lpui_resume_game(void);
+void lpui_open_tool(lpui_tool_t tool);
+void lpui_show_settings(lpui_settings_screen_t screen);
+void lpui_apply_brightness(void);
+
+/* lpui_menu.c */
+void lpui_menu_create(void);
+lv_obj_t *lpui_menu_screen(void);
+void lpui_menu_refresh(void);
+
+/* lpui_tools.c */
+void lpui_dice_create(lv_obj_t *parent, int32_t top, uint8_t instance);
+void lpui_coin_create(lv_obj_t *parent, int32_t top, uint8_t instance);
+void lpui_tools_create(void);
+lv_obj_t *lpui_tool_screen(lpui_tool_t tool);
+
+/* lpui_table.c */
+void lpui_tables_create(void);
+lv_obj_t *lpui_table_show(void);
+bool lpui_table_is_screen(const lv_obj_t *screen);
+void lpui_table_refresh(void);
+void lpui_table_reset_tallies(void);
+void lpui_table_start_pick(void);
+void lpui_table_cancel_pick(void);
+void lpui_table_flash(uint8_t seat);
+bool lpui_table_seat_flipped(uint8_t seat);
+
+/* lpui_sheets.c */
+void lpui_sheets_create(void);
+void lpui_sheet_open_game(void);
+void lpui_sheet_open_counters(uint8_t seat);
+void lpui_sheets_close(void);
+
+/* lpui_settings.c */
+void lpui_settings_create(void);
+lv_obj_t *lpui_settings_screen(lpui_settings_screen_t screen);
+void lpui_settings_refresh(lpui_settings_screen_t screen);
+
+#endif
