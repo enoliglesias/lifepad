@@ -11,9 +11,9 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
 
 - **`architecture/`**
   - [`system-context.md`](architecture/system-context.md): C4 context and containers, repository layout, dependencies, build targets, tests.
-  - [`life-counter-screen.md`](architecture/life-counter-screen.md): the LVGL screen: panels, orientation, buttons, event contexts, fonts and colors.
+  - [`life-counter-screen.md`](architecture/life-counter-screen.md): the LVGL screens: format and player-count menus, the 2/3/4-player tables, orientation, buttons, event contexts, fonts and colors.
 - **`domain/`**
-  - [`game-state.md`](domain/game-state.md): `lp_game_t`, players, life range and the rules of each operation.
+  - [`game-state.md`](domain/game-state.md): `lp_game_t`, players, life range, formats (Standard, Commander) and the rules of each operation.
 - **`adr/`**
   - [`0001-use-c-and-lvgl.md`](adr/0001-use-c-and-lvgl.md)
   - [`0002-hardware-independent-core.md`](adr/0002-hardware-independent-core.md)

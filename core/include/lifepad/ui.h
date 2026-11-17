@@ -8,7 +8,8 @@
 #define LP_SCREEN_W 480
 #define LP_SCREEN_H 480
 
-/* Builds the life-counter screen on the active LVGL display. `game` must outlive the UI. */
+/* Builds every screen once on the active LVGL display and shows the format selector. Call once.
+ * `game` must outlive the UI; it is started when the players pick a format and player count. */
 void lp_ui_create(lp_game_t *game);
 
 #endif

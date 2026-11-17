@@ -5,8 +5,6 @@
 #include "lifepad/ui.h"
 #include "lvgl.h"
 
-#define COMMANDER_STARTING_LIFE 40
-
 int main(void)
 {
     lv_init();
@@ -20,7 +18,6 @@ int main(void)
     lv_sdl_mouse_create();
 
     static lp_game_t game;
-    lp_game_init(&game, 2, COMMANDER_STARTING_LIFE);
     lp_ui_create(&game);
 
     for (;;) {
