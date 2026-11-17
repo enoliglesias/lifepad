@@ -8,21 +8,18 @@ function(lifepad_warnings target)
 endfunction()
 
 # Pure game logic: no LVGL, so it is unit-testable on the host.
-add_library(lifepad_core STATIC src/game.c src/format.c)
+add_library(lifepad_core STATIC src/game.c src/format.c src/settings.c src/dice.c)
 target_include_directories(lifepad_core PUBLIC include)
 lifepad_warnings(lifepad_core)
 
-# Screens: depends on the `lvgl` target provided by the simulator or the firmware build.
+foreach(module game format settings dice)
+    add_executable(test_${module} tests/test_${module}.c)
+    target_link_libraries(test_${module} PRIVATE lifepad_core)
+    lifepad_warnings(test_${module})
+    add_test(NAME ${module} COMMAND test_${module})
+endforeach()
+
+# Screens: depend on the `lvgl` target provided by the simulator or the firmware build.
 add_library(lifepad_ui STATIC src/ui.c)
 target_link_libraries(lifepad_ui PUBLIC lifepad_core lvgl)
 lifepad_warnings(lifepad_ui)
-
-add_executable(test_game tests/test_game.c)
-target_link_libraries(test_game PRIVATE lifepad_core)
-lifepad_warnings(test_game)
-add_test(NAME game COMMAND test_game)
-
-add_executable(test_format tests/test_format.c)
-target_link_libraries(test_format PRIVATE lifepad_core)
-lifepad_warnings(test_format)
-add_test(NAME format COMMAND test_format)

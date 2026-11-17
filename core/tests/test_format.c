@@ -82,6 +82,11 @@ static void invalid_format_is_rejected(void)
     }
 }
 
+static void null_game_is_rejected(void)
+{
+    CHECK(!lp_format_new_game(NULL, LP_FORMAT_COMMANDER, 4));
+}
+
 int main(void)
 {
     standard_is_two_players_at_20();
@@ -89,6 +94,7 @@ int main(void)
     new_game_resets_a_game_in_progress();
     player_count_outside_the_format_is_rejected();
     invalid_format_is_rejected();
+    null_game_is_rejected();
     puts("format tests passed");
     return 0;
 }
