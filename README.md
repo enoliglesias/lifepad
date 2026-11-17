@@ -2,6 +2,8 @@
 
 A life counter for Magic: The Gathering (Commander, Standard, ...) running on a Waveshare ESP32-S3-Touch-LCD-4 (480x480 capacitive touch).
 
+https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?sku=28154
+
 Built with C and [LVGL](https://lvgl.io/). The UI can be developed on a PC with a desktop simulator before the hardware is available.
 
 ## Layout
