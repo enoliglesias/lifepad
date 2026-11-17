@@ -38,7 +38,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .panel .in { position: absolute; inset: 0; }
 .panel.r180 .in { transform: rotate(180deg); }
 .panel.active::after { content: ""; position: absolute; inset: 0; border-radius: 18px; box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px rgba(0,0,0,.3); pointer-events: none; z-index: 3; }
-.panel.flash::after { content: ""; position: absolute; inset: 0; border-radius: 18px; animation: flash 1s ease-out 2; z-index: 3; pointer-events: none; }
+.panel.flash::after { content: ""; position: absolute; inset: 0; border-radius: 18px; animation: flash .5s ease-out 2; z-index: 3; pointer-events: none; }
 @keyframes flash { 0% { background: rgba(255,255,255,.35); } 100% { background: rgba(255,255,255,0); } }
 .half { position: absolute; top: 0; bottom: 0; width: 50%; cursor: pointer; z-index: 1; }
 /* The minus half is a muted tone of the player's color so the two zones read apart at a glance. */
@@ -65,19 +65,20 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .quad .life { top: 70px; font-size: 84px; }
 .quad .badges { top: 48px; } .quad .badges svg { height: 32px; width: auto; }
 .quad .sym { top: 96px; font-size: 36px; } .quad .sym.s-minus { left: 16px; } .quad .sym.s-plus { right: 16px; }
-.quad .delta { top: 160px; left: 50%; transform: translateX(-50%); }
+/* The pill sits in the half matching the burst's net sign: losses on the minus half, gains on the plus half. */
+.quad .delta { top: 160px; transform: translateX(-50%); } .quad .delta.down { left: 25%; } .quad .delta.up { left: 75%; }
 /* Centered names in wide panels would sit under the hub, so they go to the outer corner. */
 .wide .name { left: 16px; transform: none; }
 .wide .life { top: 62px; font-size: 120px; }
 .wide .badges { left: auto; right: 18px; top: 12px; } .wide .badges svg { height: 40px; width: auto; }
 .wide .sym { top: 96px; font-size: 48px; } .wide .sym.s-minus { left: 34px; } .wide .sym.s-plus { right: 34px; }
-.wide .delta { top: 108px; left: calc(50% + 100px); }
+.wide .delta { top: 108px; transform: translateX(-50%); } .wide .delta.down { left: 25%; } .wide .delta.up { left: 75%; }
 .tall .half { width: auto; left: 0; right: 0; height: 50%; }
 .tall .half.plus { top: 0; bottom: auto; } .tall .half.minus { top: auto; bottom: 0; }
 .tall .life { top: 188px; font-size: 104px; }
 .tall .badges { top: 52px; } .tall .badges svg { height: 32px; width: auto; }
 .tall .sym { left: 0; right: 0; text-align: center; font-size: 48px; } .tall .sym.s-plus { top: 92px; } .tall .sym.s-minus { top: 342px; }
-.tall .delta { top: 300px; left: 50%; transform: translateX(-50%); }
+.tall .delta { left: 50%; transform: translateX(-50%); } .tall .delta.up { top: 146px; } .tall .delta.down { top: 308px; }
 
 .hub { position: absolute; left: 204px; top: 204px; width: 72px; height: 72px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); display: grid; place-items: center; text-align: center; z-index: 5; cursor: pointer; }
 .hub:active { background: var(--surface-2); }
@@ -163,7 +164,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .crow .grow { flex: 1; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .crow .circ { width: 56px; height: 56px; font-size: 26px; font-weight: 600; }
 .crow .val { width: 44px; text-align: center; font-size: 24px; font-weight: 800; }
-.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .tiles.two { grid-template-columns: 1fr 1fr; }
 .tile { height: 84px; border-radius: 14px; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; cursor: pointer; text-align: center; }
 .tile .ico { width: 24px; height: 24px; }
 .tile.armed { background: var(--danger); color: #210806; }
@@ -194,18 +195,17 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><th>To</th><th>Do this</th></tr>
     <tr><td>Lose or gain 1 life</td><td>Tap the <b>darker left half</b> (&minus;) or the <b>brighter right half</b> (+) of your panel. In the 2-player "same side" columns, the darker lower half is &minus; and the upper half +.</td></tr>
     <tr><td>Lose or gain 10</td><td>Hold the half. After 0.5 s it changes by 10, and again every 0.4 s while held.</td></tr>
-    <tr><td>Check what changed</td><td>A pill under the total adds up a burst of taps: <b style="color:var(--gain);background:#000;padding:0 6px;border-radius:8px">+N</b> in green for gains, <b style="color:var(--loss);background:#000;padding:0 6px;border-radius:8px">&minus;N</b> in red for losses. It disappears 1.5 s after the last tap.</td></tr>
+    <tr><td>Check what changed</td><td>A pill adds up a burst of taps: <b style="color:var(--gain);background:#000;padding:0 6px;border-radius:8px">+N</b> in green for gains, <b style="color:var(--loss);background:#000;padding:0 6px;border-radius:8px">&minus;N</b> in red for losses. It shows on the plus half for a net gain and on the minus half for a net loss, and disappears 1.5 s after the last tap.</td></tr>
     <tr><td>End your turn</td><td>The active player's name pill is gold and reads <b>End turn &#9656;</b>. Tap it: the turn passes clockwise (to the left, as in Magic) and the gold outline moves to the next player.</td></tr>
     <tr><td>Read the turn number</td><td>The center hub shows each player's own turn number: it goes up when play comes back to the first player.</td></tr>
-    <tr><td>Open the game menu</td><td>Tap the center hub. It holds the turn number, dice, coin, first player, Monarch, initiative, restart and the way back to the main menu. Nothing in it is a long press.</td></tr>
+    <tr><td>Open the game menu</td><td>Tap the center hub. It holds the turn number, dice, coin, first player, Monarch, restart and the way back to the main menu. Nothing in it is a long press.</td></tr>
     <tr><td>Fix a turn mistake</td><td>Game menu &rarr; <b>Turn</b> &minus; / +.</td></tr>
     <tr><td>Pick who starts</td><td>Game menu &rarr; <b>First player</b>. A random player flashes, becomes active, and the turn count restarts at 1.</td></tr>
     <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A large gold crown appears above their life total (in the outer top corner on the wide 2- and 3-player halves). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel.</td></tr>
-    <tr><td>Take the initiative</td><td>Same as the Monarch, with Game menu &rarr; <b>Initiative</b>; the holder gets a large gold shield. A player holding both shows the crown and the shield side by side.</td></tr>
     <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
     <tr><td>Track poison</td><td>Off by default. Settings &rarr; Game rules &rarr; <b>Poison counters</b> adds a poison chip to each panel and a Poison row to the counters sheet.</td></tr>
     <tr><td>Leave the game</td><td>Game menu &rarr; <b>Main menu</b>. One tap is enough because the game is kept: the Play page shows <b>Resume game</b> until you start a new one.</td></tr>
-    <tr><td>Restart</td><td>Game menu &rarr; <b>Restart</b>, then tap it again within 3 s. Life, counters, badges and turns reset; format and players stay.</td></tr>
+    <tr><td>Restart</td><td>Game menu &rarr; <b>Restart</b>, then tap it again within 3 s. Life, counters, the Monarch and turns reset; format and players stay.</td></tr>
     <tr><td>Dice or coin mid-game</td><td>Game menu &rarr; <b>Dice</b> or <b>Coin</b>. The tool opens with a Back button that returns to the table.</td></tr>
     <tr><td>Read the game menu from your seat</td><td>It opens facing the bottom edge; the &#8635; button turns it 90&deg; per tap.</td></tr>
     <tr><td>Move between menu pages</td><td>Swipe up or down. The hints at the top and bottom name the previous and next page; the dots on the right show where you are.</td></tr>
@@ -262,21 +262,17 @@ const SEAT_COLORS = [C.indigo, C.crimson, C.emerald, C.violet];
 const ICON = {
   poison: '<svg class="ico" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1C8 1 3 7 3 10a5 5 0 0 0 10 0C13 7 8 1 8 1Z"/></svg>',
   crown: '<svg class="ico" viewBox="0 0 16 16"><path fill="currentColor" d="M2 5l3 3 3-5 3 5 3-3-1 8H3z"/></svg>',
-  shield: '<svg class="ico" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1l6 2v4c0 4-3 7-6 8-3-1-6-4-6-8V3z"/></svg>',
   dice: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="16" cy="16" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>',
   coin: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   first: '<svg class="ico" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg>',
   restart: '<svg class="ico" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>',
 };
 ICON.crownBig = ICON.crown.replace('class="ico"', 'class="ico" style="width:24px;height:24px"');
-ICON.shieldBig = ICON.shield.replace('class="ico"', 'class="ico" style="width:24px;height:24px"');
 /* Large badges drawn over a player's panel. */
 const BADGE = {
   crown: '<svg viewBox="0 0 48 32" width="48" height="32"><path fill="currentColor" d="M4 9l10 9 10-14 10 14 10-9-4 15H8z"/><circle cx="4" cy="8" r="3" fill="currentColor"/><circle cx="24" cy="4" r="3" fill="currentColor"/><circle cx="44" cy="8" r="3" fill="currentColor"/><rect x="8" y="26" width="32" height="4" rx="1.5" fill="currentColor"/></svg>',
-  shield: '<svg viewBox="0 0 32 32" width="32" height="32"><path fill="currentColor" d="M16 2l12 4v9c0 8-6 13-12 15C10 28 4 23 4 15V6z"/><path fill="rgba(0,0,0,.25)" d="M16 7v18c4-2 7-5 7-10V10z"/></svg>',
 };
 BADGE.crownPick = BADGE.crown.replace('width="48" height="32"', 'width="72" height="48"');
-BADGE.shieldPick = BADGE.shield.replace('width="32" height="32"', 'width="48" height="48"');
 
 function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 function figure(rowId, title, notes, screen, live) {
@@ -306,7 +302,7 @@ function makeTable(o) {
   const st = {
     life: o.life ? [...o.life] : Array(n).fill(start), poison: o.poison ? [...o.poison] : Array(n).fill(0),
     cmd: o.cmd ? o.cmd.map(r => [...r]) : Array.from({ length: n }, () => Array(n).fill(0)),
-    active: o.active ?? 0, turn: o.turn ?? 1, monarch: o.monarch ?? -1, initiative: o.initiative ?? -1,
+    active: o.active ?? 0, turn: o.turn ?? 1, monarch: o.monarch ?? -1,
     poisonOn: !!o.poisonOn, lowers: true, sheet: o.sheet ?? null, pick: o.pick ?? null, rot: 0, armed: false,
     pending: Array(n).fill(0), timers: [], flash: -1,
   };
@@ -326,7 +322,7 @@ function makeTable(o) {
   }
   function panelHTML(p) {
     const s = seats[p], kind = s.w > 300 ? 'wide' : s.h > 300 ? 'tall' : 'quad';
-    const badges = (st.monarch === p ? BADGE.crown : '') + (st.initiative === p ? BADGE.shield : '');
+    const badges = st.monarch === p ? BADGE.crown : '';
     const active = st.active === p;
     const pickHolder = st.pick && st[st.pick] === p;
     return `<div class="panel ${kind}${s.flip ? ' r180' : ''}${active ? ' active' : ''}${st.flash === p ? ' flash' : ''}" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;background:${SEAT_COLORS[p]}">
@@ -338,7 +334,7 @@ function makeTable(o) {
         <div class="life" data-life="${p}">${st.life[p]}</div>
         <div class="delta" data-delta="${p}"></div>
         <div class="chips">${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${cmdChip(p)}</div>
-        ${st.pick ? `<div class="pick" data-pick="${p}">${st.pick === 'monarch' ? BADGE.crownPick : BADGE.shieldPick}${pickHolder ? 'Remove' : 'Give'}</div>` : ''}
+        ${st.pick ? `<div class="pick" data-pick="${p}">${BADGE.crownPick}${pickHolder ? 'Remove' : 'Give'}</div>` : ''}
       </div></div>`;
   }
   function gameSheet() {
@@ -350,8 +346,9 @@ function makeTable(o) {
           <div class="tile" data-act="dice">${ICON.dice}Dice</div>
           <div class="tile" data-act="coin">${ICON.coin}Coin</div>
           <div class="tile" data-act="first">${ICON.first}First player</div>
+        </div>
+        <div class="tiles two">
           <div class="tile" data-act="monarch">${ICON.crownBig}Monarch</div>
-          <div class="tile" data-act="initiative">${ICON.shieldBig}Initiative</div>
           <div class="tile${st.armed ? ' armed' : ''}" data-act="restart">${ICON.restart}${st.armed ? 'Tap again' : 'Restart'}</div>
         </div>
         <div class="btnrow"><div class="secondary" data-act="menu">Main menu</div><div class="primary" data-close>Resume</div></div>
@@ -429,11 +426,11 @@ function makeTable(o) {
         st.sheet = null; st.active = Math.floor(Math.random() * n); st.turn = 1; st.flash = st.active; render();
         setTimeout(() => { st.flash = -1; }, 2000); return;
       }
-      else if (a === 'monarch' || a === 'initiative') { st.sheet = null; st.pick = a; }
+      else if (a === 'monarch') { st.sheet = null; st.pick = a; }
       else if (a === 'restart') {
         if (!st.armed) { st.armed = true; render(); setTimeout(() => { if (st.armed) { st.armed = false; if (st.sheet === 'game') render(); } }, 3000); return; }
         Object.assign(st, { life: Array(n).fill(start), poison: Array(n).fill(0), cmd: Array.from({ length: n }, () => Array(n).fill(0)),
-          active: 0, turn: 1, monarch: -1, initiative: -1, sheet: null, armed: false });
+          active: 0, turn: 1, monarch: -1, sheet: null, armed: false });
         render(); toast('New game'); return;
       }
       render();
@@ -494,8 +491,8 @@ const pages = [
     <div class="eyebrow">LIFEPAD</div><div class="title">Settings</div>
     <div class="rows">
       <div class="rowi"><span class="grow">Player colors<span class="sub">One color per seat</span></span>${SEAT_COLORS.map(c => `<span class="sw" style="background:${c}"></span>`).join('')}<span class="chev">&rsaquo;</span></div>
-      <div class="rowi"><span class="grow">Display<span class="sub">Brightness 70 % &middot; sleep after 15 min</span></span><span class="chev">&rsaquo;</span></div>
-      <div class="rowi"><span class="grow">Game rules<span class="sub">Poison, commander damage, turns, badges</span></span><span class="chev">&rsaquo;</span></div>
+      <div class="rowi"><span class="grow">Display<span class="sub">Brightness 70 %, sleep after 15 min</span></span><span class="chev">&rsaquo;</span></div>
+      <div class="rowi"><span class="grow">Game rules<span class="sub">Poison, commander damage, turns, Monarch</span></span><span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">About<span class="sub">Version, license, credits</span></span><span class="chev">&rsaquo;</span></div>
     </div>${hints(4)}</div>`,
 ];
@@ -614,8 +611,8 @@ figure('table-row', '4 players, around the table', [
 ], makeTable(DEMO4), true);
 figure('table-row', '4 players, same side', ['All panels upright, for players sitting along one edge or one person keeping score.'],
   makeTable({ ...DEMO4, layout: 'same4' }), true);
-figure('table-row', '3 players, around the table, poison on', ['Player 1 gets the bottom half; Players 2 and 3 share the top row, flipped. Poison counters are enabled here, so each panel has a poison chip too. Player 3 has the initiative (shield).'],
-  makeTable({ layout: 'around3', commander: true, poisonOn: true, life: [31, 40, 22], poison: [0, 3, 0], cmd: [[0, 0, 6], [9, 0, 0], [0, 0, 0]], active: 1, turn: 3, initiative: 2 }), true);
+figure('table-row', '3 players, around the table, poison on', ['Player 1 gets the bottom half; Players 2 and 3 share the top row, flipped. Poison counters are enabled here, so each panel has a poison chip too.'],
+  makeTable({ layout: 'around3', commander: true, poisonOn: true, life: [31, 40, 22], poison: [0, 3, 0], cmd: [[0, 0, 6], [9, 0, 0], [0, 0, 0]], active: 1, turn: 3 }), true);
 figure('table-row', '2 players, face to face (Standard)', ['Halves with the largest totals (120 px). No commander chip in Standard.'],
   makeTable({ layout: 'face2', start: 20, life: [17, 20], active: 0, turn: 6 }), true);
 figure('table-row', '2 players, same side (Standard)', ['Two upright columns: the brighter upper half of each is +1, the darker lower half &minus;1.'],
@@ -627,7 +624,7 @@ figure('sheet-row', 'Game menu (tap the hub)', [
   '&#8635; turns the menu 90&deg; per tap so whoever opened it can read it.',
 ], makeTable({ ...DEMO4, sheet: 'game' }), true);
 figure('sheet-row', 'Giving the Monarch', [
-  'After Game menu &rarr; Monarch, every panel shows a large crown and "Give", facing its player; the current holder shows "Remove". The hub turns into &#10005; to cancel. Initiative works the same way.',
+  'After Game menu &rarr; Monarch, every panel shows a large crown and "Give", facing its player; the current holder shows "Remove". The hub turns into &#10005; to cancel.',
 ], makeTable({ ...DEMO4, pick: 'monarch' }), true);
 figure('sheet-row', 'Counters sheet (Player 1)', [
   'Opened from the chip in a panel; faces that player (flipped for the top row). Full-size &minus; / + per opponent. With poison on, a Poison row comes first.',
@@ -672,7 +669,7 @@ const rulesScreen = el(sub('Game rules', `
     <div class="rowi compact"><span class="grow">Commander damage<span class="sub">Commander games only</span></span><span class="toggle on"></span></div>
     <div class="rowi compact"><span class="grow">Commander damage lowers life</span><span class="toggle on"></span></div>
     <div class="rowi compact"><span class="grow">Turn counter on the hub<span class="sub">Off: the hub shows a menu icon</span></span><span class="toggle on"></span></div>
-    <div class="rowi compact"><span class="grow">Monarch &amp; initiative</span><span class="toggle on"></span></div>
+    <div class="rowi compact"><span class="grow">Monarch</span><span class="toggle on"></span></div>
   </div>`));
 rulesScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
 figure('settings-row', 'Game rules', ['Tap a row to toggle it. Hidden counters keep their values; turning them back on shows them again.'], rulesScreen, true);
