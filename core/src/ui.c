@@ -62,6 +62,7 @@ static void build_panel(lv_obj_t *screen, lp_game_t *game, uint8_t player, bool 
     lv_obj_t *life = lv_label_create(panel);
     lv_label_set_text_fmt(life, "%d", lp_game_life(game, player));
     lv_obj_set_style_text_font(life, &lv_font_montserrat_48, 0);
+    lv_obj_set_style_text_color(life, lv_color_white(), 0);
     lv_obj_align(life, LV_ALIGN_CENTER, 0, -40);
 
     for (int i = 0; i < BUTTONS_PER_PANEL; i++) {

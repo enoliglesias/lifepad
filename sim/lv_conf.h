@@ -4,7 +4,8 @@
 
 #define LV_COLOR_DEPTH 16
 
-#define LV_MEM_SIZE (256 * 1024)
+/* Must hold the full-screen SDL draw buffer (480x480x2 B) plus widgets. */
+#define LV_MEM_SIZE (2 * 1024 * 1024)
 
 #define LV_FONT_MONTSERRAT_28 1
 #define LV_FONT_MONTSERRAT_48 1
