@@ -34,3 +34,7 @@ LVGL is built as a DLL (`lvgl.dll`, placed next to the executable) because its C
 ## Authors
 
 Enol Iglesias.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
