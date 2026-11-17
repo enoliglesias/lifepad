@@ -15,7 +15,7 @@ Logic that touches the display, touch or the OS stays out of `core/` so it remai
 
 ## Quality gates (`c-check`)
 All must pass with zero warnings in the project's own code:
-- Build (`cmake --build build`): `lifepad_core`, `lifepad_ui`, `lifepad_sim`, `test_game` and `test_format` use `/W4 /WX` on MSVC.
+- Build (`cmake --build build`): `lifepad_core`, `lifepad_ui`, `lifepad_sim` and the `test_*` executables use `/W4 /WX` on MSVC (`-Wall -Wextra -Werror` elsewhere).
 - `ctest --test-dir build --output-on-failure`.
 
 ## Building and running the simulator (Windows)
@@ -23,8 +23,12 @@ All must pass with zero warnings in the project's own code:
 
 By hand, from a Developer PowerShell: `cmake -S sim -B build -G Ninja`, `cmake --build build`, `ctest --test-dir build`.
 
+## Regenerating fonts and icons
+`python tools/gen_fonts.py <dir with Montserrat-Bold.ttf and Montserrat-ExtraBold.ttf>` and `python tools/gen_icons.py` rewrite `core/assets/`. They need Python 3 with Pillow; the TTFs come from Montserrat release v7.222. Commit the regenerated C files.
+
 ## Gotchas
 - LVGL allocates the full-screen SDL draw buffer (480x480x2 bytes) from its own memory pool, so `LV_MEM_SIZE` in `sim/lv_conf.h` must be larger than that; too small a pool gives a black window with no error.
+- Ninja does not see changes to `sim/lv_conf.h` inside the LVGL build: after editing it, run `cmake --build build --clean-first`, or the old `lvgl.dll` stays (for example without newly enabled fonts, which then fail to link).
 - LVGL must be built as a DLL under MSVC (see [system context](../architecture/system-context.md)).
 
 ## Knowledge sync (`sync-knowledge`)
