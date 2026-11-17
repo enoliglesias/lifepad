@@ -15,7 +15,7 @@ Logic that touches the display, touch or the OS stays out of `core/` so it remai
 
 ## Quality gates (`c-check`)
 All must pass with zero warnings in the project's own code:
-- Build (`cmake --build build`): `lifepad_core`, `lifepad_ui`, `lifepad_sim` and `test_game` use `/W4 /WX` on MSVC.
+- Build (`cmake --build build`): `lifepad_core`, `lifepad_ui`, `lifepad_sim`, `test_game` and `test_format` use `/W4 /WX` on MSVC.
 - `ctest --test-dir build --output-on-failure`.
 
 ## Building and running the simulator (Windows)

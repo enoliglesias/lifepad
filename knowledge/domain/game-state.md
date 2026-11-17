@@ -14,6 +14,19 @@ status: active
 - `lp_game_life(game, player)`: returns the life, or 0 for a player that is not active.
 - Life may go below zero: Magic ends the game at 0 or less but players still track it; the clamp only protects the on-screen label from overflowing.
 
+## Formats
+
+`lp_format_t` (`core/include/lifepad/format.h`) names the formats a game can be started in:
+
+| Format | Starting life | Players |
+|---|---|---|
+| `LP_FORMAT_STANDARD` | 20 | 2 |
+| `LP_FORMAT_COMMANDER` | 40 | 2..4 |
+
+- `lp_format_starting_life`, `lp_format_min_players`, `lp_format_max_players` return those values, or 0 for a value that is not a format (`LP_FORMAT_COUNT` or anything outside the enum).
+- `lp_format_new_game(game, format, players)` starts a game through `lp_game_init` with the format's starting life. It returns false and leaves the game untouched if the format is invalid or `players` is outside its range.
+- The game does not remember its format; only the life totals and the player count are kept.
+
 ## Current scope
 
-Only life totals exist. Commander damage, poison and other counters, dice, timers and format selection are not implemented yet.
+Life totals and format selection exist. Commander damage, poison and other counters, dice and timers are not implemented yet.

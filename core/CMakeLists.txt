@@ -8,7 +8,7 @@ function(lifepad_warnings target)
 endfunction()
 
 # Pure game logic: no LVGL, so it is unit-testable on the host.
-add_library(lifepad_core STATIC src/game.c)
+add_library(lifepad_core STATIC src/game.c src/format.c)
 target_include_directories(lifepad_core PUBLIC include)
 lifepad_warnings(lifepad_core)
 
@@ -21,3 +21,8 @@ add_executable(test_game tests/test_game.c)
 target_link_libraries(test_game PRIVATE lifepad_core)
 lifepad_warnings(test_game)
 add_test(NAME game COMMAND test_game)
+
+add_executable(test_format tests/test_format.c)
+target_link_libraries(test_format PRIVATE lifepad_core)
+lifepad_warnings(test_format)
+add_test(NAME format COMMAND test_format)
