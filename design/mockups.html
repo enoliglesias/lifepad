@@ -51,7 +51,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .name .ico { width: 15px; height: 15px; }
 .delta { position: absolute; height: 28px; padding: 0 11px; border-radius: 14px; background: #000; font-size: 17px; font-weight: 800; display: none; align-items: center; pointer-events: none; z-index: 2; }
 .delta.show { display: flex; } .delta.up { color: var(--gain); } .delta.down { color: var(--loss); }
-.chips { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 6px; justify-content: center; z-index: 2; pointer-events: none; }
+.chips { position: absolute; left: 10px; right: 10px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; z-index: 2; pointer-events: none; }
 .chip { height: 30px; border-radius: 15px; background: rgba(0,0,0,.25); display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: auto; cursor: pointer; }
 .chip .sep { width: 4px; }
 .chip .lethal { color: var(--loss); }
@@ -234,6 +234,14 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .hub .trophy { color: var(--accent); display: grid; place-items: center; }
 /* Monarch crown, placed by Settings -> Table -> Monarch crown. */
 .chip.crownchip { color: var(--accent); padding: 0 9px; cursor: default; }
+.chips .brk { flex-basis: 100%; height: 0; }
+/* Commander tax chip and its counters row */
+.chip.taxchip { gap: 5px; user-select: none; } .chip.taxchip small { font-size: 12px; font-weight: 600; }
+.crow .grow.stack { flex-direction: column; align-items: flex-start; gap: 4px; }
+.crow .circ.two { font-size: 18px; font-weight: 800; }
+.chip.taxchip.bump { animation: taxbump .25s ease-out; }
+@keyframes taxbump { 0% { background: rgba(240,185,77,.55); } 100% { background: rgba(0,0,0,.25); } }
+.crow .mini { height: 40px; padding: 0 12px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--text-2); cursor: pointer; }
 .name .pillcrown { display: inline-flex; color: var(--accent); margin-right: 6px; }
 .name.active .pillcrown { color: var(--on-accent); }
 .cornercrown { position: absolute; top: 16px; color: var(--accent); z-index: 2; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
@@ -275,6 +283,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Fix a turn mistake</td><td>Game menu &rarr; <b>Turn</b> &minus; / +.</td></tr>
     <tr><td>Pick who starts</td><td>Game menu &rarr; <b>First player</b>. A random player flashes, becomes active, and the turn count restarts at 1.</td></tr>
     <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A gold crown appears on their panel: in the name pill by default, or as a chip next to the counters or in the outer top corner (Settings &rarr; Table &rarr; <b>Monarch crown</b>). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel.</td></tr>
+    <tr><td>Pay commander tax</td><td>Tap the <b>TAX</b> chip at the bottom of your panel each time you cast your commander from the command zone: the tax to pay goes up by 2. A mistake? Hold the chip for the counters sheet (&minus;2 / +2 and Reset) or use History &rarr; Undo. Settings &rarr; Game rules &rarr; <b>Commander tax</b> hides it.</td></tr>
     <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
     <tr><td>See who is out</td><td>A player at 0 life or less, with 10 or more poison, or with 21 or more commander damage from one commander fades out behind <b>OUT</b> and the reason. End turn skips them. If a card keeps them alive, tap the panel: it lights up again and stays in until that reason clears and comes back, or a different one appears. First player never picks someone who is out. Gaining life above 0 or lowering the counter also brings them back.</td></tr>
     <tr><td>Time turns</td><td>Off by default. Settings &rarr; Table &rarr; <b>Turn timer</b> adds a gold clock under the turn number on the hub. It restarts at every End turn, First player, restart, rematch or new game, and counts while the table is shown and the screen is awake.</td></tr>
@@ -385,6 +394,7 @@ const LAYOUTS = {
 };
 
 function makeTable(o) {
+  o = { tax: true, ...o };
   const seats = LAYOUTS[o.layout].map(([p, flip]) => ({ ...POS[p], flip: !!flip }));
   const n = seats.length, start = o.start ?? 40;
   const st = {
@@ -397,6 +407,7 @@ function makeTable(o) {
     ended: !!o.ended, winner: o.winner ?? -1, decided: false, detail: o.detail ?? -1, srot: 0,
     /* The change log, oldest first, as lp_history_t keeps it; a group is one entry with its members here. */
     log: o.log ? o.log.map(e => ({ ...e })) : [], counterKey: null, hrot: 0,
+    tax: o.taxes ? [...o.taxes] : Array(n).fill(0),
     group: { actor: o.active ?? 0, action: 'drain', amount: 1 },
   };
   /* Game statistics, as lp_stats_t will keep them: times in ms, life totals, eliminations. */
@@ -467,6 +478,8 @@ function makeTable(o) {
   function panelHTML(p) {
     const s = seats[p], kind = s.w > 300 ? 'wide' : s.h > 300 ? 'tall' : 'quad';
     const monarch = st.monarch === p, style = o.crown ?? 'pill';
+    /* A quarter panel with the TAX chip wraps its chips: the crown chip starts the bottom line, beside damage. */
+    const crownBreak = monarch && style === 'chip' && o.tax && o.commander && kind === 'quad';
     /* The corner away from the hub, in the panel's own (possibly flipped) frame; wide halves keep their
      * name top left, so their crown goes top right. */
     const screenLeft = s.x + s.w / 2 < 240, cornerSide = kind !== 'wide' && screenLeft !== s.flip ? 'l' : 'r';
@@ -480,7 +493,7 @@ function makeTable(o) {
         ${monarch && style === 'corner' ? `<div class="cornercrown ${cornerSide}">${CROWN(36, 24)}</div>` : ''}
         <div class="life" data-life="${p}"><span class="num">${st.life[p]}</span></div>
         <div class="delta" data-delta="${p}"></div>
-        <div class="chips">${monarch && style === 'chip' ? `<span class="chip crownchip">${CROWN(24, 16)}</span>` : ''}${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${cmdChip(p)}</div>
+        <div class="chips">${o.tax && o.commander ? `<span class="chip taxchip" data-tax="${p}"><small>TAX</small>${st.tax[p]}</span>` : ''}${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${crownBreak ? '<span class="brk"></span>' : ''}${monarch && style === 'chip' ? `<span class="chip crownchip">${CROWN(24, 16)}</span>` : ''}${cmdChip(p)}</div>
         ${st.pick === 'winner' ? `<div class="pick" data-pick="${p}">${BADGE.trophyPick}Winner</div>`
           : st.pick ? `<div class="pick" data-pick="${p}">${BADGE.crownPick}${pickHolder ? 'Remove' : 'Give'}</div>`
           : isOut(p) ? `<div class="out" data-keep="${p}"><b>OUT</b><span>${outReason(p)}</span><small>Tap to keep playing</small></div>` : ''}
@@ -508,15 +521,18 @@ function makeTable(o) {
   }
   function countersSheet(p) {
     const row = (label, key, val) => `<div class="crow"><span class="grow">${label}</span><div class="circ" data-c="${key}" data-d="-1">&minus;</div><span class="val"${val >= 21 && key !== 'poison' ? ' style="color:var(--loss)"' : ''}>${val}</span><div class="circ" data-c="${key}" data-d="1">+</div></div>`;
-    let rows = st.poisonOn ? row(`${ICON.poison} Poison`, 'poison', st.poison[p]) : '';
+    let rows = o.tax && o.commander
+      ? `<div class="crow"><span class="grow">Commander tax</span><div class="secondary" data-taxreset="${p}" style="width:64px;height:56px;font-size:14px">Reset</div><div class="circ two" data-c="tax" data-d="-1">&minus;2</div><span class="val">${st.tax[p]}</span><div class="circ two" data-c="tax" data-d="1">+2</div></div>`
+      : '';
+    rows += st.poisonOn ? row(`${ICON.poison} Poison`, 'poison', st.poison[p]) : '';
     if (o.commander) {
       rows += '<div class="label" style="margin:2px 0 -4px">Commander damage taken</div>';
       for (let j = 0; j < n; j++) if (j !== p) rows += row(`<span class="dot" style="background:${SEAT_COLORS[j]}"></span>From ${name(j)}`, j, st.cmd[p][j]);
     }
     return `<div class="scrim" data-close></div>
       <div class="sheet" style="left:12px;top:12px;width:456px;height:456px;transform:rotate(${seats[p].flip ? 180 : 0}deg)">
-        <h4><span class="sw" style="background:${SEAT_COLORS[p]}"></span>${name(p)} &middot; counters</h4>
-        ${rows}<div class="primary" data-close style="margin-top:auto">Done</div></div>`;
+        <h4><span class="sw" style="background:${SEAT_COLORS[p]}"></span><span class="grow">${name(p)} &middot; counters</span><div class="primary" data-close style="width:104px;height:56px;font-size:16px">Done</div></h4>
+        ${rows}</div>`;
   }
   const signed = v => v >= 0 ? `+${v}` : `&minus;${-v}`;
   const dot = p => `<span class="dot" style="background:${SEAT_COLORS[p]}"></span>`;
@@ -538,6 +554,9 @@ function makeTable(o) {
     } else if (e.kind === 'poison') {
       who = `${dot(e.p)}${name(e.p)}`;
       chg = `<span>${signed(e.c)}</span><small>poison</small>`;
+    } else if (e.kind === 'tax') {
+      who = `${dot(e.p)}${name(e.p)}`;
+      chg = `<span>${signed(2 * e.c)}</span><small>tax</small>`;
     } else {
       who = `${dot(e.p)}<span>${name(e.p)}<small>From ${name(e.src)}'s commander</small></span>`;
       chg = `<span>${signed(e.c)}</span><small>${e.d ? `${signed(e.d)} life` : 'damage'}</small>`;
@@ -686,6 +705,7 @@ function makeTable(o) {
     if (e.kind === 'group') e.members.forEach(m => back(m.p, m.d));
     else if (e.kind === 'life') back(e.p, e.d);
     else if (e.kind === 'poison') st.poison[e.p] -= e.c;
+    else if (e.kind === 'tax') st.tax[e.p] -= 2 * e.c;
     else { st.cmd[e.p][e.src] -= e.c; if (e.d) back(e.p, e.d); }
     [...Array(n).keys()].forEach(p => { refreshKept(p); trackOut(p); });
   }
@@ -745,6 +765,24 @@ function makeTable(o) {
     root.querySelectorAll('[data-keep]').forEach(c => c.onclick = () => { const p = +c.dataset.keep; st.keptIn[p] = true; trackOut(p); checkDecided(); render(); });
     root.querySelectorAll('[data-detail]').forEach(c => c.onclick = () => { st.detail = +c.dataset.detail; st.sheet = 'detail'; render(); });
     root.querySelectorAll('[data-counters]').forEach(c => c.onclick = () => { st.sheet = +c.dataset.counters; st.counterKey = null; render(); });
+    /* Commander tax: a tap is a cast (+2), a hold opens the counters sheet to take it back or reset. */
+    root.querySelectorAll('[data-tax]').forEach(c => {
+      const p = +c.dataset.tax;
+      let hold, held = false;
+      c.onpointerdown = e => {
+        e.stopPropagation(); held = false;
+        if (st.ended) return;
+        hold = setTimeout(() => { held = true; st.sheet = p; st.counterKey = null; render(); }, 500);
+      };
+      c.onpointerleave = () => clearTimeout(hold);
+      c.onpointerup = () => {
+        clearTimeout(hold);
+        if (held || st.ended) return;
+        st.tax[p] += 2; logChange({ kind: 'tax', p, d: 0, c: 1 }, false); render();
+        root.querySelector(`[data-tax="${p}"]`).classList.add('bump');
+      };
+    });
+    root.querySelectorAll('[data-taxreset]').forEach(b => b.onclick = () => { const q = +b.dataset.taxreset; logChange({ kind: 'tax', p: q, d: 0, c: -st.tax[q] / 2 }, false); st.tax[q] = 0; st.counterKey = null; render(); });
     root.querySelector('[data-hub]').onclick = () => { if (st.pick) st.pick = null; else if (st.ended) st.sheet = 'summary'; else { st.sheet = 'game'; st.armed = false; st.rot = 0; } render(); };
     root.querySelectorAll('[data-close]').forEach(c => c.onclick = () => { st.sheet = null; render(); });
     root.querySelectorAll('[data-pick]').forEach(c => c.onclick = () => {
@@ -757,6 +795,7 @@ function makeTable(o) {
     root.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
       const p = st.sheet, d = +b.dataset.d, key = b.dataset.c, merge = st.counterKey === key;
       st.counterKey = key;
+      if (key === 'tax') { const before = st.tax[p]; st.tax[p] = Math.max(0, st.tax[p] + 2 * d); logChange({ kind: 'tax', p, d: 0, c: (st.tax[p] - before) / 2 }, merge); render(); return; }
       if (key === 'poison') { const before = st.poison[p]; st.poison[p] = Math.max(0, st.poison[p] + d); logChange({ kind: 'poison', p, d: 0, c: st.poison[p] - before }, merge); }
       else {
         const j = +key, before = st.cmd[p][j], lifeBefore = st.life[p];
@@ -1000,7 +1039,7 @@ const DEMO4 = { layout: 'around4', commander: true, life: [27, 40, 33, 12], cmd:
 figure('table-row', '4 players, around the table', [
   'Each panel is split in two tones of its color: the darker left half is &minus;1, the brighter right half +1; hold for steps of 5 (Settings &rarr; Table). Watch the <b style="color:var(--gain)">+N</b> / <b style="color:var(--loss)">&minus;N</b> pill.',
   'Tap the gold name pill (<b>Name &#9656;</b>) to pass the turn clockwise. Tap the hub for the game menu. Player 3 is the Monarch (the crown in the name pill).',
-  'The chip at the bottom is commander damage taken, one dot per opponent; tap it for the counters sheet.',
+  'The chips at the bottom: <b>TAX</b> (tap when you cast your commander: +2; hold for the counters sheet) and commander damage taken, one dot per opponent (tap it for the counters sheet). If they do not fit, the row wraps onto a second line.',
 ], makeTable(DEMO4), true);
 figure('table-row', '4 players, same side', ['All panels upright, for players sitting along one edge or one person keeping score.'],
   makeTable({ ...DEMO4, layout: 'same4' }), true);
@@ -1023,7 +1062,7 @@ figure('table-row', '2 players with names', ['Saved names replace "Player N" on 
   const CROWN4 = { ...DEMO4, monarch: 0, active: 3, poisonOn: true, poison: [2, 0, 0, 0] };
   const CROWN2 = { layout: 'face2', start: 20, life: [17, 20], active: 1, turn: 6, monarch: 0, poisonOn: true, poison: [0, 0] };
   const options = [
-    ['chip', 'Chip', 'A gold crown (24 px wide) in its own chip, first in the row at the bottom, before poison and commander damage. Grouped with the other per-player state; the life total keeps all its space. It is not a button: the Monarch changes from the game menu. When poison and three two-digit commander damages leave no room in a quarter panel, the crown moves into the name pill.'],
+    ['chip', 'Chip', 'A gold crown (24 px wide) in its own chip in the row at the bottom, just before commander damage. In a 4-player Commander game the quarter panels wrap their chips onto two lines: TAX and poison on top, and the crown starts the bottom line beside commander damage, where there is room on both sides. Grouped with the other per-player state; the life total keeps all its space. It is not a button: the Monarch changes from the game menu. Only if even that would need a third line does the crown move into the name pill.'],
     ['pill', 'Name (default)', 'A small crown (21 px) before the name, inside the name pill. On the active player the crown turns dark on the gold pill.'],
     ['corner', 'Corner', 'A medium crown (36 px) in the top corner away from the hub (top right on wide halves). The name pill moves toward the hub to keep clear of it.'],
   ];
@@ -1082,8 +1121,8 @@ figure('sheet-row', 'Final summary', [
   'The game is over: rows show WINNER or the round each player went out. <b>Rematch</b> starts the same game again with a new random first player; <b>Main menu</b> keeps this summary as the Last game. The table stays behind it with a trophy on the hub that reopens it.',
 ], makeTable({ ...ENDING, ended: true, winner: 0, sheet: 'summary' }), true);
 figure('sheet-row', 'Counters sheet (Player 1)', [
-  'Opened from the chip in a panel; faces that player (flipped for the top row). Full-size &minus; / + per opponent. With poison on, a Poison row comes first.',
-  'With "Commander damage lowers life" on, each + here also takes 1 life from Player 1.',
+  'Opened from the damage or poison chip, or by holding the TAX chip; faces that player (flipped for the top row). <b>Done</b> sits in the header so up to five rows fit. First the <b>Commander tax</b> row (&minus;2 / +2, <b>Reset</b> under the title), then poison if on, then full-size &minus; / + per opponent.',
+  'With "Commander damage lowers life" on, each + on a commander damage row also takes 1 life from Player 1 (the tax row never touches life).',
 ], makeTable({ ...DEMO4, sheet: 0 }), true);
 
 /* ================= Settings sub-screens ================= */
@@ -1183,6 +1222,7 @@ const rulesScreen = el(sub('Game rules', `
     <div class="rowi compact"><span class="grow">Commander damage<span class="sub">Commander games only</span></span><span class="toggle on"></span></div>
     <div class="rowi compact"><span class="grow">Commander damage lowers life</span><span class="toggle on"></span></div>
     <div class="rowi compact"><span class="grow">Monarch</span><span class="toggle on"></span></div>
+    <div class="rowi compact"><span class="grow">Commander tax<span class="sub">Commander games only</span></span><span class="toggle on"></span></div>
   </div>`));
 rulesScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
 figure('settings-row', 'Game rules', ['Tap a row to toggle it. Hidden counters keep their values; turning them back on shows them again.'], rulesScreen, true);

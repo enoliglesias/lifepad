@@ -25,9 +25,9 @@ Built as the Drain sheet in the game menu: drain, each opponent loses, everyone 
 - A numeric keypad sheet (reusing the button matrix from the name keyboard): set, add or subtract an exact amount.
 - A **Swap life totals** action between two players.
 
-### 4. Commander tax and partner commanders (M)
-- **Tax**: a cast counter per commander (+2 generic each time it is cast again from the command zone). Players forget it constantly in long games. One chip per commander in the counters sheet: "Cast 3 times · tax 4".
-- **Partners** (Partner, Friends forever, Doctor's companion, Background has only one commander that deals damage): commander damage is tracked **per commander**, not per player (21 from one commander). Today Lifepad tracks one source per player. A per-player "two commanders" toggle at game start would split that opponent's dot into two in every damage chip.
+### 4. Commander tax and partner commanders (M) — tax done
+- **Tax** (built): a TAX chip on each Commander panel, a tap per cast (+2), held for the counters sheet (−2 / +2, Reset); Settings → Game rules turns it off. One count per player.
+- **Partners** (to do; Partner, Friends forever, Doctor's companion; Background has only one commander that deals damage): commander damage is tracked **per commander**, not per player (21 from one commander), and each commander has its own tax. Today Lifepad tracks one source per player. A per-player "two commanders" toggle at game start would split that opponent's dot into two in every damage chip.
 - Core: `lp_game_t` grows a commander index in the damage matrix; save format bump.
 
 ### 5. Concede and other ways to leave (S)
@@ -169,5 +169,5 @@ Deal secret roles (Leader, Guardian, Assassin, Traitor) and let each player peek
 1. The keypad (3): with history, undo and group changes already built, it removes the last slow input.
 2. Format presets (8) and concede (5): small, and they make the summary truthful.
 3. "This turn" figures (9) and reminders (11): cheap, and unique to Lifepad.
-4. Commander tax and partners (4), Initiative (10).
+4. Partner commanders (4), Initiative (10).
 5. Match play (16) and the round timer (17) for 1v1 players; playgroup records (19) for Commander groups.

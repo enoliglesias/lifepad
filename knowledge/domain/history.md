@@ -13,11 +13,11 @@ A ring of the last `LP_HISTORY_SIZE` (32) entries; the oldest is dropped when a 
 
 | Field | Meaning |
 |---|---|
-| `kind` | `LP_CHANGE_LIFE`, `LP_CHANGE_POISON`, `LP_CHANGE_COMMANDER`, or `LP_CHANGE_GROUP` (the head of a group action, which changes nothing itself). |
+| `kind` | `LP_CHANGE_LIFE`, `LP_CHANGE_POISON`, `LP_CHANGE_COMMANDER`, `LP_CHANGE_TAX` (commander casts; `counter` is the change in casts), or `LP_CHANGE_GROUP` (the head of a group action, which changes nothing itself). |
 | `player` | The player changed; for a group head, the player who did the action. |
 | `source` | For commander damage, the commander's seat; for a group head, the `lp_group_t` action; else 0. |
 | `life` | The life change actually applied (after clamping); for a group head, the action's amount. |
-| `counter` | The poison or commander damage change actually applied. |
+| `counter` | The poison, commander damage or commander casts change actually applied. |
 | `lowest` | The player's lowest life in the statistics before the change, restored on undo. |
 | `turn` | `lp_game_turn` when the change happened. |
 | `flags` | `LP_CHANGE_IN_GROUP` on every change made by a group action (undone together with its head). |
@@ -29,6 +29,7 @@ A change that applies nothing (a tap at the life limit, or poison already at 0) 
 
 - `lp_history_life(h, game, stats, player, delta, merge)`: adds `delta` to the player's life.
 - `lp_history_poison(h, game, stats, player, delta, merge)`: adds `delta` to the player's poison.
+- `lp_history_tax(h, game, stats, player, delta, merge)`: adds `delta` casts of `player`'s commander (each one +2 tax).
 - `lp_history_commander(h, game, stats, victim, source, delta, lowers_life, merge)`: adds `delta` to the damage `victim` took from `source`'s commander and, with `lowers_life`, changes the victim's life by the opposite amount (one log entry for both).
 - With `merge`, the change is added to the newest entry when that entry is for the same player, kind and source, in the same turn, not part of a group, and goes in the same direction (the sign of the counter change when there is one, else of the life change; commander damage that lowers life merges with more of the same); otherwise it starts a new entry. The merged entry keeps the lowest life and the kept reasons from before its first change. The UI merges a burst of taps or a hold (while the delta pill shows) and repeated taps on one row of the counters sheet, so the log reads "−7 life", not seven lines of "−1". A change in the other direction starts a new entry, so undo never mixes a loss with a gain.
 - `lp_history_group(h, game, stats, actor, action, amount)` with `amount` in 1..`LP_GROUP_AMOUNT_MAX` (99):
@@ -40,9 +41,9 @@ A change that applies nothing (a tap at the life limit, or poison already at 0) 
 
 ## Undoing and reading
 
-- `lp_history_undo(h, game, stats)`: removes the newest entry, or the newest group action with all its changes, and applies the opposite changes: life, poison and commander damage go back, the statistics subtract the life lost or gained and get the lowest life back. False with an empty log or an ended game.
+- `lp_history_undo(h, game, stats)`: removes the newest entry, or the newest group action with all its changes, and applies the opposite changes: life, poison, commander damage and commander casts go back, the statistics subtract the life lost or gained and get the lowest life back. False with an empty log or an ended game.
 - `lp_history_count(h)` and `lp_history_entry(h, index)` (0 is the newest; NULL out of range) list the log; the UI shows a group as one row from its head and skips its members.
 - `lp_history_clear(h)` empties it: new game, restart and rematch.
-- `lp_history_is_valid(h, game)` checks a log loaded from storage: count and ring position; for every entry a known kind, a player of the game, a valid source (another player's commander or a group action), known flags and kept reasons, a turn in 1..`LP_TURN_MAX`, a lowest life within the life range, a life change within what the life range allows (a group head's amount in 1..`LP_GROUP_AMOUNT_MAX`) and a counter change within ±`LP_COUNTER_MAX`; and the oldest entry not part of a group.
+- `lp_history_is_valid(h, game)` checks a log loaded from storage: count and ring position; for every entry a known kind, a player of the game, a valid source (another player's commander or a group action), known flags and kept reasons, a turn in 1..`LP_TURN_MAX`, no life change on poison and tax entries, a tax change within ±`LP_COMMANDER_CASTS_MAX`, a lowest life within the life range, a life change within what the life range allows (a group head's amount in 1..`LP_GROUP_AMOUNT_MAX`) and a counter change within ±`LP_COUNTER_MAX`; and the oldest entry not part of a group.
 
 Turn changes, the Monarch, the first player and keeping a player in are not logged; Turn − / + in the game menu already corrects the turn.

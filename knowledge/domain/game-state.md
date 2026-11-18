@@ -9,7 +9,7 @@ status: active
 
 ## Players and life
 
-- `lp_game_init(game, players, starting_life)`: valid only for 1..4 players. Resets life (every slot, clamped), poison, commander damage, the Monarch, turns and "keep playing" flags, and remembers `starting_life` for restarts.
+- `lp_game_init(game, players, starting_life)`: valid only for 1..4 players. Resets life (every slot, clamped), poison, commander damage, commander casts, the Monarch, turns and "keep playing" flags, and remembers `starting_life` for restarts.
 - `lp_game_players(game)`: the player count, 0 for a game never initialized or `NULL`. The UI reads it through this function, not the struct.
 - `lp_game_restart(game)`: `lp_game_init` with the same player count and starting life. False for a game that was never initialized.
 - `lp_game_adjust(game, player, delta)`: adds `delta` to one player's life, clamped to `LP_LIFE_MIN` (-999) .. `LP_LIFE_MAX` (999). `lp_game_life` returns 0 for an inactive player.
@@ -33,6 +33,7 @@ status: active
 - Poison and commander damage are 0..`LP_COUNTER_MAX` (99), clamped.
 - `lp_game_adjust_poison(game, player, delta)`.
 - `lp_game_adjust_commander_damage(game, victim, source, delta, lowers_life)`: damage taken by `victim` from `source`'s commander (`victim != source`). With `lowers_life`, the victim's life changes by the opposite of the change actually applied after clamping, so clamped taps never cost life.
+- Commander tax: `commander_casts[p]` counts the times each player cast their commander from the command zone, 0..`LP_COMMANDER_CASTS_MAX` (49), clamped. `lp_game_adjust_commander_casts(game, player, delta)` changes it (any `delta`, bounded before it is added), `lp_game_commander_casts(game, player)` reads it and `lp_game_commander_tax(game, player)` is the extra mana to pay, 2 per cast (0..98). One count per player: partner commanders are not tracked separately.
 - Rules that hide counters live in [settings](settings.md); the game keeps the values either way.
 
 ## Out of the game
@@ -51,7 +52,7 @@ status: active
 
 ## Validation
 
-`lp_game_is_valid(game)` checks a whole struct loaded from storage: 1..4 players, life within the clamp, counters within 0..99, no commander damage from oneself, active and first player in range, turn 1..999, a Monarch that is a player or `LP_NO_PLAYER`, and `kept_reasons` with only `LP_OUT_ALL` bits. `starting_life` is not checked (a restart clamps it).
+`lp_game_is_valid(game)` checks a whole struct loaded from storage: 1..4 players, life within the clamp, counters within 0..99, no commander damage from oneself, active and first player in range, turn 1..999, a Monarch that is a player or `LP_NO_PLAYER`, `kept_reasons` with only `LP_OUT_ALL` bits, and commander casts within 0..49. `starting_life` is not checked (a restart clamps it).
 
 ## Formats
 
@@ -64,4 +65,4 @@ status: active
 
 - `lp_format_starting_life`, `lp_format_min_players`, `lp_format_max_players` return those values, or 0 for a value that is not a format.
 - `lp_format_new_game(game, format, players)` starts a game through `lp_game_init`; false (game untouched) for an invalid format or player count.
-- The game does not store its format; the UI remembers it to show commander damage (chips, summary, player detail) only in Commander and to describe the game on the Resume / Last game card.
+- The game does not store its format; the UI remembers it to show commander damage (chips, summary, player detail) and the commander tax (chip, counters sheet) only in Commander and to describe the game on the Resume / Last game card.
