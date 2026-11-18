@@ -7,8 +7,6 @@
 #define HUB_SIZE 72
 #define HUB_SIZE_TIMED 84
 #define CLOCK_TICK_MS 1000
-#define MS_PER_SECOND 1000u
-#define SECONDS_PER_MINUTE 60u
 /* Longest out reason: "99 from " plus a 10-letter name in UTF-8. */
 #define OUT_REASON_SIZE (8 + LP_NAME_SIZE)
 _Static_assert(LP_COUNTER_MAX <= 99, "OUT_REASON_SIZE leaves room for two-digit counters only");
@@ -52,6 +50,8 @@ typedef struct {
     lv_obj_t *out;
     lv_obj_t *out_reason;
     lv_obj_t *pick;
+    lv_obj_t *pick_crown;
+    lv_obj_t *pick_trophy;
     lv_obj_t *pick_label;
     lv_obj_t *flash;
     panel_kind_t kind;
@@ -65,6 +65,7 @@ typedef struct {
     lv_obj_t *hub_caption;
     lv_obj_t *hub_value;
     lv_obj_t *hub_clock;
+    lv_obj_t *hub_trophy;
     panel_t panels[LP_MAX_PLAYERS];
     uint8_t players;
 } table_t;
@@ -107,8 +108,9 @@ static const zone_ctx_t *s_repeat_zone;
 
 static bool s_picking;
 
-/* Time the current turn has been shown on a table: the total so far, plus the tick it was last updated. */
-static uint32_t s_turn_ms;
+static lpui_pick_t s_pick_mode;
+
+/* Tick of the last clock update; the time in between goes to the statistics. */
 static uint32_t s_clock_tick;
 
 static lp_game_t *game(void)
@@ -119,6 +121,11 @@ static lp_game_t *game(void)
 static bool rule(lp_rule_t r)
 {
     return lp_settings_rule(lpui_state.settings, r);
+}
+
+static bool ended(void)
+{
+    return lpui_state.stats->ended;
 }
 
 /* Shows or hides the "OUT" scrim; a player who just went out also stops a hold in progress on their
@@ -199,11 +206,14 @@ static void change_life(uint8_t seat, int delta)
     if (!lp_game_adjust(game(), seat, delta)) {
         return;
     }
-    s_tally[seat] += lp_game_life(game(), seat) - before;
+    const int applied = lp_game_life(game(), seat) - before;
+    s_tally[seat] += applied;
+    lp_stats_life_changed(lpui_state.stats, game(), seat, applied);
     lv_timer_reset(s_tally_timer[seat]);
     lv_timer_resume(s_tally_timer[seat]);
     show_life(seat);
     refresh_out(seat);
+    lpui_after_change();
 }
 
 static uint8_t hold_step(void)
@@ -264,8 +274,11 @@ static void on_zone(lv_event_t *e)
 static void on_end_turn(lv_event_t *e)
 {
     const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
-    if (seat == lp_game_active(game()) && lp_game_end_turn(game())) {
-        lpui_table_restart_clock();
+    if (seat != lp_game_active(game()) || ended()) {
+        return;
+    }
+    lp_stats_end_turn(lpui_state.stats, game());
+    if (lp_game_end_turn(game())) {
         lpui_table_refresh();
     }
 }
@@ -273,8 +286,9 @@ static void on_end_turn(lv_event_t *e)
 static void on_keep_in(lv_event_t *e)
 {
     const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
-    if (lp_game_keep_in(game(), seat)) {
+    if (!ended() && lp_game_keep_in(game(), seat)) {
         refresh_out(seat);
+        lpui_after_change();
     }
 }
 
@@ -286,8 +300,14 @@ static void on_chips(lv_event_t *e)
 static void on_pick(lv_event_t *e)
 {
     const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
-    lp_game_toggle_monarch(game(), seat);
     s_picking = false;
+    if (s_pick_mode == UI_PICK_WINNER) {
+        lp_stats_end(lpui_state.stats, game(), seat);
+        lpui_table_reset_tallies();
+        lpui_sheet_open_summary();
+        return;
+    }
+    lp_game_toggle_monarch(game(), seat);
     lpui_table_refresh();
 }
 
@@ -296,6 +316,8 @@ static void on_hub(lv_event_t *e)
     (void)e;
     if (s_picking) {
         lpui_table_cancel_pick();
+    } else if (ended()) {
+        lpui_sheet_open_summary();
     } else {
         lpui_sheet_open_game();
     }
@@ -507,7 +529,8 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     lv_obj_set_flex_align(p->pick, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(p->pick, 8, 0);
     lv_obj_add_event_cb(p->pick, on_pick, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
-    lpui_image(p->pick, &lp_icon_crown_48, UI_ACCENT);
+    p->pick_crown = lpui_image(p->pick, &lp_icon_crown_48, UI_ACCENT);
+    p->pick_trophy = lpui_image(p->pick, &lp_icon_trophy_56, UI_ACCENT);
     p->pick_label = lpui_label(p->pick, &lp_font_bold_16, UI_TEXT, "");
 
     p->flash = lpui_box(panel, w, h);
@@ -537,6 +560,7 @@ static void build_table(table_t *t, uint8_t players, lp_layout_t layout)
     lv_obj_set_style_text_letter_space(t->hub_caption, 1, 0);
     t->hub_value = lpui_label(hub, &lp_font_value_28, UI_TEXT, "");
     t->hub_clock = lpui_label(hub, &lp_font_bold_14, UI_ACCENT, "");
+    t->hub_trophy = lpui_image(hub, &lp_icon_trophy_24, UI_ACCENT);
 }
 
 /* ---------- Refresh ---------- */
@@ -573,7 +597,15 @@ static void refresh_panel(table_t *t, uint8_t seat)
     lv_obj_set_style_bg_color(p->name, lv_color_hex(active ? UI_ACCENT : 0x000000), 0);
     lv_obj_set_style_bg_opa(p->name, active ? LV_OPA_COVER : 51, 0);
     lv_obj_set_style_text_color(p->name_label, lv_color_hex(active ? UI_ON_ACCENT : UI_TEXT), 0);
-    lpui_set_flag(p->name, LV_OBJ_FLAG_CLICKABLE, active);
+    lpui_set_flag(p->name, LV_OBJ_FLAG_CLICKABLE, active && !ended());
+
+    /* After the end the table is read-only, so the final summary cannot change behind it. */
+    for (int i = 0; i < 2; i++) {
+        lpui_set_flag(p->zones[i], LV_OBJ_FLAG_CLICKABLE, !ended());
+    }
+    lpui_set_flag(p->poison_chip, LV_OBJ_FLAG_CLICKABLE, !ended());
+    lpui_set_flag(p->damage_chip, LV_OBJ_FLAG_CLICKABLE, !ended());
+    lpui_set_flag(p->out, LV_OBJ_FLAG_CLICKABLE, !ended());
 
     lpui_set_flag(p->crown, LV_OBJ_FLAG_HIDDEN, !rule(LP_RULE_MONARCH) || lp_game_monarch(g) != seat);
 
@@ -601,7 +633,10 @@ static void refresh_panel(table_t *t, uint8_t seat)
 
     lpui_set_flag(p->pick, LV_OBJ_FLAG_HIDDEN, !s_picking);
     if (s_picking) {
-        lv_label_set_text(p->pick_label, lp_game_monarch(g) == seat ? "Remove" : "Give");
+        const bool winner = s_pick_mode == UI_PICK_WINNER;
+        lpui_set_flag(p->pick_crown, LV_OBJ_FLAG_HIDDEN, winner);
+        lpui_set_flag(p->pick_trophy, LV_OBJ_FLAG_HIDDEN, !winner);
+        lv_label_set_text(p->pick_label, winner ? "Winner" : lp_game_monarch(g) == seat ? "Remove" : "Give");
     }
     refresh_out(seat);
 }
@@ -611,7 +646,7 @@ static void show_clock(void)
     if (s_active == NULL) {
         return;
     }
-    const bool shown = !s_picking && rule(LP_RULE_TURN_TIMER);
+    const bool shown = !s_picking && !ended() && rule(LP_RULE_TURN_TIMER);
     lpui_set_flag(s_active->hub_clock, LV_OBJ_FLAG_HIDDEN, !shown);
     /* A third line does not fit the 72 px circle with room to spare, so the hub grows with the clock. */
     const int32_t size = shown ? HUB_SIZE_TIMED : HUB_SIZE;
@@ -620,27 +655,24 @@ static void show_clock(void)
         lv_obj_set_size(hub, size, size);
     }
     if (shown) {
-        const uint32_t seconds = s_turn_ms / MS_PER_SECOND;
-        lv_label_set_text_fmt(s_active->hub_clock, "%u:%02u", (unsigned)(seconds / SECONDS_PER_MINUTE),
-                              (unsigned)(seconds % SECONDS_PER_MINUTE));
+        char clock[UI_DURATION_SIZE];
+        lv_label_set_text(s_active->hub_clock, lpui_format_duration(lpui_state.stats->current_turn_ms, clock));
     }
 }
 
-/* The clock counts only while a table is on screen, as the user guide says. It adds the real time
- * since the last tick, so late timer runs do not make it drift, and it skips redrawing while the
- * screen sleeps. */
+/* Game and turn time count only while a table is on screen and awake, as the user guide says: a game
+ * left asleep neither counts nor keeps writing its clocks to storage. Each tick adds the real time
+ * since the last one, so late timer runs do not make the clock drift. */
 static void on_clock_tick(lv_timer_t *timer)
 {
     (void)timer;
     const uint32_t elapsed = lv_tick_elaps(s_clock_tick);
     s_clock_tick = lv_tick_get();
-    if (!lpui_table_is_screen(lv_screen_active())) {
+    if (!lpui_table_is_screen(lv_screen_active()) || lpui_is_sleeping()) {
         return;
     }
-    s_turn_ms = elapsed > UINT32_MAX - s_turn_ms ? UINT32_MAX : s_turn_ms + elapsed;
-    if (!lpui_is_sleeping()) {
-        show_clock();
-    }
+    lp_stats_tick(lpui_state.stats, game(), elapsed);
+    show_clock();
 }
 
 void lpui_table_refresh(void)
@@ -651,7 +683,12 @@ void lpui_table_refresh(void)
     for (uint8_t seat = 0; seat < s_active->players; seat++) {
         refresh_panel(s_active, seat);
     }
-    if (s_picking) {
+    const bool trophy = ended() && !s_picking;
+    lpui_set_flag(s_active->hub_trophy, LV_OBJ_FLAG_HIDDEN, !trophy);
+    lpui_set_flag(s_active->hub_value, LV_OBJ_FLAG_HIDDEN, trophy);
+    if (trophy) {
+        lv_obj_add_flag(s_active->hub_caption, LV_OBJ_FLAG_HIDDEN);
+    } else if (s_picking) {
         lv_obj_add_flag(s_active->hub_caption, LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text(s_active->hub_value, LV_SYMBOL_CLOSE);
     } else if (rule(LP_RULE_TURN_COUNTER)) {
@@ -695,13 +732,13 @@ void lpui_table_reset_tallies(void)
 
 void lpui_table_restart_clock(void)
 {
-    s_turn_ms = 0;
-    s_clock_tick = lv_tick_get();
+    lp_stats_restart_turn(lpui_state.stats);
     show_clock();
 }
 
-void lpui_table_start_pick(void)
+void lpui_table_start_pick(lpui_pick_t mode)
 {
+    s_pick_mode = mode;
     s_picking = true;
     lpui_table_refresh();
 }

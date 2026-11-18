@@ -7,6 +7,11 @@
 #define LONG_PRESS_MS 500
 #define MS_PER_MINUTE 60000u
 #define SAVE_CHECK_MS 3000
+/* When only the statistics' clocks moved, saves wait this long, so a quiet table writes rarely. */
+#define CLOCK_SAVE_MS 30000u
+#define MS_PER_SECOND 1000u
+#define SECONDS_PER_MINUTE 60u
+#define MINUTES_PER_HOUR 60u
 
 lpui_state_t lpui_state;
 
@@ -14,8 +19,11 @@ static lv_obj_t *s_sleep_overlay;
 static bool s_sleeping;
 static bool s_dimmed;
 
+static lp_stats_t s_stats;
+
 /* The last state stored or loaded; a save happens only when the packed state differs from it. */
 static lp_save_t s_saved;
+static uint32_t s_saved_at;
 
 static void set_backlight(uint8_t percent)
 {
@@ -45,6 +53,26 @@ bool lpui_is_sleeping(void)
     return s_sleeping;
 }
 
+const char *lpui_format_duration(uint32_t ms, char buf[UI_DURATION_SIZE])
+{
+    const uint32_t seconds = ms / MS_PER_SECOND;
+    const uint32_t minutes = seconds / SECONDS_PER_MINUTE;
+    if (minutes < MINUTES_PER_HOUR) {
+        lv_snprintf(buf, UI_DURATION_SIZE, "%u:%02u", (unsigned)minutes, (unsigned)(seconds % SECONDS_PER_MINUTE));
+    } else {
+        lv_snprintf(buf, UI_DURATION_SIZE, "%u:%02u:%02u", (unsigned)(minutes / MINUTES_PER_HOUR),
+                    (unsigned)(minutes % MINUTES_PER_HOUR), (unsigned)(seconds % SECONDS_PER_MINUTE));
+    }
+    return buf;
+}
+
+/* After any change to life or counters: record who went out and announce a decided game. */
+void lpui_after_change(void)
+{
+    lp_stats_update_out(lpui_state.stats, lpui_state.game);
+    lpui_sheets_check_decided();
+}
+
 void lpui_show_menu(void)
 {
     lpui_sheets_close();
@@ -60,8 +88,9 @@ void lpui_start_game(lp_format_t format, uint8_t players)
     }
     lpui_state.format = format;
     lpui_state.in_game = true;
+    lp_stats_reset(lpui_state.stats, lpui_state.game);
+    lpui_sheets_reset_game();
     lpui_table_reset_tallies();
-    lpui_table_restart_clock();
     lpui_resume_game();
 }
 
@@ -120,17 +149,37 @@ static void on_idle_check(lv_timer_t *timer)
     }
 }
 
+/* Whether two packed states differ only in the statistics' clocks (and so in the checksum). */
+static bool only_clocks_differ(const lp_save_t *a, const lp_save_t *b)
+{
+    static lp_save_t s_a;
+    static lp_save_t s_b;
+    /* memcpy, not assignment: assignment may leave padding unspecified, and padding is compared. */
+    memcpy(&s_a, a, sizeof s_a);
+    memcpy(&s_b, b, sizeof s_b);
+    lp_stats_clear_clocks(&s_a.stats);
+    lp_stats_clear_clocks(&s_b.stats);
+    s_a.checksum = 0;
+    s_b.checksum = 0;
+    return memcmp(&s_a, &s_b, sizeof s_a) == 0;
+}
+
 static void on_save_check(lv_timer_t *timer)
 {
     (void)timer;
     static lp_save_t s_current;
-    if (!lp_save_pack(&s_current, lpui_state.settings, lpui_state.game, lpui_state.format, lpui_state.in_game) ||
+    if (!lp_save_pack(&s_current, lpui_state.settings, lpui_state.game, lpui_state.stats, lpui_state.format,
+                      lpui_state.in_game) ||
         memcmp(&s_current, &s_saved, sizeof s_current) == 0) {
+        return;
+    }
+    if (only_clocks_differ(&s_current, &s_saved) && lv_tick_elaps(s_saved_at) < CLOCK_SAVE_MS) {
         return;
     }
     /* Remembered only once stored, so a failed save is retried on the next check. */
     if (lpui_state.platform->save(&s_current)) {
         s_saved = s_current;
+        s_saved_at = lv_tick_get();
     }
 }
 
@@ -143,18 +192,22 @@ static void load_saved_state(void)
     }
     static lp_settings_t s_settings;
     static lp_game_t s_game;
+    static lp_stats_t s_loaded_stats;
     lp_format_t format;
     bool in_game;
-    if (!lp_save_unpack(&s_saved, &s_settings, &s_game, &format, &in_game)) {
+    if (!lp_save_unpack(&s_saved, &s_settings, &s_game, &s_loaded_stats, &format, &in_game)) {
         return;
     }
     *lpui_state.settings = s_settings;
     *lpui_state.game = s_game;
+    *lpui_state.stats = s_loaded_stats;
     lpui_state.format = format;
     lpui_state.in_game = in_game;
     /* Compare later saves with the state as restored (a finished game's bytes are dropped on load),
      * so an unchanged state is not written again at every boot. */
-    lp_save_pack(&s_saved, lpui_state.settings, lpui_state.game, lpui_state.format, lpui_state.in_game);
+    lp_save_pack(&s_saved, lpui_state.settings, lpui_state.game, lpui_state.stats, lpui_state.format,
+                 lpui_state.in_game);
+    s_saved_at = lv_tick_get();
 }
 
 bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform_t *platform, uint32_t seed)
@@ -167,6 +220,7 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
     lpui_state = (lpui_state_t){
         .game = game,
         .settings = settings,
+        .stats = &s_stats,
         .platform = platform,
         .format = LP_FORMAT_COMMANDER,
         .in_game = false,

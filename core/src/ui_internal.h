@@ -9,6 +9,7 @@
 #include "lifepad/format.h"
 #include "lifepad/game.h"
 #include "lifepad/settings.h"
+#include "lifepad/stats.h"
 #include "lifepad/ui.h"
 #include "lp_assets.h"
 #include "lvgl.h"
@@ -36,6 +37,15 @@
 
 /* "Player N" or a saved name: room for either, plus the NUL. */
 #define UI_SEAT_LABEL_SIZE LP_NAME_SIZE
+
+/* What tapping a panel picks while the picker overlay is shown. */
+typedef enum {
+    UI_PICK_MONARCH,
+    UI_PICK_WINNER,
+} lpui_pick_t;
+
+/* Longest text of lpui_format_duration: "1193:02:47" (UINT32_MAX ms). */
+#define UI_DURATION_SIZE 12
 
 typedef enum {
     UI_TOOL_DICE,
@@ -68,6 +78,7 @@ typedef enum {
 typedef struct {
     lp_game_t *game;
     lp_settings_t *settings;
+    lp_stats_t *stats; /* owned by ui.c, saved with the game */
     const lp_ui_platform_t *platform;
     lp_rng_t rng;
     lp_format_t format;
@@ -96,6 +107,8 @@ void lpui_set_flag(lv_obj_t *obj, lv_obj_flag_t flag, bool on);
 
 /* ui.c: navigation */
 const char *lpui_seat_label(uint8_t seat, char buf[UI_SEAT_LABEL_SIZE]);
+const char *lpui_format_duration(uint32_t ms, char buf[UI_DURATION_SIZE]);
+void lpui_after_change(void);
 void lpui_show_menu(void);
 void lpui_start_game(lp_format_t format, uint8_t players);
 void lpui_resume_game(void);
@@ -122,7 +135,7 @@ bool lpui_table_is_screen(const lv_obj_t *screen);
 void lpui_table_refresh(void);
 void lpui_table_reset_tallies(void);
 void lpui_table_restart_clock(void);
-void lpui_table_start_pick(void);
+void lpui_table_start_pick(lpui_pick_t mode);
 void lpui_table_cancel_pick(void);
 void lpui_table_flash(uint8_t seat);
 bool lpui_table_seat_flipped(uint8_t seat);
@@ -131,6 +144,9 @@ bool lpui_table_seat_flipped(uint8_t seat);
 void lpui_sheets_create(void);
 void lpui_sheet_open_game(void);
 void lpui_sheet_open_counters(uint8_t seat);
+void lpui_sheet_open_summary(void);
+void lpui_sheets_check_decided(void);
+void lpui_sheets_reset_game(void);
 void lpui_sheets_close(void);
 
 /* lpui_settings.c */

@@ -33,6 +33,8 @@ static lv_obj_t *s_eyebrow;
 static lv_obj_t *s_title;
 static lv_obj_t *s_resume;
 static lv_obj_t *s_resume_sub;
+static lv_obj_t *s_resume_title;
+static lv_obj_t *s_resume_go;
 static lv_obj_t *s_format_label;
 static lv_obj_t *s_format_cards[2];
 static lv_obj_t *s_players_label;
@@ -128,8 +130,26 @@ static void refresh_play(void)
         lv_obj_add_flag(s_eyebrow, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(s_resume, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_y(s_title, 40);
-        lv_label_set_text_fmt(s_resume_sub, "%s \xC2\xB7 %u players \xC2\xB7 turn %u", format_name(lpui_state.format),
-                              (unsigned)lp_game_players(lpui_state.game), (unsigned)lp_game_turn(lpui_state.game));
+        const lp_stats_t *stats = lpui_state.stats;
+        if (stats->ended) {
+            char name[UI_SEAT_LABEL_SIZE];
+            char time[UI_DURATION_SIZE];
+            char result[UI_SEAT_LABEL_SIZE + 8];
+            if (stats->winner == LP_NO_PLAYER) {
+                lv_snprintf(result, sizeof result, "No winner");
+            } else {
+                lv_snprintf(result, sizeof result, "%s won", lpui_seat_label(stats->winner, name));
+            }
+            lv_label_set_text(s_resume_title, "Last game");
+            lv_label_set_text(s_resume_go, "Summary");
+            lv_label_set_text_fmt(s_resume_sub, "%s \xC2\xB7 %s \xC2\xB7 %s", result, format_name(lpui_state.format),
+                                  lpui_format_duration(stats->game_ms, time));
+        } else {
+            lv_label_set_text(s_resume_title, "Resume game");
+            lv_label_set_text(s_resume_go, "Resume");
+            lv_label_set_text_fmt(s_resume_sub, "%s \xC2\xB7 %u players \xC2\xB7 turn %u", format_name(lpui_state.format),
+                                  (unsigned)lp_game_players(lpui_state.game), (unsigned)lp_game_turn(lpui_state.game));
+        }
     } else {
         lv_obj_remove_flag(s_eyebrow, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(s_resume, LV_OBJ_FLAG_HIDDEN);
@@ -175,10 +195,14 @@ static void on_start(lv_event_t *e)
     lpui_start_game(s_choice_format, s_choice_players);
 }
 
+/* A finished game opens behind its final summary. */
 static void on_resume(lv_event_t *e)
 {
     (void)e;
     lpui_resume_game();
+    if (lpui_state.stats->ended) {
+        lpui_sheet_open_summary();
+    }
 }
 
 static void build_play(lv_obj_t *page)
@@ -191,16 +215,16 @@ static void build_play(lv_obj_t *page)
 
     s_resume = lpui_button(page, UI_BTN_SECONDARY, PAGE_W, 60, on_resume, NULL);
     lv_obj_set_pos(s_resume, 40, 94);
-    lv_obj_t *resume_title = lpui_label(s_resume, &lp_font_bold_16, UI_TEXT, "Resume game");
-    lv_obj_set_pos(resume_title, 16, 10);
+    s_resume_title = lpui_label(s_resume, &lp_font_bold_16, UI_TEXT, "Resume game");
+    lv_obj_set_pos(s_resume_title, 16, 10);
     s_resume_sub = lpui_label(s_resume, &lp_font_bold_14, UI_TEXT_2, "");
     lv_obj_set_pos(s_resume_sub, 16, 32);
     lv_obj_t *go = lpui_box(s_resume, LV_SIZE_CONTENT, 36);
     lpui_fill(go, UI_ACCENT, LV_OPA_COVER, 12);
     lv_obj_set_style_pad_hor(go, 14, 0);
     lv_obj_align(go, LV_ALIGN_RIGHT_MID, -12, 0);
-    lv_obj_t *go_text = lpui_label(go, &lp_font_bold_14, UI_ON_ACCENT, "Resume");
-    lv_obj_center(go_text);
+    s_resume_go = lpui_label(go, &lp_font_bold_14, UI_ON_ACCENT, "Resume");
+    lv_obj_center(s_resume_go);
 
     s_format_label = add_label_at(page, "Format", 40, 112);
     for (int i = 0; i < 2; i++) {
