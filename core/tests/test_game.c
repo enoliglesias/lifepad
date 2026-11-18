@@ -598,8 +598,47 @@ static void corrupted_kept_reasons_are_invalid(void)
     CHECK(!lp_game_is_valid(&g));
 }
 
+static void last_player_is_the_only_one_still_in(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 20);
+    CHECK(lp_game_last_player(&g) == LP_NO_PLAYER);
+    lp_game_adjust(&g, 0, -20);
+    CHECK(lp_game_last_player(&g) == LP_NO_PLAYER);
+    lp_game_adjust(&g, 2, -20);
+    CHECK(lp_game_last_player(&g) == 1);
+    lp_game_keep_in(&g, 2);
+    CHECK(lp_game_last_player(&g) == LP_NO_PLAYER);
+    lp_game_adjust(&g, 1, -20);
+    CHECK(lp_game_last_player(&g) == 2);
+    lp_game_adjust(&g, 2, 1);
+    lp_game_adjust(&g, 2, -1);
+    CHECK(lp_game_last_player(&g) == LP_NO_PLAYER);
+    CHECK(lp_game_last_player(NULL) == LP_NO_PLAYER);
+
+    lp_game_init(&g, 1, 20);
+    CHECK(lp_game_last_player(&g) == LP_NO_PLAYER);
+}
+
+static void commander_damage_sums_by_source_and_victim(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 4, 40);
+    lp_game_adjust_commander_damage(&g, 1, 0, 5, false);
+    lp_game_adjust_commander_damage(&g, 2, 0, 7, false);
+    lp_game_adjust_commander_damage(&g, 2, 3, 4, false);
+    CHECK(lp_game_commander_damage_dealt(&g, 0) == 12);
+    CHECK(lp_game_commander_damage_dealt(&g, 3) == 4);
+    CHECK(lp_game_commander_damage_taken(&g, 2) == 11);
+    CHECK(lp_game_commander_damage_taken(&g, 0) == 0);
+    CHECK(lp_game_commander_damage_dealt(&g, 4) == 0);
+    CHECK(lp_game_commander_damage_taken(NULL, 0) == 0);
+}
+
 int main(void)
 {
+    last_player_is_the_only_one_still_in();
+    commander_damage_sums_by_source_and_victim();
     kept_in_for_one_reason_still_loses_to_another();
     keeping_in_covers_every_current_reason();
     source_is_set_only_for_commander_damage();

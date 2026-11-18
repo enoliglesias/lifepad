@@ -1,0 +1,81 @@
+/* Statistics for the game summary: turn times, life totals, eliminations and the end of the game.
+ * Plain data next to lp_game_t; the caller reports elapsed time, so there is no clock here. */
+#ifndef LIFEPAD_STATS_H
+#define LIFEPAD_STATS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "lifepad/game.h"
+
+typedef struct {
+    uint32_t game_ms;         /* time the game has been played (on screen) */
+    uint32_t current_turn_ms; /* the turn in progress */
+    uint32_t turn_ms[LP_MAX_PLAYERS];         /* finished turns, total */
+    uint32_t longest_turn_ms[LP_MAX_PLAYERS]; /* finished turns, longest */
+    uint32_t monarch_ms[LP_MAX_PLAYERS];
+    uint32_t life_lost[LP_MAX_PLAYERS];
+    uint32_t life_gained[LP_MAX_PLAYERS];
+    int32_t lowest_life[LP_MAX_PLAYERS];
+    uint16_t turns[LP_MAX_PLAYERS];     /* finished turns */
+    uint16_t out_round[LP_MAX_PLAYERS]; /* turn number when the player went out; 0 while in */
+    uint8_t out_reason[LP_MAX_PLAYERS]; /* lp_out_reason_t */
+    uint8_t out_source[LP_MAX_PLAYERS]; /* commander's seat for LP_OUT_COMMANDER, else 0 */
+    uint8_t winner;                     /* a player or LP_NO_PLAYER */
+    bool ended;
+} lp_stats_t;
+
+/* Starts the statistics of `game` from zero: no time, no turns, each lowest life at the current total,
+ * no winner. Does nothing for NULL arguments. */
+void lp_stats_reset(lp_stats_t *stats, const lp_game_t *game);
+
+/* Adds `ms` (saturating) to the game time, the turn in progress and the Monarch's time. Returns false
+ * (nothing changed) for NULL arguments or once the game has ended. */
+bool lp_stats_tick(lp_stats_t *stats, const lp_game_t *game, uint32_t ms);
+
+/* Closes the active player's turn (count, total, longest) and starts the next at 0. Call it before
+ * lp_game_end_turn. Returns false for NULL arguments, a game never started or an ended game. */
+bool lp_stats_end_turn(lp_stats_t *stats, const lp_game_t *game);
+
+/* Drops the time of the turn in progress, for example when the first player is picked. Turns already
+ * played keep counting, so picking the first player mid-game leaves them in the summary. Does nothing
+ * for NULL. */
+void lp_stats_restart_turn(lp_stats_t *stats);
+
+/* Records a life change of `delta` already applied to `player` in `game` (and the new lowest life).
+ * Returns false for NULL arguments, an invalid player or an ended game. */
+bool lp_stats_life_changed(lp_stats_t *stats, const lp_game_t *game, uint8_t player, int delta);
+
+/* Records the turn number and the reason for every player who has gone out (lp_game_is_out) since the
+ * last call, and clears players who are back in. Does nothing for NULL arguments or an ended game. */
+void lp_stats_update_out(lp_stats_t *stats, const lp_game_t *game);
+
+/* Closes the turn in progress as a played turn and ends the game with `winner` (a player or
+ * LP_NO_PLAYER). Returns false for NULL arguments, an invalid winner or a game that already ended. */
+bool lp_stats_end(lp_stats_t *stats, const lp_game_t *game, uint8_t winner);
+
+/* Turns played by `player`, counting the turn in progress for the active player while the game runs;
+ * 0 for invalid arguments. */
+uint16_t lp_stats_turns(const lp_stats_t *stats, const lp_game_t *game, uint8_t player);
+
+/* Time `player` spent in their turns, counting the turn in progress; 0 for invalid arguments. */
+uint32_t lp_stats_turn_ms(const lp_stats_t *stats, const lp_game_t *game, uint8_t player);
+
+/* `player`'s longest turn, counting the turn in progress; 0 for invalid arguments. */
+uint32_t lp_stats_longest_turn_ms(const lp_stats_t *stats, const lp_game_t *game, uint8_t player);
+
+/* lp_stats_turn_ms divided by lp_stats_turns, or 0 with no turns. */
+uint32_t lp_stats_average_turn_ms(const lp_stats_t *stats, const lp_game_t *game, uint8_t player);
+
+/* The player with the longest single turn (the first in seat order on a tie), or LP_NO_PLAYER when no
+ * turn time was counted or for invalid arguments. */
+uint8_t lp_stats_slowest_player(const lp_stats_t *stats, const lp_game_t *game);
+
+/* Zeroes every time field, so two states can be compared without the clocks. Does nothing for NULL. */
+void lp_stats_clear_clocks(lp_stats_t *stats);
+
+/* Whether `stats` loaded from storage fits `game`: winner, out reasons and sources in range, and an
+ * `ended` byte of 0 or 1. False for NULL arguments. */
+bool lp_stats_is_valid(const lp_stats_t *stats, const lp_game_t *game);
+
+#endif

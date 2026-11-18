@@ -279,3 +279,44 @@ bool lp_game_is_valid(const lp_game_t *game)
     }
     return true;
 }
+
+uint8_t lp_game_last_player(const lp_game_t *game)
+{
+    if (game == NULL || game->players < 2) {
+        return LP_NO_PLAYER;
+    }
+    uint8_t last = LP_NO_PLAYER;
+    for (uint8_t player = 0; player < game->players; player++) {
+        if (!lp_game_is_out(game, player)) {
+            if (last != LP_NO_PLAYER) {
+                return LP_NO_PLAYER;
+            }
+            last = player;
+        }
+    }
+    return last;
+}
+
+unsigned lp_game_commander_damage_dealt(const lp_game_t *game, uint8_t source)
+{
+    if (!is_player(game, source)) {
+        return 0;
+    }
+    unsigned total = 0;
+    for (uint8_t victim = 0; victim < game->players; victim++) {
+        total += game->commander_damage[victim][source];
+    }
+    return total;
+}
+
+unsigned lp_game_commander_damage_taken(const lp_game_t *game, uint8_t victim)
+{
+    if (!is_player(game, victim)) {
+        return 0;
+    }
+    unsigned total = 0;
+    for (uint8_t source = 0; source < game->players; source++) {
+        total += game->commander_damage[victim][source];
+    }
+    return total;
+}

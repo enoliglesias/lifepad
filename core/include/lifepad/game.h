@@ -124,6 +124,15 @@ bool lp_game_is_out(const lp_game_t *game, uint8_t player);
  * out again. Returns false for an invalid player or one with no reason to be out. */
 bool lp_game_keep_in(lp_game_t *game, uint8_t player);
 
+/* With 2 or more players, the only player who is not out; LP_NO_PLAYER otherwise or for NULL. */
+uint8_t lp_game_last_player(const lp_game_t *game);
+
+/* Total damage `source`'s commander has dealt to the other players; 0 for an invalid player. */
+unsigned lp_game_commander_damage_dealt(const lp_game_t *game, uint8_t source);
+
+/* Total commander damage `victim` has taken from every commander; 0 for an invalid player. */
+unsigned lp_game_commander_damage_taken(const lp_game_t *game, uint8_t victim);
+
 /* Whether every field holds an allowed value for a started game (1..LP_MAX_PLAYERS players). Use it on
  * a game loaded from storage. `starting_life` is not checked (lp_game_init clamps it). False for NULL. */
 bool lp_game_is_valid(const lp_game_t *game);
