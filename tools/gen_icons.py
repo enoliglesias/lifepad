@@ -134,9 +134,9 @@ def die_d20(c):
 
 # C name, drawing function, pixel width, pixel height, view box width, view box height
 ICONS = [
+    ("lp_icon_crown_14", crown, 21, 14, 48, 32),
+    ("lp_icon_crown_16", crown, 24, 16, 48, 32),
     ("lp_icon_crown_24", crown, 36, 24, 48, 32),
-    ("lp_icon_crown_32", crown, 48, 32, 48, 32),
-    ("lp_icon_crown_40", crown, 60, 40, 48, 32),
     ("lp_icon_crown_48", crown, 72, 48, 48, 32),
     ("lp_icon_drop_14", drop, 14, 14, 16, 16),
     ("lp_icon_drop_18", drop, 18, 18, 16, 16),

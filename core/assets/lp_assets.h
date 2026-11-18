@@ -18,9 +18,9 @@ extern lv_font_t lp_font_bold_16;
 extern lv_font_t lp_font_bold_18;
 
 /* A8 masks, colored with the image_recolor style. */
+extern const lv_image_dsc_t lp_icon_crown_14;
+extern const lv_image_dsc_t lp_icon_crown_16;
 extern const lv_image_dsc_t lp_icon_crown_24;
-extern const lv_image_dsc_t lp_icon_crown_32;
-extern const lv_image_dsc_t lp_icon_crown_40;
 extern const lv_image_dsc_t lp_icon_crown_48;
 extern const lv_image_dsc_t lp_icon_drop_14;
 extern const lv_image_dsc_t lp_icon_drop_18;

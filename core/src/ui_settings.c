@@ -46,6 +46,7 @@ static uint8_t s_edit_slot;
 
 /* Table and Display */
 static lv_obj_t *s_hold_options[LP_HOLD_STEP_OPTION_COUNT];
+static lv_obj_t *s_crown_options[LP_CROWN_COUNT];
 static lv_obj_t *s_brightness;
 static lv_obj_t *s_sleep_options[LP_SLEEP_OPTION_COUNT];
 static lv_obj_t *s_switches[TOGGLE_COUNT];
@@ -55,6 +56,7 @@ static uint8_t s_tab_ctx[LP_MAX_PLAYERS] = {0, 1, 2, 3};
 static lp_color_t s_swatch_ctx[LP_COLOR_COUNT];
 static uint8_t s_slot_ctx[LP_NAME_SLOTS];
 static uint8_t s_hold_ctx[LP_HOLD_STEP_OPTION_COUNT];
+static lp_crown_t s_crown_ctx[LP_CROWN_COUNT];
 static uint8_t s_sleep_ctx[LP_SLEEP_OPTION_COUNT];
 static toggle_t s_toggle_ctx[TOGGLE_COUNT];
 
@@ -496,6 +498,15 @@ static void on_hold_step(lv_event_t *e)
     }
 }
 
+static void on_crown(lv_event_t *e)
+{
+    const lp_crown_t crown = *(const lp_crown_t *)lv_event_get_user_data(e);
+    lp_settings_set_crown(lpui_state.settings, crown);
+    for (int i = 0; i < LP_CROWN_COUNT; i++) {
+        lv_obj_set_state(s_crown_options[i], LV_STATE_CHECKED, i == (int)crown);
+    }
+}
+
 static void build_table(lv_obj_t *screen)
 {
     lpui_sub_header(screen, "Table", on_back);
@@ -510,7 +521,17 @@ static void build_table(lv_obj_t *screen)
         s_hold_options[i] = option;
     }
     add_switch_row(screen, 196, TOGGLE_TURN_COUNTER, "Turn counter on the hub", "Off: the hub shows a menu icon");
-    add_switch_row(screen, 262, TOGGLE_TURN_TIMER, "Turn timer", "Clock under the turn, restarts at End turn");
+    add_switch_row(screen, 262, TOGGLE_TURN_TIMER, "Turn timer", "Clock under the turn, restarts each turn");
+    add_caption(screen, "Monarch crown", 340);
+    static const char *const k_crown_names[LP_CROWN_COUNT] = {"Chip", "Name", "Corner"};
+    segments = add_segments(screen, 364);
+    for (int i = 0; i < LP_CROWN_COUNT; i++) {
+        s_crown_ctx[i] = (lp_crown_t)i;
+        lv_obj_t *option = lpui_button(segments, UI_BTN_SEGMENT, 0, 48, on_crown, &s_crown_ctx[i]);
+        lv_obj_set_flex_grow(option, 1);
+        lpui_button_text(option, &lp_font_bold_14, k_crown_names[i]);
+        s_crown_options[i] = option;
+    }
 }
 
 /* ---------- Display ---------- */
@@ -620,6 +641,9 @@ void lpui_settings_refresh(lpui_settings_screen_t screen)
     case UI_SETTINGS_TABLE:
         for (uint8_t i = 0; i < LP_HOLD_STEP_OPTION_COUNT; i++) {
             lv_obj_set_state(s_hold_options[i], LV_STATE_CHECKED, lp_settings_hold_step_option(i) == s->hold_step);
+        }
+        for (int i = 0; i < LP_CROWN_COUNT; i++) {
+            lv_obj_set_state(s_crown_options[i], LV_STATE_CHECKED, s->crown == (lp_crown_t)i);
         }
         break;
     case UI_SETTINGS_DISPLAY:

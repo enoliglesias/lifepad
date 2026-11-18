@@ -6,8 +6,13 @@
 #define REPEAT_MS 400
 #define HUB_SIZE 72
 #define HUB_SIZE_TIMED 84
+/* Room a corner crown (36 px, 16 px from the edge) takes from the name pill, with a 4 px gap. */
+#define CORNER_CROWN_ROOM 56
+#define PILL_MARGIN 6
+/* The chips row stays this far from the panel's sides, clear of the active frame. */
+#define CHIPS_MARGIN 10
 #define CLOCK_TICK_MS 1000
-/* Longest out reason: "99 from " plus a 10-letter name in UTF-8. */
+/* Longest out reason: "99 from " plus an 8-letter name in UTF-8. */
 #define OUT_REASON_SIZE (8 + LP_NAME_SIZE)
 _Static_assert(LP_COUNTER_MAX <= 99, "OUT_REASON_SIZE leaves room for two-digit counters only");
 
@@ -40,7 +45,9 @@ typedef struct {
     lv_obj_t *delta_label;
     lv_obj_t *name;
     lv_obj_t *name_label;
-    lv_obj_t *crown;
+    lv_obj_t *name_crown;   /* crown setting "Name" */
+    lv_obj_t *corner_crown; /* crown setting "Corner" */
+    lv_obj_t *chip_crown;   /* crown setting "Chip" */
     lv_obj_t *poison_chip;
     lv_obj_t *poison_label;
     lv_obj_t *damage_chip;
@@ -58,6 +65,7 @@ typedef struct {
     int32_t w;
     int32_t h;
     bool flipped;
+    bool corner_left; /* the corner crown sits in the panel's top-left corner, away from the hub */
 } panel_t;
 
 typedef struct {
@@ -471,25 +479,30 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     lv_obj_set_style_pad_hor(p->name, 14, 0);
     lv_obj_set_ext_click_area(p->name, 10);
     lv_obj_add_event_cb(p->name, on_end_turn, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
+    lv_obj_set_style_pad_column(p->name, 6, 0);
+    p->name_crown = lpui_image(p->name, &lp_icon_crown_14, UI_ACCENT);
     p->name_label = lpui_label(p->name, &lp_font_bold_14, UI_TEXT, "");
     if (p->kind == KIND_WIDE) {
         lv_obj_set_pos(p->name, 16, 12);
-    } else {
-        lv_obj_align(p->name, LV_ALIGN_TOP_MID, 0, 10);
     }
 
-    const bool wide = p->kind == KIND_WIDE;
-    p->crown = lpui_image(panel, wide ? &lp_icon_crown_40 : &lp_icon_crown_32, UI_ACCENT);
-    if (wide) {
-        lv_obj_align(p->crown, LV_ALIGN_TOP_RIGHT, -18, 12);
-    } else {
-        lv_obj_align(p->crown, LV_ALIGN_TOP_MID, 0, p->kind == KIND_QUAD ? 48 : 52);
-    }
+    /* Wide halves keep their name in the top-left corner, so their crown takes the top right. Other
+     * panels use the corner away from the hub; a flipped panel mirrors its own left and right. */
+    const bool on_screen_left = rect->x + w / 2 < LP_SCREEN_W / 2;
+    p->corner_left = p->kind != KIND_WIDE && on_screen_left != rect->flipped;
+    p->corner_crown = lpui_image(panel, &lp_icon_crown_24, UI_ACCENT);
+    lv_obj_align(p->corner_crown, p->corner_left ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT,
+                 p->corner_left ? 16 : -16, 16);
 
     lv_obj_t *chips = lpui_box(panel, LV_SIZE_CONTENT, 30);
     lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(chips, 6, 0);
     lv_obj_align(chips, LV_ALIGN_BOTTOM_MID, 0, p->kind == KIND_TALL ? -14 : -12);
+
+    /* Not a button: the Monarch changes from the game menu. */
+    p->chip_crown = add_pill(chips, 30, 64);
+    lv_obj_set_style_pad_hor(p->chip_crown, 9, 0);
+    lpui_image(p->chip_crown, &lp_icon_crown_16, UI_ACCENT);
 
     p->poison_chip = add_pill(chips, 30, 64);
     lv_obj_set_style_pad_hor(p->poison_chip, 10, 0);
@@ -565,6 +578,46 @@ static void build_table(table_t *t, uint8_t players, lp_layout_t layout)
 
 /* ---------- Refresh ---------- */
 
+/* The name pill ("Name ▸" for the active player) and the crown for the crown setting. Call it after the
+ * chips are up to date: when the crown chip would push the chips row past the panel (poison and three
+ * two-digit commander damages in a quadrant), the crown goes in the name pill instead. Eight of the
+ * widest letter are 128 px, so a name always fits beside a crown; the pill only moves clear of a corner
+ * crown. */
+static void show_name_and_crown(panel_t *p, uint8_t seat, bool active)
+{
+    const bool monarch = rule(LP_RULE_MONARCH) && lp_game_monarch(game()) == seat;
+    const lp_crown_t crown = lpui_state.settings->crown;
+    bool chip = monarch && crown == LP_CROWN_CHIP;
+    const bool corner = monarch && crown == LP_CROWN_CORNER;
+    lpui_set_flag(p->chip_crown, LV_OBJ_FLAG_HIDDEN, !chip);
+    if (chip) {
+        lv_obj_t *row = lv_obj_get_parent(p->chip_crown);
+        lv_obj_update_layout(row);
+        if (lv_obj_get_width(row) > p->w - 2 * CHIPS_MARGIN) {
+            lv_obj_add_flag(p->chip_crown, LV_OBJ_FLAG_HIDDEN);
+            chip = false;
+        }
+    }
+    const bool in_name = monarch && (crown == LP_CROWN_NAME || (crown == LP_CROWN_CHIP && !chip));
+    lpui_set_flag(p->name_crown, LV_OBJ_FLAG_HIDDEN, !in_name);
+    lpui_set_flag(p->corner_crown, LV_OBJ_FLAG_HIDDEN, !corner);
+
+    /* Wide halves keep the pill in the top-left corner; elsewhere it is centered, shifted toward the hub
+     * by half the room a corner crown takes. */
+    if (p->kind != KIND_WIDE) {
+        const int32_t shift = corner ? (CORNER_CROWN_ROOM - PILL_MARGIN) / 2 : 0;
+        lv_obj_align(p->name, LV_ALIGN_TOP_MID, p->corner_left ? shift : -shift, 10);
+    }
+
+    char buf[UI_SEAT_LABEL_SIZE];
+    const char *name = lpui_seat_label(seat, buf);
+    if (active) {
+        lv_label_set_text_fmt(p->name_label, "%s " LV_SYMBOL_RIGHT, name);
+    } else {
+        lv_label_set_text(p->name_label, name);
+    }
+}
+
 static void refresh_panel(table_t *t, uint8_t seat)
 {
     panel_t *p = &t->panels[seat];
@@ -588,15 +641,10 @@ static void refresh_panel(table_t *t, uint8_t seat)
     show_life(seat);
     lpui_set_flag(p->frame, LV_OBJ_FLAG_HIDDEN, !active);
 
-    char name[UI_SEAT_LABEL_SIZE];
-    if (active) {
-        lv_label_set_text_fmt(p->name_label, "%s \xC2\xB7 End turn " LV_SYMBOL_RIGHT, lpui_seat_label(seat, name));
-    } else {
-        lv_label_set_text(p->name_label, lpui_seat_label(seat, name));
-    }
     lv_obj_set_style_bg_color(p->name, lv_color_hex(active ? UI_ACCENT : 0x000000), 0);
     lv_obj_set_style_bg_opa(p->name, active ? LV_OPA_COVER : 51, 0);
     lv_obj_set_style_text_color(p->name_label, lv_color_hex(active ? UI_ON_ACCENT : UI_TEXT), 0);
+    lv_obj_set_style_image_recolor(p->name_crown, lv_color_hex(active ? UI_ON_ACCENT : UI_ACCENT), 0);
     lpui_set_flag(p->name, LV_OBJ_FLAG_CLICKABLE, active && !ended());
 
     /* After the end the table is read-only, so the final summary cannot change behind it. */
@@ -606,8 +654,6 @@ static void refresh_panel(table_t *t, uint8_t seat)
     lpui_set_flag(p->poison_chip, LV_OBJ_FLAG_CLICKABLE, !ended());
     lpui_set_flag(p->damage_chip, LV_OBJ_FLAG_CLICKABLE, !ended());
     lpui_set_flag(p->out, LV_OBJ_FLAG_CLICKABLE, !ended());
-
-    lpui_set_flag(p->crown, LV_OBJ_FLAG_HIDDEN, !rule(LP_RULE_MONARCH) || lp_game_monarch(g) != seat);
 
     lpui_set_flag(p->poison_chip, LV_OBJ_FLAG_HIDDEN, !rule(LP_RULE_POISON));
     lv_label_set_text_fmt(p->poison_label, "%u", (unsigned)lp_game_poison(g, seat));
@@ -630,6 +676,7 @@ static void refresh_panel(table_t *t, uint8_t seat)
     for (; pair < LP_MAX_PLAYERS - 1; pair++) {
         lv_obj_add_flag(p->damage_pair[pair], LV_OBJ_FLAG_HIDDEN);
     }
+    show_name_and_crown(p, seat, active);
 
     lpui_set_flag(p->pick, LV_OBJ_FLAG_HIDDEN, !s_picking);
     if (s_picking) {
