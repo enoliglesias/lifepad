@@ -11,6 +11,14 @@
 #define PILL_MARGIN 6
 /* The chips row stays this far from the panel's sides, clear of the active frame. */
 #define CHIPS_MARGIN 10
+#define CHIP_H 30
+#define CHIP_GAP 6
+/* Chips are black at 25 %; a tax tap starts its pulse in the accent at 55 %. */
+#define CHIP_OPA 64
+#define PULSE_OPA 140
+#define TAX_PULSE_MS 250
+/* Small enough that neighbouring chips (CHIP_GAP apart) never share a touch area. */
+#define CHIP_EXT_CLICK 3
 #define CLOCK_TICK_MS 1000
 /* Longest out reason: "99 from " plus an 8-letter name in UTF-8. */
 #define OUT_REASON_SIZE (8 + LP_NAME_SIZE)
@@ -48,6 +56,8 @@ typedef struct {
     lv_obj_t *name_crown;   /* crown setting "Name" */
     lv_obj_t *corner_crown; /* crown setting "Corner" */
     lv_obj_t *chip_crown;   /* crown setting "Chip" */
+    lv_obj_t *tax_chip;
+    lv_obj_t *tax_label;
     lv_obj_t *poison_chip;
     lv_obj_t *poison_label;
     lv_obj_t *damage_chip;
@@ -205,6 +215,8 @@ static void show_life(uint8_t seat)
     /* U+2212 MINUS SIGN reads better than a hyphen next to a number. */
     lv_label_set_text_fmt(p->delta_label, gain ? "+%d" : "\xE2\x88\x92%d", gain ? s_tally[seat] : -s_tally[seat]);
     place_delta(p, gain);
+    /* In front of a chips row that wrapped up into the pill's place. */
+    lv_obj_move_foreground(p->delta);
     lv_obj_remove_flag(p->delta, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -302,6 +314,33 @@ static void on_keep_in(lv_event_t *e)
 static void on_chips(lv_event_t *e)
 {
     lpui_sheet_open_counters(*(const uint8_t *)lv_event_get_user_data(e));
+}
+
+/* Pulse step `v` (LV_OPA_COVER at the start, 0 at the end): the chip's fill blends from the accent at
+ * PULSE_OPA back to its own black at CHIP_OPA, so the end matches the resting chip exactly. */
+static void set_pulse(void *obj, int32_t v)
+{
+    lv_obj_set_style_bg_color(obj, lv_color_mix(lv_color_hex(UI_ACCENT), lv_color_black(), (uint8_t)v), 0);
+    lv_obj_set_style_bg_opa(obj, (lv_opa_t)(CHIP_OPA + (PULSE_OPA - CHIP_OPA) * v / LV_OPA_COVER), 0);
+}
+
+/* A cast of the commander: +2 tax, with a short accent pulse so the whole table sees it. */
+static void on_tax(lv_event_t *e)
+{
+    const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
+    if (!lp_history_tax(lpui_state.history, game(), lpui_state.stats, seat, 1, false)) {
+        return;
+    }
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, lv_event_get_current_target(e));
+    lv_anim_set_exec_cb(&a, set_pulse);
+    lv_anim_set_values(&a, LV_OPA_COVER, 0);
+    lv_anim_set_duration(&a, TAX_PULSE_MS);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_start(&a);
+    lpui_table_refresh();
+    lpui_after_change();
 }
 
 static void on_pick(lv_event_t *e)
@@ -493,30 +532,48 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     lv_obj_align(p->corner_crown, p->corner_left ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT,
                  p->corner_left ? 16 : -16, 16);
 
-    lv_obj_t *chips = lpui_box(panel, LV_SIZE_CONTENT, 30);
-    lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(chips, 6, 0);
+    /* As wide as the panel allows; chips that do not fit wrap onto a line above, as the row grows upward
+     * from the bottom edge. */
+    lv_obj_t *chips = lpui_box(panel, w - 2 * CHIPS_MARGIN, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(chips, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(chips, CHIP_GAP, 0);
+    lv_obj_set_style_pad_row(chips, CHIP_GAP, 0);
+    /* Lets the chips' touch areas reach past the row's own height. */
+    lv_obj_add_flag(chips, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     lv_obj_align(chips, LV_ALIGN_BOTTOM_MID, 0, p->kind == KIND_TALL ? -14 : -12);
 
-    /* Not a button: the Monarch changes from the game menu. */
-    p->chip_crown = add_pill(chips, 30, 64);
-    lv_obj_set_style_pad_hor(p->chip_crown, 9, 0);
-    lpui_image(p->chip_crown, &lp_icon_crown_16, UI_ACCENT);
+    p->tax_chip = add_pill(chips, CHIP_H, CHIP_OPA);
+    lv_obj_set_style_pad_hor(p->tax_chip, 10, 0);
+    lv_obj_set_style_pad_column(p->tax_chip, 5, 0);
+    lv_obj_add_flag(p->tax_chip, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(p->tax_chip, CHIP_EXT_CLICK);
+    /* SHORT_CLICKED, not CLICKED: a hold opens the counters sheet and must not also add a cast. */
+    lv_obj_add_event_cb(p->tax_chip, on_tax, LV_EVENT_SHORT_CLICKED, &s_seat_ctx[seat]);
+    lv_obj_add_event_cb(p->tax_chip, on_chips, LV_EVENT_LONG_PRESSED, &s_seat_ctx[seat]);
+    lpui_label(p->tax_chip, &lv_font_montserrat_12, UI_TEXT, "TAX");
+    p->tax_label = lpui_label(p->tax_chip, &lp_font_bold_14, UI_TEXT, "");
 
-    p->poison_chip = add_pill(chips, 30, 64);
+    p->poison_chip = add_pill(chips, CHIP_H, CHIP_OPA);
     lv_obj_set_style_pad_hor(p->poison_chip, 10, 0);
     lv_obj_set_style_pad_column(p->poison_chip, 6, 0);
     lv_obj_add_flag(p->poison_chip, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(p->poison_chip, 13);
+    lv_obj_set_ext_click_area(p->poison_chip, CHIP_EXT_CLICK);
     lv_obj_add_event_cb(p->poison_chip, on_chips, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
     lpui_image(p->poison_chip, &lp_icon_drop_14, UI_TEXT);
     p->poison_label = lpui_label(p->poison_chip, &lp_font_bold_14, UI_TEXT, "");
 
-    p->damage_chip = add_pill(chips, 30, 64);
+    /* Not a button: the Monarch changes from the game menu. Just before commander damage, so on a
+     * wrapped row it can start the bottom line beside it. */
+    p->chip_crown = add_pill(chips, CHIP_H, CHIP_OPA);
+    lv_obj_set_style_pad_hor(p->chip_crown, 9, 0);
+    lpui_image(p->chip_crown, &lp_icon_crown_16, UI_ACCENT);
+
+    p->damage_chip = add_pill(chips, CHIP_H, CHIP_OPA);
     lv_obj_set_style_pad_hor(p->damage_chip, 10, 0);
     lv_obj_set_style_pad_column(p->damage_chip, 10, 0);
     lv_obj_add_flag(p->damage_chip, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(p->damage_chip, 13);
+    lv_obj_set_ext_click_area(p->damage_chip, CHIP_EXT_CLICK);
     lv_obj_add_event_cb(p->damage_chip, on_chips, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
     for (int i = 0; i < LP_MAX_PLAYERS - 1; i++) {
         lv_obj_t *pair = lpui_box(p->damage_chip, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
@@ -578,8 +635,7 @@ static void build_table(table_t *t, uint8_t players, lp_layout_t layout)
 /* ---------- Refresh ---------- */
 
 /* The name pill ("Name ▸" for the active player) and the crown for the crown setting. Call it after the
- * chips are up to date: when the crown chip would push the chips row past the panel (poison and three
- * two-digit commander damages in a quadrant), the crown goes in the name pill instead. Eight of the
+ * chips are up to date: on a chips row that wraps, the crown chip starts the bottom line. Eight of the
  * widest letter are 128 px, so a name always fits beside a crown; the pill only moves clear of a corner
  * crown. */
 static void show_name_and_crown(panel_t *p, uint8_t seat, bool active)
@@ -591,10 +647,20 @@ static void show_name_and_crown(panel_t *p, uint8_t seat, bool active)
     lpui_set_flag(p->chip_crown, LV_OBJ_FLAG_HIDDEN, !chip);
     if (chip) {
         lv_obj_t *row = lv_obj_get_parent(p->chip_crown);
+        /* LVGL does not re-run the layout for this flag on its own, so mark the row each time. */
+        lv_obj_remove_flag(p->chip_crown, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+        lv_obj_mark_layout_as_dirty(row);
         lv_obj_update_layout(row);
-        if (lv_obj_get_width(row) > p->w - 2 * CHIPS_MARGIN) {
-            lv_obj_add_flag(p->chip_crown, LV_OBJ_FLAG_HIDDEN);
-            chip = false;
+        if (lv_obj_get_height(row) > CHIP_H) {
+            /* A wrapped row: the crown starts the bottom line, beside commander damage, which always
+             * leaves room for it; a third line would cover the total, so then it goes in the name pill. */
+            lv_obj_add_flag(p->chip_crown, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+            lv_obj_mark_layout_as_dirty(row);
+            lv_obj_update_layout(row);
+            if (lv_obj_get_height(row) > 2 * CHIP_H + CHIP_GAP) {
+                lv_obj_add_flag(p->chip_crown, LV_OBJ_FLAG_HIDDEN);
+                chip = false;
+            }
         }
     }
     const bool in_name = monarch && (crown == LP_CROWN_NAME || (crown == LP_CROWN_CHIP && !chip));
@@ -654,10 +720,15 @@ static void refresh_panel(table_t *t, uint8_t seat)
     lpui_set_flag(p->damage_chip, LV_OBJ_FLAG_CLICKABLE, !ended());
     lpui_set_flag(p->out, LV_OBJ_FLAG_CLICKABLE, !ended());
 
+    const bool commander = lpui_state.format == LP_FORMAT_COMMANDER;
+    lpui_set_flag(p->tax_chip, LV_OBJ_FLAG_HIDDEN, !commander || !rule(LP_RULE_COMMANDER_TAX));
+    lpui_set_flag(p->tax_chip, LV_OBJ_FLAG_CLICKABLE, !ended());
+    lv_label_set_text_fmt(p->tax_label, "%u", lp_game_commander_tax(g, seat));
+
     lpui_set_flag(p->poison_chip, LV_OBJ_FLAG_HIDDEN, !rule(LP_RULE_POISON));
     lv_label_set_text_fmt(p->poison_label, "%u", (unsigned)lp_game_poison(g, seat));
 
-    const bool damage = lpui_state.format == LP_FORMAT_COMMANDER && rule(LP_RULE_COMMANDER_DAMAGE);
+    const bool damage = commander && rule(LP_RULE_COMMANDER_DAMAGE);
     lpui_set_flag(p->damage_chip, LV_OBJ_FLAG_HIDDEN, !damage);
     uint8_t pair = 0;
     for (uint8_t source = 0; source < t->players; source++) {

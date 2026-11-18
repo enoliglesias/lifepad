@@ -176,6 +176,10 @@ static void show_change_row(history_row_t *row, const lp_change_t *c)
         show_text(row, who, "");
         show_change(row, c->counter, UI_TEXT, "poison");
         break;
+    case LP_CHANGE_TAX:
+        show_text(row, who, "");
+        show_change(row, 2 * c->counter, UI_TEXT, "tax");
+        break;
     case LP_CHANGE_COMMANDER: {
         char life[12];
         lv_snprintf(detail, sizeof detail, "From %s's commander", lpui_seat_label(c->source, source));

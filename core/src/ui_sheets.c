@@ -2,6 +2,7 @@
 
 #define GAME_SHEET 432
 #define COUNTERS_SHEET 456
+#define DONE_W 104
 #define RESTART_ARM_MS 3000
 #define OPPONENTS (LP_MAX_PLAYERS - 1)
 #define SUMMARY_TOP 100
@@ -38,8 +39,14 @@ typedef enum {
     ACT_COUNT
 } action_t;
 
+/* Rows of the counters sheet that are not a commander damage row (0..OPPONENTS-1). */
+enum {
+    COUNTER_TAX = -2,
+    COUNTER_POISON = -1,
+};
+
 typedef struct {
-    int8_t row; /* -1: poison, 0..OPPONENTS-1: commander damage row */
+    int8_t row; /* COUNTER_TAX, COUNTER_POISON or a commander damage row */
     int8_t sign;
 } counter_ctx_t;
 
@@ -108,6 +115,7 @@ static lv_obj_t *s_counters_sheet;
 static lv_obj_t *s_counters_dot;
 static lv_obj_t *s_counters_title;
 static lv_obj_t *s_damage_header;
+static counter_row_t s_tax_row;
 static counter_row_t s_poison_row;
 static counter_row_t s_damage_rows[OPPONENTS];
 static uint8_t s_counter_seat;
@@ -117,7 +125,8 @@ static int8_t s_counter_last_row = COUNTER_NO_ROW;
 
 /* LVGL keeps user_data pointers, so every context is static. */
 static action_t s_action_ctx[ACT_COUNT];
-static counter_ctx_t s_poison_ctx[2] = {{-1, -1}, {-1, 1}};
+static counter_ctx_t s_poison_ctx[2] = {{COUNTER_POISON, -1}, {COUNTER_POISON, 1}};
+static counter_ctx_t s_tax_ctx[2] = {{COUNTER_TAX, -1}, {COUNTER_TAX, 1}};
 static counter_ctx_t s_damage_ctx[OPPONENTS][2];
 static uint8_t s_sum_row_ctx[LP_MAX_PLAYERS];
 
@@ -368,6 +377,7 @@ static void refresh_counters(void)
 {
     const lp_game_t *g = lpui_state.game;
     const uint8_t seat = s_counter_seat;
+    lv_label_set_text_fmt(s_tax_row.value, "%u", lp_game_commander_tax(g, seat));
     lv_label_set_text_fmt(s_poison_row.value, "%u", (unsigned)lp_game_poison(g, seat));
     for (int i = 0; i < OPPONENTS; i++) {
         const counter_row_t *row = &s_damage_rows[i];
@@ -385,7 +395,9 @@ static void on_counter(lv_event_t *e)
     /* Taps on the row tapped last, while the sheet stays open, add up in one log entry. */
     const bool merge = s_counter_last_row == ctx->row;
     s_counter_last_row = ctx->row;
-    if (ctx->row < 0) {
+    if (ctx->row == COUNTER_TAX) {
+        lp_history_tax(lpui_state.history, g, lpui_state.stats, s_counter_seat, ctx->sign, merge);
+    } else if (ctx->row == COUNTER_POISON) {
         lp_history_poison(lpui_state.history, g, lpui_state.stats, s_counter_seat, ctx->sign, merge);
     } else {
         lp_history_commander(lpui_state.history, g, lpui_state.stats, s_counter_seat,
@@ -401,6 +413,45 @@ static void on_done(lv_event_t *e)
 {
     (void)e;
     lpui_sheets_close();
+}
+
+static void on_tax_reset(lv_event_t *e)
+{
+    (void)e;
+    lp_game_t *g = lpui_state.game;
+    lp_history_tax(lpui_state.history, g, lpui_state.stats, s_counter_seat,
+                   -(int)lp_game_commander_casts(g, s_counter_seat), false);
+    s_counter_last_row = COUNTER_NO_ROW;
+    refresh_counters();
+    lpui_table_refresh();
+    lpui_after_change();
+}
+
+/* A round step showing its amount ("-2", "+2") instead of a glyph. */
+static void add_text_step(lv_obj_t *parent, int32_t x, const char *text, counter_ctx_t *ctx)
+{
+    lv_obj_t *btn = lpui_button(parent, UI_BTN_CIRCLE, 56, 56, on_counter, ctx);
+    lv_obj_set_pos(btn, x, 2);
+    lpui_button_text(btn, &lp_font_bold_18, text);
+}
+
+static void build_tax_row(void)
+{
+    counter_row_t *row = &s_tax_row;
+    row->row = lpui_box(s_counters_sheet, COUNTERS_SHEET - 40, 60);
+    lv_obj_set_x(row->row, 20);
+    row->name = lpui_label(row->row, &lp_font_bold_16, UI_TEXT, "Commander tax");
+    lv_obj_align(row->name, LV_ALIGN_LEFT_MID, 0, 0);
+    /* Full height, between the label and the -2 step. */
+    lv_obj_t *reset = lpui_button(row->row, UI_BTN_SECONDARY, 64, 56, on_tax_reset, NULL);
+    lv_obj_set_pos(reset, 160, 2);
+    lpui_button_text(reset, &lp_font_bold_14, "Reset");
+    add_text_step(row->row, 232, "\xE2\x88\x92" "2", &s_tax_ctx[0]);
+    row->value = lpui_label(row->row, &lp_font_value_28, UI_TEXT, "");
+    lv_obj_set_width(row->value, 44);
+    lv_obj_set_style_text_align(row->value, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(row->value, LV_ALIGN_LEFT_MID, 288, 0);
+    add_text_step(row->row, 336, "+2", &s_tax_ctx[1]);
 }
 
 static void build_counter_row(counter_row_t *row, counter_ctx_t ctx[2], bool poison)
@@ -437,7 +488,16 @@ static void build_counters_sheet(void)
     lv_obj_set_pos(s_counters_dot, 20, 31);
     s_counters_title = lpui_label(s_counters_sheet, &lp_font_bold_18, UI_TEXT, "");
     lv_obj_set_pos(s_counters_title, 48, 28);
+    /* Room for Done on the right of the title. */
+    lv_obj_set_width(s_counters_title, COUNTERS_SHEET - 48 - 20 - DONE_W - 12);
+    lv_label_set_long_mode(s_counters_title, LV_LABEL_LONG_DOT);
 
+    /* Done sits in the header so five rows fit: tax, poison and three commander damage rows. */
+    lv_obj_t *done = lpui_button(s_counters_sheet, UI_BTN_PRIMARY, DONE_W, 56, on_done, NULL);
+    lv_obj_set_pos(done, COUNTERS_SHEET - 20 - DONE_W, 10);
+    lpui_button_text(done, &lp_font_bold_16, "Done");
+
+    build_tax_row();
     build_counter_row(&s_poison_row, s_poison_ctx, true);
     s_damage_header = lpui_label(s_counters_sheet, &lp_font_bold_14, UI_TEXT_2, "Commander damage taken");
     lv_obj_set_x(s_damage_header, 20);
@@ -446,10 +506,6 @@ static void build_counters_sheet(void)
         s_damage_ctx[i][1] = (counter_ctx_t){.row = (int8_t)i, .sign = 1};
         build_counter_row(&s_damage_rows[i], s_damage_ctx[i], false);
     }
-
-    lv_obj_t *done = lpui_button(s_counters_sheet, UI_BTN_PRIMARY, COUNTERS_SHEET - 40, 60, on_done, NULL);
-    lv_obj_set_pos(done, 20, COUNTERS_SHEET - 80);
-    lpui_button_text(done, &lp_font_bold_18, "Done");
 }
 
 void lpui_sheet_open_counters(uint8_t seat)
@@ -465,6 +521,13 @@ void lpui_sheet_open_counters(uint8_t seat)
     lv_label_set_text_fmt(s_counters_title, "%s \xC2\xB7 counters", lpui_seat_label(seat, name));
 
     int32_t y = 76;
+    const bool tax = lpui_state.format == LP_FORMAT_COMMANDER &&
+                     lp_settings_rule(lpui_state.settings, LP_RULE_COMMANDER_TAX);
+    lpui_set_flag(s_tax_row.row, LV_OBJ_FLAG_HIDDEN, !tax);
+    if (tax) {
+        lv_obj_set_y(s_tax_row.row, y);
+        y += 64;
+    }
     const bool poison = lp_settings_rule(lpui_state.settings, LP_RULE_POISON);
     lpui_set_flag(s_poison_row.row, LV_OBJ_FLAG_HIDDEN, !poison);
     if (poison) {

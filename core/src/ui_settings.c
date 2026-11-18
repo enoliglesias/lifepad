@@ -14,6 +14,7 @@ typedef enum {
     TOGGLE_TURN_COUNTER,
     TOGGLE_TURN_TIMER,
     TOGGLE_MONARCH,
+    TOGGLE_COMMANDER_TAX,
     TOGGLE_DIM,
     TOGGLE_AWAKE,
     TOGGLE_COUNT
@@ -76,6 +77,8 @@ static bool toggle_value(toggle_t toggle)
         return lp_settings_rule(s, LP_RULE_TURN_TIMER);
     case TOGGLE_MONARCH:
         return lp_settings_rule(s, LP_RULE_MONARCH);
+    case TOGGLE_COMMANDER_TAX:
+        return lp_settings_rule(s, LP_RULE_COMMANDER_TAX);
     case TOGGLE_DIM:
         return s->dim_when_idle;
     case TOGGLE_AWAKE:
@@ -106,6 +109,9 @@ static void set_toggle(toggle_t toggle, bool on)
         break;
     case TOGGLE_MONARCH:
         lp_settings_set_rule(s, LP_RULE_MONARCH, on);
+        break;
+    case TOGGLE_COMMANDER_TAX:
+        lp_settings_set_rule(s, LP_RULE_COMMANDER_TAX, on);
         break;
     case TOGGLE_DIM:
         s->dim_when_idle = on;
@@ -596,6 +602,7 @@ static void build_rules(lv_obj_t *screen)
     add_switch_row(screen, 166, TOGGLE_COMMANDER_DAMAGE, "Commander damage", "Commander games only");
     add_switch_row(screen, 232, TOGGLE_DAMAGE_LOWERS_LIFE, "Commander damage lowers life", NULL);
     add_switch_row(screen, 298, TOGGLE_MONARCH, "Monarch", NULL);
+    add_switch_row(screen, 364, TOGGLE_COMMANDER_TAX, "Commander tax", "Commander games only");
 }
 
 /* ---------- About ---------- */
