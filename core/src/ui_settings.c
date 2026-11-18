@@ -187,8 +187,13 @@ static void refresh_players(void)
             lv_label_set_text_fmt(s_tab_labels[seat], "P%u", (unsigned)seat + 1);
         }
     }
-    char label[UI_SEAT_LABEL_SIZE];
-    lv_label_set_text(s_name_value, lpui_seat_label(s_seat, label));
+    /* The current setting, never a finished game's kept name, so it always matches the tab above. */
+    const char *current = lp_settings_seat_name(s, s_seat);
+    if (current[0] != '\0') {
+        lv_label_set_text(s_name_value, current);
+    } else {
+        lv_label_set_text_fmt(s_name_value, "Player %u", (unsigned)s_seat + 1);
+    }
     for (int c = 0; c < LP_COLOR_COUNT; c++) {
         bool taken = false;
         for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {

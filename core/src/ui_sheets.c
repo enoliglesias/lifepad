@@ -669,7 +669,7 @@ void lpui_sheets_reset_game(void)
     s_decided_shown = false;
 }
 
-/* Same game, players, names and colors from the start, with a new random first player. */
+/* Same game, players and colors from the start, with the current names and a new random first player. */
 static void rematch(void)
 {
     lp_game_t *g = lpui_state.game;
@@ -687,7 +687,7 @@ static void rematch(void)
 
 static void end_game(uint8_t winner)
 {
-    lp_stats_end(lpui_state.stats, lpui_state.game, winner);
+    lp_stats_end(lpui_state.stats, lpui_state.game, lpui_state.settings, winner);
     lpui_table_reset_tallies();
     lpui_sheet_open_summary();
 }

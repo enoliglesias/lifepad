@@ -302,7 +302,7 @@ static void on_pick(lv_event_t *e)
     const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
     s_picking = false;
     if (s_pick_mode == UI_PICK_WINNER) {
-        lp_stats_end(lpui_state.stats, game(), seat);
+        lp_stats_end(lpui_state.stats, game(), lpui_state.settings, seat);
         lpui_table_reset_tallies();
         lpui_sheet_open_summary();
         return;

@@ -40,7 +40,9 @@ void lpui_apply_brightness(void)
 
 const char *lpui_seat_label(uint8_t seat, char buf[UI_SEAT_LABEL_SIZE])
 {
-    const char *name = lp_settings_seat_name(lpui_state.settings, seat);
+    /* A finished game keeps the names it was played with, whatever the settings say now. */
+    const char *name = lpui_state.stats->ended ? lp_stats_name(lpui_state.stats, seat)
+                                               : lp_settings_seat_name(lpui_state.settings, seat);
     if (name[0] != '\0') {
         return name;
     }
