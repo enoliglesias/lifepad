@@ -27,6 +27,10 @@ extern const lv_image_dsc_t lp_icon_drop_18;
 extern const lv_image_dsc_t lp_icon_dice_24;
 extern const lv_image_dsc_t lp_icon_coin_24;
 extern const lv_image_dsc_t lp_icon_flag_24;
+extern const lv_image_dsc_t lp_icon_trophy_24;
+extern const lv_image_dsc_t lp_icon_trophy_56;
+extern const lv_image_dsc_t lp_icon_trophy_64;
+extern const lv_image_dsc_t lp_icon_summary_24;
 
 /* Dice shapes, 110x110. */
 extern const lv_image_dsc_t lp_die_d4;

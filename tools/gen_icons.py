@@ -92,6 +92,20 @@ def flag_icon(c):
     c.line([(5, 21), (5, 4), (16, 4), (14, 8), (16, 12), (5, 12)], width=2)
 
 
+def trophy(c):
+    cup = [(7, 3), (17, 3), (17, 8)] + bezier((17, 8), (17, 12), (15, 14), (12, 14))         + bezier((12, 14), (9, 14), (7, 12), (7, 8))
+    c.polygon(cup)
+    c.line([(7, 5), (4, 5), (4, 8), (7, 11)], width=1.8)
+    c.line([(17, 5), (20, 5), (20, 8), (17, 11)], width=1.8)
+    c.rect(11, 13, 2, 5)
+    c.rect(7.5, 18, 9, 3, radius=1)
+
+
+def summary_icon(c):
+    for x, top in ((5, 10), (12, 4), (19, 13)):
+        c.line([(x, 20), (x, top)], width=2)
+
+
 def die_d4(c):
     c.polygon([(50, 6), (95, 90), (5, 90)])
 
@@ -129,6 +143,10 @@ ICONS = [
     ("lp_icon_dice_24", dice_icon, 24, 24, 24, 24),
     ("lp_icon_coin_24", coin_icon, 24, 24, 24, 24),
     ("lp_icon_flag_24", flag_icon, 24, 24, 24, 24),
+    ("lp_icon_trophy_24", trophy, 24, 24, 24, 24),
+    ("lp_icon_trophy_56", trophy, 56, 56, 24, 24),
+    ("lp_icon_trophy_64", trophy, 64, 64, 24, 24),
+    ("lp_icon_summary_24", summary_icon, 24, 24, 24, 24),
     ("lp_die_d4", die_d4, 110, 110, 100, 100),
     ("lp_die_d6", die_d6, 110, 110, 100, 100),
     ("lp_die_d8", die_d8, 110, 110, 100, 100),
