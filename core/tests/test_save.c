@@ -29,6 +29,7 @@ static void sample(state_t *st)
     lp_settings_set_name(&st->settings, 0, "ANA");
     lp_settings_set_seat_name(&st->settings, 2, 0);
     lp_settings_set_hold_step(&st->settings, 10);
+    lp_settings_set_crown(&st->settings, LP_CROWN_CORNER);
     lp_format_new_game(&st->game, LP_FORMAT_COMMANDER, 4);
     lp_game_adjust(&st->game, 1, -13);
     lp_game_adjust_commander_damage(&st->game, 3, 0, 7, true);
@@ -58,6 +59,7 @@ static void a_packed_game_unpacks_unchanged(void)
     CHECK(lp_game_commander_damage(&out.game, 3, 0) == 7);
     CHECK(lp_game_active(&out.game) == 1);
     CHECK(out.settings.hold_step == 10);
+    CHECK(out.settings.crown == LP_CROWN_CORNER);
     CHECK(strcmp(lp_settings_seat_name(&out.settings, 2), "ANA") == 0);
     CHECK(out.stats.game_ms == 61000);
     CHECK(lp_stats_turns(&out.stats, &out.game, 0) == 1);

@@ -36,6 +36,14 @@ typedef enum {
     LP_RULE_COUNT
 } lp_rule_t;
 
+/* Where the Monarch's crown shows on a player panel. */
+typedef enum {
+    LP_CROWN_CHIP,   /* a chip first in the counters row */
+    LP_CROWN_NAME,   /* inside the name pill, before the name */
+    LP_CROWN_CORNER, /* the panel's top corner away from the hub */
+    LP_CROWN_COUNT
+} lp_crown_t;
+
 #define LP_BRIGHTNESS_MIN 10
 #define LP_BRIGHTNESS_MAX 100
 #define LP_SLEEP_OPTION_COUNT 4
@@ -44,7 +52,7 @@ typedef enum {
 /* Saved player names: up to LP_NAME_MAX_CHARS characters from A-Z, Ñ, '-' and space, in UTF-8
  * (Ñ takes two bytes), NUL-terminated. An empty slot holds "". */
 #define LP_NAME_SLOTS 8
-#define LP_NAME_MAX_CHARS 10
+#define LP_NAME_MAX_CHARS 8
 #define LP_NAME_SIZE (2 * LP_NAME_MAX_CHARS + 1)
 
 /* A seat with no saved name; the UI shows "Player N". */
@@ -54,6 +62,7 @@ typedef struct {
     lp_color_t seat_color[LP_MAX_PLAYERS];
     lp_layout_t layout_two;   /* 2 players */
     lp_layout_t layout_multi; /* 3 or 4 players */
+    lp_crown_t crown;
     bool rules[LP_RULE_COUNT];
     uint8_t hold_step;        /* life change per repeat while a life zone is held */
     uint8_t brightness;       /* percent */
@@ -64,11 +73,11 @@ typedef struct {
     uint8_t seat_name[LP_MAX_PLAYERS]; /* slot in `names`, or LP_NO_NAME */
 } lp_settings_t;
 
-/* Fills `settings` with the defaults. Does nothing if `settings` is NULL. */
+/* Fills `settings` with the defaults (the crown as a chip). Does nothing if `settings` is NULL. */
 void lp_settings_defaults(lp_settings_t *settings);
 
 /* Whether every field holds an allowed value: colors in range and different per seat, layouts,
- * brightness in range, listed sleep and hold-step options, bools stored as 0 or 1, well-formed names,
+ * crown placement, brightness in range, listed sleep and hold-step options, bools stored as 0 or 1, well-formed names,
  * and seat names that point at different, non-empty slots. Use it on settings loaded from storage. False for NULL. */
 bool lp_settings_is_valid(const lp_settings_t *settings);
 
@@ -88,6 +97,9 @@ bool lp_settings_rule(const lp_settings_t *settings, lp_rule_t rule);
 
 /* Turns `rule` on or off. Returns false for an invalid rule. */
 bool lp_settings_set_rule(lp_settings_t *settings, lp_rule_t rule, bool on);
+
+/* Sets where the Monarch's crown shows. Returns false (nothing changed) for an invalid placement. */
+bool lp_settings_set_crown(lp_settings_t *settings, lp_crown_t crown);
 
 /* Sets the brightness in percent. Returns false unless it is in LP_BRIGHTNESS_MIN..LP_BRIGHTNESS_MAX. */
 bool lp_settings_set_brightness(lp_settings_t *settings, uint8_t percent);

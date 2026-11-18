@@ -239,16 +239,32 @@ static void hold_step_accepts_only_the_listed_options(void)
     CHECK(s.hold_step == 1);
 }
 
+static void crown_defaults_to_the_chip_and_accepts_only_placements(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    CHECK(s.crown == LP_CROWN_CHIP);
+    CHECK(lp_settings_set_crown(&s, LP_CROWN_CORNER));
+    CHECK(s.crown == LP_CROWN_CORNER);
+    CHECK(lp_settings_set_crown(&s, LP_CROWN_NAME));
+    CHECK(s.crown == LP_CROWN_NAME);
+    CHECK(!lp_settings_set_crown(&s, LP_CROWN_COUNT));
+    CHECK(!lp_settings_set_crown(&s, (lp_crown_t)-1));
+    CHECK(!lp_settings_set_crown(NULL, LP_CROWN_CHIP));
+    CHECK(s.crown == LP_CROWN_NAME);
+    CHECK(lp_settings_is_valid(&s));
+}
+
 static void names_are_trimmed_and_stored(void)
 {
     lp_settings_t s;
     lp_settings_defaults(&s);
     CHECK(lp_settings_set_name(&s, 0, "  ANA "));
     CHECK(strcmp(lp_settings_name(&s, 0), "ANA") == 0);
-    CHECK(lp_settings_set_name(&s, 7, "MARIA JOSE"));
-    CHECK(strcmp(lp_settings_name(&s, 7), "MARIA JOSE") == 0);
-    CHECK(lp_settings_set_name(&s, 1, "I\xC3\x91IGO-PE\xC3\x91" "A"));
-    CHECK(strcmp(lp_settings_name(&s, 1), "I\xC3\x91IGO-PE\xC3\x91" "A") == 0);
+    CHECK(lp_settings_set_name(&s, 7, "ANA MARI"));
+    CHECK(strcmp(lp_settings_name(&s, 7), "ANA MARI") == 0);
+    CHECK(lp_settings_set_name(&s, 1, "PE\xC3\x91" "A-LUZ"));
+    CHECK(strcmp(lp_settings_name(&s, 1), "PE\xC3\x91" "A-LUZ") == 0);
     CHECK(lp_settings_is_valid(&s));
 }
 
@@ -259,8 +275,8 @@ static void names_reject_bad_text(void)
     CHECK(lp_settings_set_name(&s, 0, "ANA"));
     CHECK(!lp_settings_set_name(&s, 0, "ana"));
     CHECK(!lp_settings_set_name(&s, 0, "AN4"));
-    CHECK(!lp_settings_set_name(&s, 0, "ABCDEFGHIJK"));
-    CHECK(!lp_settings_set_name(&s, 0, "\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91"));
+    CHECK(!lp_settings_set_name(&s, 0, "ABCDEFGHI"));
+    CHECK(!lp_settings_set_name(&s, 0, "\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91"));
     CHECK(!lp_settings_set_name(&s, 0, "\xC3\xB1"));
     CHECK(!lp_settings_set_name(&s, 0, "\xC3"));
     CHECK(!lp_settings_set_name(&s, 0, NULL));
@@ -271,15 +287,15 @@ static void names_reject_bad_text(void)
     CHECK(strcmp(lp_settings_name(NULL, 0), "") == 0);
 }
 
-static void ten_characters_fit_even_with_long_letters(void)
+static void eight_characters_fit_even_with_long_letters(void)
 {
     lp_settings_t s;
     lp_settings_defaults(&s);
-    const char *ten = "\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91";
-    CHECK(lp_settings_set_name(&s, 2, ten));
-    CHECK(strcmp(lp_settings_name(&s, 2), ten) == 0);
-    CHECK(lp_settings_set_name(&s, 3, "  ABCDEFGHIJ  "));
-    CHECK(strcmp(lp_settings_name(&s, 3), "ABCDEFGHIJ") == 0);
+    const char *eight = "\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91";
+    CHECK(lp_settings_set_name(&s, 2, eight));
+    CHECK(strcmp(lp_settings_name(&s, 2), eight) == 0);
+    CHECK(lp_settings_set_name(&s, 3, "  ABCDEFGH  "));
+    CHECK(strcmp(lp_settings_name(&s, 3), "ABCDEFGH") == 0);
 }
 
 static void seats_take_saved_names(void)
@@ -340,6 +356,14 @@ static void corrupted_new_fields_are_invalid(void)
 
     lp_settings_defaults(&s);
     s.hold_step = 3;
+    CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    s.crown = LP_CROWN_COUNT;
+    CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    memset(&s.crown, 0xFF, sizeof s.crown);
     CHECK(!lp_settings_is_valid(&s));
 
     lp_settings_defaults(&s);
@@ -416,12 +440,12 @@ static void stored_names_are_checked(void)
 {
     CHECK(lp_settings_is_stored_name(""));
     CHECK(lp_settings_is_stored_name("ANA"));
-    CHECK(lp_settings_is_stored_name("MARIA JOSE"));
+    CHECK(lp_settings_is_stored_name("ANA MARI"));
     CHECK(lp_settings_is_stored_name("I\xC3\x91IGO"));
     CHECK(!lp_settings_is_stored_name(" ANA"));
     CHECK(!lp_settings_is_stored_name("ANA "));
     CHECK(!lp_settings_is_stored_name("ana"));
-    CHECK(!lp_settings_is_stored_name("ABCDEFGHIJK"));
+    CHECK(!lp_settings_is_stored_name("ABCDEFGHI"));
     CHECK(!lp_settings_is_stored_name(NULL));
     char full[LP_NAME_SIZE];
     memset(full, 'A', sizeof full);
@@ -448,9 +472,10 @@ int main(void)
     seats_stay_unique_after_many_swaps();
     new_defaults_match_the_design();
     hold_step_accepts_only_the_listed_options();
+    crown_defaults_to_the_chip_and_accepts_only_placements();
     names_are_trimmed_and_stored();
     names_reject_bad_text();
-    ten_characters_fit_even_with_long_letters();
+    eight_characters_fit_even_with_long_letters();
     seats_take_saved_names();
     seat_names_reject_bad_input();
     clearing_a_name_frees_its_seats();

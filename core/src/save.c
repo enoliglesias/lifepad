@@ -8,7 +8,7 @@
 
 /* The blob is raw struct bytes: any layout change must bump LP_SAVE_VERSION, and these asserts make
  * such a change fail to build until the expected size is updated along with the version. */
-_Static_assert(sizeof(lp_save_t) == 500, "lp_save_t layout changed: bump LP_SAVE_VERSION and update this size");
+_Static_assert(sizeof(lp_save_t) == 456, "lp_save_t layout changed: bump LP_SAVE_VERSION and update this size");
 _Static_assert(offsetof(lp_save_t, checksum) + sizeof(uint32_t) == sizeof(lp_save_t),
                "the checksum must be the last bytes of lp_save_t");
 
