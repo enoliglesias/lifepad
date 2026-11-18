@@ -32,29 +32,44 @@ typedef enum {
     LP_RULE_DAMAGE_LOWERS_LIFE,
     LP_RULE_TURN_COUNTER,
     LP_RULE_MONARCH,
+    LP_RULE_TURN_TIMER, /* per-turn clock on the hub */
     LP_RULE_COUNT
 } lp_rule_t;
 
 #define LP_BRIGHTNESS_MIN 10
 #define LP_BRIGHTNESS_MAX 100
 #define LP_SLEEP_OPTION_COUNT 4
+#define LP_HOLD_STEP_OPTION_COUNT 3
+
+/* Saved player names: up to LP_NAME_MAX_CHARS characters from A-Z, Ñ, '-' and space, in UTF-8
+ * (Ñ takes two bytes), NUL-terminated. An empty slot holds "". */
+#define LP_NAME_SLOTS 8
+#define LP_NAME_MAX_CHARS 10
+#define LP_NAME_SIZE (2 * LP_NAME_MAX_CHARS + 1)
+
+/* A seat with no saved name; the UI shows "Player N". */
+#define LP_NO_NAME UINT8_MAX
 
 typedef struct {
     lp_color_t seat_color[LP_MAX_PLAYERS];
     lp_layout_t layout_two;   /* 2 players */
     lp_layout_t layout_multi; /* 3 or 4 players */
     bool rules[LP_RULE_COUNT];
+    uint8_t hold_step;        /* life change per repeat while a life zone is held */
     uint8_t brightness;       /* percent */
     uint8_t sleep_minutes;    /* 0 = never */
     bool dim_when_idle;
     bool stay_awake_in_game;
+    char names[LP_NAME_SLOTS][LP_NAME_SIZE];
+    uint8_t seat_name[LP_MAX_PLAYERS]; /* slot in `names`, or LP_NO_NAME */
 } lp_settings_t;
 
 /* Fills `settings` with the defaults. Does nothing if `settings` is NULL. */
 void lp_settings_defaults(lp_settings_t *settings);
 
 /* Whether every field holds an allowed value: colors in range and different per seat, layouts,
- * brightness in range and a listed sleep option. Use it on settings loaded from storage. False for NULL. */
+ * brightness in range, listed sleep and hold-step options, bools stored as 0 or 1, well-formed names,
+ * and seat names that point at different, non-empty slots. Use it on settings loaded from storage. False for NULL. */
 bool lp_settings_is_valid(const lp_settings_t *settings);
 
 /* Gives `seat` the color `color`; a seat that already had it gets `seat`'s old color, so seats
@@ -82,5 +97,27 @@ uint8_t lp_settings_sleep_option(uint8_t index);
 
 /* Sets the sleep time. Returns false unless `minutes` is one of the sleep options. */
 bool lp_settings_set_sleep_minutes(lp_settings_t *settings, uint8_t minutes);
+
+/* The `index`-th hold step option (1, 5, 10), or 0 for an index out of range. */
+uint8_t lp_settings_hold_step_option(uint8_t index);
+
+/* Sets the hold step. Returns false unless `step` is one of the hold step options. */
+bool lp_settings_set_hold_step(lp_settings_t *settings, uint8_t step);
+
+/* Stores `text` in a saved-name slot after trimming leading and trailing spaces. An empty result
+ * frees the slot and gives every seat that used it LP_NO_NAME. Returns false (nothing changed) for an
+ * invalid slot, NULL text, a character outside the name set, or more than LP_NAME_MAX_CHARS. */
+bool lp_settings_set_name(lp_settings_t *settings, uint8_t slot, const char *text);
+
+/* A saved name, or "" for an empty or invalid slot. Never NULL. */
+const char *lp_settings_name(const lp_settings_t *settings, uint8_t slot);
+
+/* Shows saved name `slot` for `seat`, or the default with LP_NO_NAME. A seat that had `slot` goes back
+ * to LP_NO_NAME, so seats never share a name. Returns false for an invalid seat, or a slot that is
+ * out of range or empty. */
+bool lp_settings_set_seat_name(lp_settings_t *settings, uint8_t seat, uint8_t slot);
+
+/* The name shown for `seat`, or "" for the default ("Player N") and invalid seats. Never NULL. */
+const char *lp_settings_seat_name(const lp_settings_t *settings, uint8_t seat);
 
 #endif

@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "lifepad/settings.h"
 
@@ -206,6 +207,211 @@ static void seats_stay_unique_after_many_swaps(void)
     }
 }
 
+static void new_defaults_match_the_design(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    CHECK(s.hold_step == 5);
+    CHECK(!lp_settings_rule(&s, LP_RULE_TURN_TIMER));
+    for (uint8_t slot = 0; slot < LP_NAME_SLOTS; slot++) {
+        CHECK(strcmp(lp_settings_name(&s, slot), "") == 0);
+    }
+    for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
+        CHECK(s.seat_name[seat] == LP_NO_NAME);
+        CHECK(strcmp(lp_settings_seat_name(&s, seat), "") == 0);
+    }
+}
+
+static void hold_step_accepts_only_the_listed_options(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    CHECK(lp_settings_hold_step_option(0) == 1);
+    CHECK(lp_settings_hold_step_option(1) == 5);
+    CHECK(lp_settings_hold_step_option(2) == 10);
+    CHECK(lp_settings_hold_step_option(LP_HOLD_STEP_OPTION_COUNT) == 0);
+    CHECK(lp_settings_set_hold_step(&s, 10));
+    CHECK(s.hold_step == 10);
+    CHECK(lp_settings_set_hold_step(&s, 1));
+    CHECK(!lp_settings_set_hold_step(&s, 0));
+    CHECK(!lp_settings_set_hold_step(&s, 7));
+    CHECK(!lp_settings_set_hold_step(NULL, 5));
+    CHECK(s.hold_step == 1);
+}
+
+static void names_are_trimmed_and_stored(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    CHECK(lp_settings_set_name(&s, 0, "  ANA "));
+    CHECK(strcmp(lp_settings_name(&s, 0), "ANA") == 0);
+    CHECK(lp_settings_set_name(&s, 7, "MARIA JOSE"));
+    CHECK(strcmp(lp_settings_name(&s, 7), "MARIA JOSE") == 0);
+    CHECK(lp_settings_set_name(&s, 1, "I\xC3\x91IGO-PE\xC3\x91" "A"));
+    CHECK(strcmp(lp_settings_name(&s, 1), "I\xC3\x91IGO-PE\xC3\x91" "A") == 0);
+    CHECK(lp_settings_is_valid(&s));
+}
+
+static void names_reject_bad_text(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    CHECK(lp_settings_set_name(&s, 0, "ANA"));
+    CHECK(!lp_settings_set_name(&s, 0, "ana"));
+    CHECK(!lp_settings_set_name(&s, 0, "AN4"));
+    CHECK(!lp_settings_set_name(&s, 0, "ABCDEFGHIJK"));
+    CHECK(!lp_settings_set_name(&s, 0, "\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91"));
+    CHECK(!lp_settings_set_name(&s, 0, "\xC3\xB1"));
+    CHECK(!lp_settings_set_name(&s, 0, "\xC3"));
+    CHECK(!lp_settings_set_name(&s, 0, NULL));
+    CHECK(!lp_settings_set_name(&s, LP_NAME_SLOTS, "ANA"));
+    CHECK(!lp_settings_set_name(NULL, 0, "ANA"));
+    CHECK(strcmp(lp_settings_name(&s, 0), "ANA") == 0);
+    CHECK(strcmp(lp_settings_name(&s, LP_NAME_SLOTS), "") == 0);
+    CHECK(strcmp(lp_settings_name(NULL, 0), "") == 0);
+}
+
+static void ten_characters_fit_even_with_long_letters(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    const char *ten = "\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91\xC3\x91";
+    CHECK(lp_settings_set_name(&s, 2, ten));
+    CHECK(strcmp(lp_settings_name(&s, 2), ten) == 0);
+    CHECK(lp_settings_set_name(&s, 3, "  ABCDEFGHIJ  "));
+    CHECK(strcmp(lp_settings_name(&s, 3), "ABCDEFGHIJ") == 0);
+}
+
+static void seats_take_saved_names(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    lp_settings_set_name(&s, 0, "ANA");
+    lp_settings_set_name(&s, 1, "LUIS");
+    CHECK(lp_settings_set_seat_name(&s, 2, 1));
+    CHECK(strcmp(lp_settings_seat_name(&s, 2), "LUIS") == 0);
+    CHECK(lp_settings_set_seat_name(&s, 0, 1));
+    CHECK(strcmp(lp_settings_seat_name(&s, 0), "LUIS") == 0);
+    CHECK(strcmp(lp_settings_seat_name(&s, 2), "") == 0);
+    CHECK(lp_settings_set_seat_name(&s, 0, LP_NO_NAME));
+    CHECK(strcmp(lp_settings_seat_name(&s, 0), "") == 0);
+    CHECK(lp_settings_is_valid(&s));
+}
+
+static void seat_names_reject_bad_input(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    lp_settings_set_name(&s, 0, "ANA");
+    CHECK(!lp_settings_set_seat_name(&s, 0, 1));
+    CHECK(!lp_settings_set_seat_name(&s, 0, LP_NAME_SLOTS));
+    CHECK(!lp_settings_set_seat_name(&s, LP_MAX_PLAYERS, 0));
+    CHECK(!lp_settings_set_seat_name(NULL, 0, 0));
+    CHECK(s.seat_name[0] == LP_NO_NAME);
+    CHECK(strcmp(lp_settings_seat_name(&s, LP_MAX_PLAYERS), "") == 0);
+    CHECK(strcmp(lp_settings_seat_name(NULL, 0), "") == 0);
+}
+
+static void clearing_a_name_frees_its_seats(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    lp_settings_set_name(&s, 4, "IRENE");
+    lp_settings_set_seat_name(&s, 3, 4);
+    CHECK(lp_settings_set_name(&s, 4, "   "));
+    CHECK(strcmp(lp_settings_name(&s, 4), "") == 0);
+    CHECK(s.seat_name[3] == LP_NO_NAME);
+    CHECK(lp_settings_is_valid(&s));
+}
+
+static void renaming_keeps_the_seat(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    lp_settings_set_name(&s, 0, "ANA");
+    lp_settings_set_seat_name(&s, 1, 0);
+    lp_settings_set_name(&s, 0, "ANABEL");
+    CHECK(strcmp(lp_settings_seat_name(&s, 1), "ANABEL") == 0);
+}
+
+static void corrupted_new_fields_are_invalid(void)
+{
+    lp_settings_t s;
+
+    lp_settings_defaults(&s);
+    s.hold_step = 3;
+    CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    memset(s.names[0], 'A', LP_NAME_SIZE);
+    CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    memcpy(s.names[1], "bad", 4);
+    CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    memcpy(s.names[1], " ANA", 5);
+    CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    s.seat_name[0] = LP_NAME_SLOTS;
+    CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    s.seat_name[0] = 2;
+    CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    lp_settings_set_name(&s, 2, "ANA");
+    s.seat_name[0] = 2;
+    s.seat_name[1] = 2;
+    CHECK(!lp_settings_is_valid(&s));
+}
+
+/* Writes a byte that is neither 0 nor 1 into a bool, as a corrupted blob from storage would. */
+static void poke(bool *flag, unsigned char value)
+{
+    memcpy(flag, &value, 1);
+}
+
+static void bool_bytes_other_than_0_or_1_are_invalid(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    poke(&s.rules[LP_RULE_MONARCH], 2);
+    CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    poke(&s.dim_when_idle, 0xFF);
+    CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    poke(&s.stay_awake_in_game, 2);
+    CHECK(!lp_settings_is_valid(&s));
+}
+
+static void overlong_name_input_is_rejected(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    char input[8 * LP_NAME_SIZE];
+    memset(input, ' ', sizeof input - 1);
+    input[sizeof input - 1] = '\0';
+    input[3] = 'A';
+    CHECK(!lp_settings_set_name(&s, 0, input));
+    CHECK(strcmp(lp_settings_name(&s, 0), "") == 0);
+}
+
+static void bytes_after_a_name_are_ignored(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    lp_settings_set_name(&s, 0, "ANA");
+    s.names[0][LP_NAME_SIZE - 1] = 'Z';
+    CHECK(lp_settings_is_valid(&s));
+}
+
 int main(void)
 {
     defaults_match_the_design();
@@ -223,6 +429,19 @@ int main(void)
     null_settings_are_rejected();
     own_color_changes_nothing();
     seats_stay_unique_after_many_swaps();
+    new_defaults_match_the_design();
+    hold_step_accepts_only_the_listed_options();
+    names_are_trimmed_and_stored();
+    names_reject_bad_text();
+    ten_characters_fit_even_with_long_letters();
+    seats_take_saved_names();
+    seat_names_reject_bad_input();
+    clearing_a_name_frees_its_seats();
+    renaming_keeps_the_seat();
+    corrupted_new_fields_are_invalid();
+    bool_bytes_other_than_0_or_1_are_invalid();
+    overlong_name_input_is_rejected();
+    bytes_after_a_name_are_ignored();
     puts("settings tests passed");
     return 0;
 }

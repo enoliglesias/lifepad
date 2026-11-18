@@ -331,8 +331,279 @@ static void single_player_keeps_the_turn_and_counts_up(void)
     CHECK(lp_game_turn(&g) == 2);
 }
 
+static void zero_life_puts_a_player_out(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    CHECK(lp_game_out_reason(&g, 0, NULL) == LP_OUT_NONE);
+    CHECK(!lp_game_is_out(&g, 0));
+    lp_game_adjust(&g, 0, -20);
+    CHECK(lp_game_out_reason(&g, 0, NULL) == LP_OUT_LIFE);
+    CHECK(lp_game_is_out(&g, 0));
+    lp_game_adjust(&g, 0, -5);
+    CHECK(lp_game_is_out(&g, 0));
+    lp_game_adjust(&g, 0, 6);
+    CHECK(!lp_game_is_out(&g, 0));
+    CHECK(!lp_game_is_out(&g, 1));
+}
+
+static void lethal_poison_puts_a_player_out(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    lp_game_adjust_poison(&g, 1, LP_POISON_LETHAL - 1);
+    CHECK(!lp_game_is_out(&g, 1));
+    lp_game_adjust_poison(&g, 1, 1);
+    CHECK(lp_game_out_reason(&g, 1, NULL) == LP_OUT_POISON);
+    CHECK(lp_game_is_out(&g, 1));
+}
+
+static void lethal_commander_damage_names_its_source(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 4, 40);
+    lp_game_adjust_commander_damage(&g, 3, 1, LP_COMMANDER_DAMAGE_LETHAL - 1, false);
+    lp_game_adjust_commander_damage(&g, 3, 2, LP_COMMANDER_DAMAGE_LETHAL - 1, false);
+    CHECK(!lp_game_is_out(&g, 3));
+    lp_game_adjust_commander_damage(&g, 3, 2, 1, false);
+    uint8_t source = LP_NO_PLAYER;
+    CHECK(lp_game_out_reason(&g, 3, &source) == LP_OUT_COMMANDER);
+    CHECK(source == 2);
+    CHECK(lp_game_is_out(&g, 3));
+}
+
+static void life_is_reported_before_other_reasons(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    lp_game_adjust_poison(&g, 0, LP_POISON_LETHAL);
+    lp_game_adjust(&g, 0, -20);
+    CHECK(lp_game_out_reason(&g, 0, NULL) == LP_OUT_LIFE);
+}
+
+static void out_reason_rejects_invalid_players(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 0);
+    uint8_t source = 7;
+    CHECK(lp_game_out_reason(&g, 2, &source) == LP_OUT_NONE);
+    CHECK(source == 7);
+    CHECK(lp_game_out_reason(NULL, 0, NULL) == LP_OUT_NONE);
+    CHECK(!lp_game_is_out(&g, 2));
+    CHECK(!lp_game_is_out(NULL, 0));
+    CHECK(!lp_game_keep_in(&g, 2));
+    CHECK(!lp_game_keep_in(NULL, 0));
+}
+
+static void kept_in_lasts_until_the_reason_clears(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    CHECK(!lp_game_keep_in(&g, 0));
+    lp_game_adjust(&g, 0, -20);
+    CHECK(lp_game_keep_in(&g, 0));
+    CHECK(!lp_game_is_out(&g, 0));
+    lp_game_adjust(&g, 0, -3);
+    CHECK(!lp_game_is_out(&g, 0));
+    lp_game_adjust(&g, 0, 4);
+    lp_game_adjust(&g, 0, -1);
+    CHECK(lp_game_is_out(&g, 0));
+}
+
+static void kept_in_clears_when_a_counter_drops(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 40);
+    lp_game_adjust_poison(&g, 1, LP_POISON_LETHAL);
+    CHECK(lp_game_keep_in(&g, 1));
+    lp_game_adjust_poison(&g, 1, -1);
+    lp_game_adjust_poison(&g, 1, 1);
+    CHECK(lp_game_is_out(&g, 1));
+
+    lp_game_adjust_commander_damage(&g, 2, 0, LP_COMMANDER_DAMAGE_LETHAL, false);
+    CHECK(lp_game_keep_in(&g, 2));
+    lp_game_adjust_commander_damage(&g, 2, 0, -1, false);
+    lp_game_adjust_commander_damage(&g, 2, 0, 1, false);
+    CHECK(lp_game_is_out(&g, 2));
+}
+
+static void restart_clears_kept_in(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 1);
+    lp_game_adjust(&g, 0, -1);
+    lp_game_keep_in(&g, 0);
+    lp_game_restart(&g);
+    lp_game_adjust(&g, 0, -1);
+    CHECK(lp_game_is_out(&g, 0));
+}
+
+static void end_turn_skips_players_who_are_out(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 4, 40);
+    lp_game_adjust(&g, 1, -40);
+    lp_game_adjust(&g, 2, -40);
+    CHECK(lp_game_end_turn(&g));
+    CHECK(lp_game_active(&g) == 3);
+    CHECK(lp_game_turn(&g) == 1);
+    CHECK(lp_game_end_turn(&g));
+    CHECK(lp_game_active(&g) == 0);
+    CHECK(lp_game_turn(&g) == 2);
+}
+
+static void turn_counts_when_play_passes_an_out_first_player(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 40);
+    lp_game_end_turn(&g);
+    lp_game_end_turn(&g);
+    CHECK(lp_game_active(&g) == 2);
+    lp_game_adjust(&g, 0, -40);
+    CHECK(lp_game_end_turn(&g));
+    CHECK(lp_game_active(&g) == 1);
+    CHECK(lp_game_turn(&g) == 2);
+}
+
+static void kept_in_players_get_their_turn(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 40);
+    lp_game_adjust(&g, 1, -40);
+    lp_game_keep_in(&g, 1);
+    lp_game_end_turn(&g);
+    CHECK(lp_game_active(&g) == 1);
+}
+
+static void end_turn_with_everyone_else_out_moves_by_one(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 40);
+    lp_game_adjust(&g, 0, -40);
+    lp_game_adjust(&g, 1, -40);
+    lp_game_adjust(&g, 2, -40);
+    CHECK(lp_game_end_turn(&g));
+    CHECK(lp_game_active(&g) == 1);
+    CHECK(lp_game_turn(&g) == 1);
+}
+
+static void started_games_are_valid(void)
+{
+    lp_game_t g;
+    for (uint8_t players = 1; players <= LP_MAX_PLAYERS; players++) {
+        lp_game_init(&g, players, 40);
+        CHECK(lp_game_is_valid(&g));
+    }
+    lp_game_adjust(&g, 0, -100);
+    lp_game_adjust_poison(&g, 1, LP_COUNTER_MAX);
+    lp_game_adjust_commander_damage(&g, 2, 3, LP_COUNTER_MAX, true);
+    lp_game_toggle_monarch(&g, 3);
+    lp_game_set_first_player(&g, 2);
+    lp_game_end_turn(&g);
+    CHECK(lp_game_is_valid(&g));
+}
+
+static void corrupted_games_are_invalid(void)
+{
+    lp_game_t g = {0};
+    CHECK(!lp_game_is_valid(&g));
+    CHECK(!lp_game_is_valid(NULL));
+
+    lp_game_t base;
+    lp_game_init(&base, 4, 40);
+
+    g = base;
+    g.players = LP_MAX_PLAYERS + 1;
+    CHECK(!lp_game_is_valid(&g));
+    g = base;
+    g.life[3] = LP_LIFE_MAX + 1;
+    CHECK(!lp_game_is_valid(&g));
+    g = base;
+    g.life[0] = LP_LIFE_MIN - 1;
+    CHECK(!lp_game_is_valid(&g));
+    g = base;
+    g.poison[2] = LP_COUNTER_MAX + 1;
+    CHECK(!lp_game_is_valid(&g));
+    g = base;
+    g.commander_damage[1][2] = LP_COUNTER_MAX + 1;
+    CHECK(!lp_game_is_valid(&g));
+    g = base;
+    g.commander_damage[1][1] = 1;
+    CHECK(!lp_game_is_valid(&g));
+    g = base;
+    g.monarch = 4;
+    CHECK(!lp_game_is_valid(&g));
+    g = base;
+    g.active = 4;
+    CHECK(!lp_game_is_valid(&g));
+    g = base;
+    g.first = 4;
+    CHECK(!lp_game_is_valid(&g));
+    g = base;
+    g.turn = 0;
+    CHECK(!lp_game_is_valid(&g));
+    g = base;
+    g.turn = LP_TURN_MAX + 1;
+    CHECK(!lp_game_is_valid(&g));
+
+    lp_game_init(&base, 2, 20);
+    g = base;
+    g.monarch = 2;
+    CHECK(!lp_game_is_valid(&g));
+}
+
+static void kept_in_for_one_reason_still_loses_to_another(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    lp_game_adjust(&g, 0, -20);
+    CHECK(lp_game_keep_in(&g, 0));
+    lp_game_adjust_poison(&g, 0, LP_POISON_LETHAL);
+    CHECK(lp_game_is_out(&g, 0));
+    CHECK(lp_game_out_reason(&g, 0, NULL) == LP_OUT_POISON);
+    lp_game_adjust(&g, 0, 5);
+    CHECK(lp_game_is_out(&g, 0));
+    CHECK(lp_game_out_reason(&g, 0, NULL) == LP_OUT_POISON);
+}
+
+static void keeping_in_covers_every_current_reason(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    lp_game_adjust_poison(&g, 1, LP_POISON_LETHAL);
+    lp_game_adjust(&g, 1, -20);
+    CHECK(lp_game_keep_in(&g, 1));
+    CHECK(!lp_game_is_out(&g, 1));
+    lp_game_adjust(&g, 1, 1);
+    lp_game_adjust(&g, 1, -1);
+    CHECK(lp_game_is_out(&g, 1));
+    CHECK(lp_game_out_reason(&g, 1, NULL) == LP_OUT_LIFE);
+}
+
+static void source_is_set_only_for_commander_damage(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    lp_game_adjust(&g, 0, -20);
+    uint8_t source = 9;
+    CHECK(lp_game_out_reason(&g, 0, &source) == LP_OUT_LIFE);
+    CHECK(source == 9);
+}
+
+static void corrupted_kept_reasons_are_invalid(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    g.kept_reasons[0] = 0x80;
+    CHECK(!lp_game_is_valid(&g));
+}
+
 int main(void)
 {
+    kept_in_for_one_reason_still_loses_to_another();
+    keeping_in_covers_every_current_reason();
+    source_is_set_only_for_commander_damage();
+    corrupted_kept_reasons_are_invalid();
     init_sets_starting_life();
     init_rejects_invalid_player_count();
     init_resets_turns_counters_and_monarch();
@@ -361,6 +632,20 @@ int main(void)
     commander_damage_life_loss_is_clamped();
     turn_functions_reject_null_and_unstarted_games();
     single_player_keeps_the_turn_and_counts_up();
+    zero_life_puts_a_player_out();
+    lethal_poison_puts_a_player_out();
+    lethal_commander_damage_names_its_source();
+    life_is_reported_before_other_reasons();
+    out_reason_rejects_invalid_players();
+    kept_in_lasts_until_the_reason_clears();
+    kept_in_clears_when_a_counter_drops();
+    restart_clears_kept_in();
+    end_turn_skips_players_who_are_out();
+    turn_counts_when_play_passes_an_out_first_player();
+    kept_in_players_get_their_turn();
+    end_turn_with_everyone_else_out_moves_by_one();
+    started_games_are_valid();
+    corrupted_games_are_invalid();
     puts("game tests passed");
     return 0;
 }

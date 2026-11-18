@@ -48,6 +48,34 @@ bool lp_game_restart(lp_game_t *game)
     return lp_game_init(game, game->players, game->starting_life);
 }
 
+/* Every reason `player` has to be out, as LP_OUT_MASK bits; `source` gets a lethal commander's seat. */
+static uint8_t out_reasons(const lp_game_t *game, uint8_t player, uint8_t *source)
+{
+    uint8_t reasons = 0;
+    if (game->life[player] <= 0) {
+        reasons |= LP_OUT_MASK(LP_OUT_LIFE);
+    }
+    if (game->poison[player] >= LP_POISON_LETHAL) {
+        reasons |= LP_OUT_MASK(LP_OUT_POISON);
+    }
+    for (uint8_t from = 0; from < game->players; from++) {
+        if (game->commander_damage[player][from] >= LP_COMMANDER_DAMAGE_LETHAL) {
+            reasons |= LP_OUT_MASK(LP_OUT_COMMANDER);
+            if (source != NULL) {
+                *source = from;
+            }
+            break;
+        }
+    }
+    return reasons;
+}
+
+/* An accepted reason lasts only while it holds, so the next lethal change of that kind counts again. */
+static void release_kept_in(lp_game_t *game, uint8_t player)
+{
+    game->kept_reasons[player] &= out_reasons(game, player, NULL);
+}
+
 bool lp_game_adjust(lp_game_t *game, uint8_t player, int delta)
 {
     if (!is_player(game, player)) {
@@ -56,6 +84,7 @@ bool lp_game_adjust(lp_game_t *game, uint8_t player, int delta)
     /* Clamp the delta first so `life + delta` cannot overflow int. */
     const int bounded = clamp_int(delta, LP_LIFE_MIN - LP_LIFE_MAX, LP_LIFE_MAX - LP_LIFE_MIN);
     game->life[player] = clamp_int(game->life[player] + bounded, LP_LIFE_MIN, LP_LIFE_MAX);
+    release_kept_in(game, player);
     return true;
 }
 
@@ -74,14 +103,30 @@ uint16_t lp_game_turn(const lp_game_t *game)
     return game != NULL ? game->turn : 0;
 }
 
+static uint8_t next_seat(const lp_game_t *game, uint8_t seat)
+{
+    return (uint8_t)((seat + 1) % game->players);
+}
+
 bool lp_game_end_turn(lp_game_t *game)
 {
     if (game == NULL || game->players == 0) {
         return false;
     }
-    game->active = (uint8_t)((game->active + 1) % game->players);
-    if (game->active == game->first && game->turn < LP_TURN_MAX) {
-        game->turn++;
+    /* Seats to move: up to the next player still in, or just one if nobody else is. */
+    uint8_t steps = 1;
+    for (uint8_t seat = next_seat(game, game->active); seat != game->active && lp_game_is_out(game, seat);
+         seat = next_seat(game, seat)) {
+        steps++;
+    }
+    if (steps >= game->players) {
+        steps = 1;
+    }
+    for (uint8_t i = 0; i < steps; i++) {
+        game->active = next_seat(game, game->active);
+        if (game->active == game->first && game->turn < LP_TURN_MAX) {
+            game->turn++;
+        }
     }
     return true;
 }
@@ -132,6 +177,7 @@ bool lp_game_adjust_poison(lp_game_t *game, uint8_t player, int delta)
         return false;
     }
     game->poison[player] = adjust_counter(game->poison[player], delta);
+    release_kept_in(game, player);
     return true;
 }
 
@@ -153,6 +199,7 @@ bool lp_game_adjust_commander_damage(lp_game_t *game, uint8_t victim, uint8_t so
         /* Cannot fail: `victim` was validated above. */
         (void)lp_game_adjust(game, victim, (int)before - (int)after);
     }
+    release_kept_in(game, victim);
     return true;
 }
 
@@ -162,4 +209,73 @@ uint8_t lp_game_commander_damage(const lp_game_t *game, uint8_t victim, uint8_t 
         return 0;
     }
     return game->commander_damage[victim][source];
+}
+
+lp_out_reason_t lp_game_out_reason(const lp_game_t *game, uint8_t player, uint8_t *source)
+{
+    if (!is_player(game, player)) {
+        return LP_OUT_NONE;
+    }
+    uint8_t commander = 0;
+    const uint8_t reasons = out_reasons(game, player, &commander);
+    const uint8_t unkept = (uint8_t)(reasons & ~game->kept_reasons[player]);
+    const uint8_t shown = unkept != 0 ? unkept : reasons;
+    static const lp_out_reason_t k_order[] = {LP_OUT_LIFE, LP_OUT_POISON, LP_OUT_COMMANDER};
+    for (size_t i = 0; i < sizeof k_order / sizeof k_order[0]; i++) {
+        if (shown & LP_OUT_MASK(k_order[i])) {
+            if (k_order[i] == LP_OUT_COMMANDER && source != NULL) {
+                *source = commander;
+            }
+            return k_order[i];
+        }
+    }
+    return LP_OUT_NONE;
+}
+
+bool lp_game_is_out(const lp_game_t *game, uint8_t player)
+{
+    if (!is_player(game, player)) {
+        return false;
+    }
+    return (out_reasons(game, player, NULL) & ~game->kept_reasons[player]) != 0;
+}
+
+bool lp_game_keep_in(lp_game_t *game, uint8_t player)
+{
+    if (!is_player(game, player)) {
+        return false;
+    }
+    const uint8_t reasons = out_reasons(game, player, NULL);
+    if (reasons == 0) {
+        return false;
+    }
+    game->kept_reasons[player] = reasons;
+    return true;
+}
+
+static bool is_seat_or_nobody(const lp_game_t *game, uint8_t seat)
+{
+    return seat < game->players || seat == LP_NO_PLAYER;
+}
+
+bool lp_game_is_valid(const lp_game_t *game)
+{
+    if (game == NULL || game->players < 1 || game->players > LP_MAX_PLAYERS || game->active >= game->players ||
+        game->first >= game->players || !is_seat_or_nobody(game, game->monarch) || game->turn < 1 ||
+        game->turn > LP_TURN_MAX) {
+        return false;
+    }
+    for (uint8_t player = 0; player < LP_MAX_PLAYERS; player++) {
+        if (game->life[player] < LP_LIFE_MIN || game->life[player] > LP_LIFE_MAX ||
+            game->poison[player] > LP_COUNTER_MAX || game->commander_damage[player][player] != 0 ||
+            (game->kept_reasons[player] & ~LP_OUT_ALL) != 0) {
+            return false;
+        }
+        for (uint8_t source = 0; source < LP_MAX_PLAYERS; source++) {
+            if (game->commander_damage[player][source] > LP_COUNTER_MAX) {
+                return false;
+            }
+        }
+    }
+    return true;
 }

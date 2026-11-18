@@ -16,6 +16,10 @@
 
 #define LP_TURN_MAX 999
 
+/* A player with this much poison, or this much damage from one commander, has lost. */
+#define LP_POISON_LETHAL 10
+#define LP_COMMANDER_DAMAGE_LETHAL 21
+
 /* "Nobody", for example when there is no Monarch. */
 #define LP_NO_PLAYER UINT8_MAX
 
@@ -30,7 +34,22 @@ typedef struct {
     uint8_t players;
     uint8_t active;
     uint8_t first;
+    /* Per player, the reasons to be out (LP_OUT_MASK bits) that lp_game_keep_in accepted; each bit
+     * clears as soon as its reason does. */
+    uint8_t kept_reasons[LP_MAX_PLAYERS];
 } lp_game_t;
+
+/* Why a player has lost, checked in this order. */
+typedef enum {
+    LP_OUT_NONE,
+    LP_OUT_LIFE,      /* life 0 or less */
+    LP_OUT_POISON,    /* LP_POISON_LETHAL or more */
+    LP_OUT_COMMANDER, /* LP_COMMANDER_DAMAGE_LETHAL or more from one commander */
+} lp_out_reason_t;
+
+/* Bit of a reason in `kept_reasons`. */
+#define LP_OUT_MASK(reason) ((uint8_t)(1u << (reason)))
+#define LP_OUT_ALL (LP_OUT_MASK(LP_OUT_LIFE) | LP_OUT_MASK(LP_OUT_POISON) | LP_OUT_MASK(LP_OUT_COMMANDER))
 
 /* Starts a game: every life slot at `starting_life` (clamped), counters and the Monarch cleared,
  * player 0 first and active, turn 1. Returns false (and leaves `game` untouched) if `game` is
@@ -56,7 +75,9 @@ uint8_t lp_game_active(const lp_game_t *game);
 /* Each player's own turn number: it goes up when play returns to the first player. */
 uint16_t lp_game_turn(const lp_game_t *game);
 
-/* Passes the turn to the next player in seat order. Returns false for a game never initialized. */
+/* Passes the turn to the next player in seat order who is not out (lp_game_is_out); if every other
+ * player is out, to the next seat. The turn goes up each time play passes the first player's seat.
+ * Returns false for a game never initialized. */
 bool lp_game_end_turn(lp_game_t *game);
 
 /* Sets the turn number to correct a mistake. Returns false for a game never initialized or unless
@@ -87,5 +108,24 @@ bool lp_game_adjust_commander_damage(lp_game_t *game, uint8_t victim, uint8_t so
 
 /* Damage `victim` has taken from `source`'s commander, or 0 for invalid players. */
 uint8_t lp_game_commander_damage(const lp_game_t *game, uint8_t victim, uint8_t source);
+
+/* Why `player` has lost: the first reason (in enum order) that lp_game_keep_in did not accept, or,
+ * when every current reason was accepted, the first current one. LP_OUT_NONE when there is none or
+ * for an invalid player. For LP_OUT_COMMANDER, `source` (if not NULL) gets the commander's seat;
+ * otherwise it is left as is. */
+lp_out_reason_t lp_game_out_reason(const lp_game_t *game, uint8_t player, uint8_t *source);
+
+/* Whether `player` has a reason to be out that lp_game_keep_in did not accept. False for an invalid
+ * player. */
+bool lp_game_is_out(const lp_game_t *game, uint8_t player);
+
+/* Keeps a player who has lost in the game for every reason they have now. Each reason stays accepted
+ * until it clears (any later life or counter change that removes it); a new reason puts the player
+ * out again. Returns false for an invalid player or one with no reason to be out. */
+bool lp_game_keep_in(lp_game_t *game, uint8_t player);
+
+/* Whether every field holds an allowed value for a started game (1..LP_MAX_PLAYERS players). Use it on
+ * a game loaded from storage. `starting_life` is not checked (lp_game_init clamps it). False for NULL. */
+bool lp_game_is_valid(const lp_game_t *game);
 
 #endif
