@@ -44,8 +44,6 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 /* The minus half is a muted tone of the player's color so the two zones read apart at a glance. */
 .half.minus { left: 0; background: rgba(0,0,0,.2); } .half.plus { right: 0; }
 .half.minus:active { background: rgba(0,0,0,.06); } .half.plus:active { background: rgba(255,255,255,.12); }
-.badges { position: absolute; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; pointer-events: none; z-index: 1; color: var(--accent); filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
-.badges svg { display: block; }
 .sym { position: absolute; font-weight: 500; color: rgba(255,255,255,.72); pointer-events: none; line-height: 1; z-index: 1; }
 .life { position: absolute; left: 0; right: 0; text-align: center; font-weight: 800; line-height: 1; letter-spacing: -2px; pointer-events: none; z-index: 1; }
 .name { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); height: 36px; padding: 0 14px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; background: rgba(0,0,0,.2); white-space: nowrap; z-index: 2; }
@@ -69,20 +67,20 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .out small { font-size: 12px; font-weight: 600; color: var(--text-2); margin-top: 6px; }
 
 .quad .life { top: 70px; font-size: 84px; }
-.quad .badges { top: 48px; } .quad .badges svg { height: 32px; width: auto; }
+
 .quad .sym { top: 96px; font-size: 36px; } .quad .sym.s-minus { left: 16px; } .quad .sym.s-plus { right: 16px; }
 /* The pill sits in the half matching the burst's net sign: losses on the minus half, gains on the plus half. */
 .quad .delta { top: 160px; transform: translateX(-50%); } .quad .delta.down { left: 25%; } .quad .delta.up { left: 75%; }
 /* Centered names in wide panels would sit under the hub, so they go to the outer corner. */
 .wide .name { left: 16px; transform: none; }
 .wide .life { top: 62px; font-size: 120px; }
-.wide .badges { left: auto; right: 18px; top: 12px; } .wide .badges svg { height: 40px; width: auto; }
+
 .wide .sym { top: 96px; font-size: 48px; } .wide .sym.s-minus { left: 34px; } .wide .sym.s-plus { right: 34px; }
 .wide .delta { top: 108px; transform: translateX(-50%); } .wide .delta.down { left: 25%; } .wide .delta.up { left: 75%; }
 .tall .half { width: auto; left: 0; right: 0; height: 50%; }
 .tall .half.plus { top: 0; bottom: auto; } .tall .half.minus { top: auto; bottom: 0; }
 .tall .life { top: 188px; font-size: 104px; }
-.tall .badges { top: 52px; } .tall .badges svg { height: 32px; width: auto; }
+
 .tall .sym { left: 0; right: 0; text-align: center; font-size: 48px; } .tall .sym.s-plus { top: 92px; } .tall .sym.s-minus { top: 342px; }
 .tall .delta { left: 50%; transform: translateX(-50%); } .tall .delta.up { top: 146px; } .tall .delta.down { top: 308px; }
 
@@ -214,6 +212,13 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .wincard span { font-size: 13px; font-weight: 700; color: var(--text-2); }
 .wincard .btnrow { width: 100%; margin-top: 12px; }
 .hub .trophy { color: var(--accent); display: grid; place-items: center; }
+/* Monarch crown, placed by Settings -> Table -> Monarch crown. */
+.chip.crownchip { color: var(--accent); padding: 0 9px; cursor: default; }
+.name .pillcrown { display: inline-flex; color: var(--accent); margin-right: 6px; }
+.name.active .pillcrown { color: var(--on-accent); }
+.cornercrown { position: absolute; top: 16px; color: var(--accent); z-index: 2; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
+.cornercrown.l { left: 16px; } .cornercrown.r { right: 16px; }
+.life { display: flex; justify-content: center; }
 .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .slot { height: 56px; border-radius: 14px; background: var(--surface); border: 2px solid var(--line); display: flex; align-items: center; padding: 0 14px; font-size: 16px; font-weight: 700; cursor: pointer; }
 .slot.sel { border-color: var(--accent); background: var(--surface-2); color: var(--accent); }
@@ -242,16 +247,16 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Lose or gain 1 life</td><td>Tap the <b>darker left half</b> (&minus;) or the <b>brighter right half</b> (+) of your panel. In the 2-player "same side" columns, the darker lower half is &minus; and the upper half +.</td></tr>
     <tr><td>Lose or gain 5</td><td>Hold the half. After 0.5 s it changes by the hold step, and again every 0.4 s while held. The step is 5 by default; Settings &rarr; <b>Table</b> sets it to 1, 5 or 10.</td></tr>
     <tr><td>Check what changed</td><td>A pill adds up a burst of taps: <b style="color:var(--gain);background:#000;padding:0 6px;border-radius:8px">+N</b> in green for gains, <b style="color:var(--loss);background:#000;padding:0 6px;border-radius:8px">&minus;N</b> in red for losses. It shows on the plus half for a net gain and on the minus half for a net loss, and disappears 1.5 s after the last tap.</td></tr>
-    <tr><td>End your turn</td><td>The active player's name pill is gold and reads <b>End turn &#9656;</b>. Tap it: the turn passes clockwise (to the left, as in Magic) and the gold outline moves to the next player.</td></tr>
+    <tr><td>End your turn</td><td>The active player's name pill is gold, with a <b>&#9656;</b> after the name. Tap it: the turn passes clockwise (to the left, as in Magic) and the gold outline moves to the next player.</td></tr>
     <tr><td>Read the turn number</td><td>The center hub shows each player's own turn number: it goes up when play comes back to the first player.</td></tr>
     <tr><td>Open the game menu</td><td>Tap the center hub. It holds the turn number, dice, coin, first player, Monarch, restart and the way back to the main menu. Nothing in it is a long press.</td></tr>
     <tr><td>Fix a turn mistake</td><td>Game menu &rarr; <b>Turn</b> &minus; / +.</td></tr>
     <tr><td>Pick who starts</td><td>Game menu &rarr; <b>First player</b>. A random player flashes, becomes active, and the turn count restarts at 1.</td></tr>
-    <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A large gold crown appears above their life total (in the outer top corner on the wide 2- and 3-player halves). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel.</td></tr>
+    <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A gold crown appears on their panel: a chip next to the counters by default, or in the name pill or the outer top corner (Settings &rarr; Table &rarr; <b>Monarch crown</b>). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel.</td></tr>
     <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
     <tr><td>See who is out</td><td>A player at 0 life or less, with 10 or more poison, or with 21 or more commander damage from one commander fades out behind <b>OUT</b> and the reason. End turn skips them. If a card keeps them alive, tap the panel: it lights up again and stays in until that reason clears and comes back, or a different one appears. First player never picks someone who is out. Gaining life above 0 or lowering the counter also brings them back.</td></tr>
     <tr><td>Time turns</td><td>Off by default. Settings &rarr; Table &rarr; <b>Turn timer</b> adds a gold clock under the turn number on the hub. It restarts at every End turn, First player, restart, rematch or new game, and counts while the table is shown and the screen is awake.</td></tr>
-    <tr><td>Name the players</td><td>Settings &rarr; <b>Players</b> &rarr; pick a seat &rarr; <b>Name</b>. Choose one of up to 8 saved names (your playgroup) or keep "Player N". Add or change a saved name with the on-screen keyboard (up to 10 letters). Names replace "Player N" on the panels and in the sheets.</td></tr>
+    <tr><td>Name the players</td><td>Settings &rarr; <b>Players</b> &rarr; pick a seat &rarr; <b>Name</b>. Choose one of up to 8 saved names (your playgroup) or keep "Player N". Add or change a saved name with the on-screen keyboard (up to 8 letters). Names replace "Player N" on the panels and in the sheets.</td></tr>
     <tr><td>Turn it off</td><td>Just switch it off. The game and the settings are saved a few seconds after every change, so after power returns <b>Resume game</b> is still on the Play page. The turn timer and the summary statistics are kept too (their times to within about 30 s).</td></tr>
     <tr><td>Track poison</td><td>Off by default. Settings &rarr; Game rules &rarr; <b>Poison counters</b> adds a poison chip to each panel and a Poison row to the counters sheet.</td></tr>
     <tr><td>Leave the game</td><td>Game menu &rarr; <b>Main menu</b>. One tap is enough because the game is kept: the Play page shows <b>Resume game</b> until you start a new one.</td></tr>
@@ -276,6 +281,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 <section>
   <h2>2. Game tables</h2>
   <div class="row" id="table-row"></div>
+</section>
+
+<section>
+  <h2>Monarch crown placements</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Settings &rarr; Table &rarr; <b>Monarch crown</b> picks where the crown shows: Chip (default), Name or Corner. Player 1 (bottom left) is the Monarch in every figure. All are live: tap the panels, end turns, give the Monarch from the hub.</p>
+  <div class="row" id="crown-row"></div>
 </section>
 
 <section>
@@ -326,6 +337,7 @@ const BADGE = {
   crown: '<svg viewBox="0 0 48 32" width="48" height="32"><path fill="currentColor" d="M4 9l10 9 10-14 10 14 10-9-4 15H8z"/><circle cx="4" cy="8" r="3" fill="currentColor"/><circle cx="24" cy="4" r="3" fill="currentColor"/><circle cx="44" cy="8" r="3" fill="currentColor"/><rect x="8" y="26" width="32" height="4" rx="1.5" fill="currentColor"/></svg>',
 };
 BADGE.crownPick = BADGE.crown.replace('width="48" height="32"', 'width="72" height="48"');
+const CROWN = (w, h) => BADGE.crown.replace('width="48" height="32"', `width="${w}" height="${h}"`);
 BADGE.trophyPick = ICON.trophy.replace('class="ico"', 'width="56" height="56"');
 BADGE.trophyCard = ICON.trophy.replace('class="ico"', 'width="64" height="64"');
 
@@ -430,18 +442,21 @@ function makeTable(o) {
   }
   function panelHTML(p) {
     const s = seats[p], kind = s.w > 300 ? 'wide' : s.h > 300 ? 'tall' : 'quad';
-    const badges = st.monarch === p ? BADGE.crown : '';
+    const monarch = st.monarch === p, style = o.crown ?? 'chip';
+    /* The corner away from the hub, in the panel's own (possibly flipped) frame; wide halves keep their
+     * name top left, so their crown goes top right. */
+    const screenLeft = s.x + s.w / 2 < 240, cornerSide = kind !== 'wide' && screenLeft !== s.flip ? 'l' : 'r';
     const active = st.active === p;
     const pickHolder = st.pick && st[st.pick] === p;
     return `<div class="panel ${kind}${s.flip ? ' r180' : ''}${active ? ' active' : ''}${st.flash === p ? ' flash' : ''}" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;background:${SEAT_COLORS[p]}">
       <div class="in">
         <div class="half minus" data-p="${p}" data-d="-1"></div><div class="half plus" data-p="${p}" data-d="1"></div>
         <span class="sym s-minus">&minus;</span><span class="sym s-plus">+</span>
-        <div class="name${active ? ' active' : ''}" ${active ? 'data-end' : ''}>${name(p)}${active ? ' &middot; End turn &#9656;' : ''}</div>
-        ${badges ? `<div class="badges">${badges}</div>` : ''}
-        <div class="life" data-life="${p}">${st.life[p]}</div>
+        <div class="name${active ? ' active' : ''}" ${active ? 'data-end' : ''}>${monarch && style === 'pill' ? `<span class="pillcrown">${CROWN(21, 14)}</span>` : ''}${name(p)}${active ? ' &#9656;' : ''}</div>
+        ${monarch && style === 'corner' ? `<div class="cornercrown ${cornerSide}">${CROWN(36, 24)}</div>` : ''}
+        <div class="life" data-life="${p}"><span class="num">${st.life[p]}</span></div>
         <div class="delta" data-delta="${p}"></div>
-        <div class="chips">${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${cmdChip(p)}</div>
+        <div class="chips">${monarch && style === 'chip' ? `<span class="chip crownchip">${CROWN(24, 16)}</span>` : ''}${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${cmdChip(p)}</div>
         ${st.pick === 'winner' ? `<div class="pick" data-pick="${p}">${BADGE.trophyPick}Winner</div>`
           : st.pick ? `<div class="pick" data-pick="${p}">${BADGE.crownPick}${pickHolder ? 'Remove' : 'Give'}</div>`
           : isOut(p) ? `<div class="out" data-keep="${p}"><b>OUT</b><span>${outReason(p)}</span><small>Tap to keep playing</small></div>` : ''}
@@ -544,7 +559,7 @@ function makeTable(o) {
     wire();
   }
   function showLife(p) {
-    root.querySelector(`[data-life="${p}"]`).textContent = st.life[p];
+    root.querySelector(`[data-life="${p}"] .num`).textContent = st.life[p];
     const d = root.querySelector(`[data-delta="${p}"]`), v = st.pending[p];
     d.className = `delta show ${v >= 0 ? 'up' : 'down'}`;
     d.textContent = v >= 0 ? `+${v}` : `−${-v}`;
@@ -820,7 +835,7 @@ pages.forEach((p, i) => {
 const DEMO4 = { layout: 'around4', commander: true, life: [27, 40, 33, 12], cmd: [[0, 0, 8, 0], [0, 0, 0, 0], [5, 0, 0, 0], [0, 15, 0, 0]], active: 0, turn: 4, monarch: 2 };
 figure('table-row', '4 players, around the table', [
   'Each panel is split in two tones of its color: the darker left half is &minus;1, the brighter right half +1; hold for steps of 5 (Settings &rarr; Table). Watch the <b style="color:var(--gain)">+N</b> / <b style="color:var(--loss)">&minus;N</b> pill.',
-  'Tap <b>End turn &#9656;</b> on the gold name pill to pass the turn clockwise. Tap the hub for the game menu. Player 3 is the Monarch (large crown above the total).',
+  'Tap the gold name pill (<b>Name &#9656;</b>) to pass the turn clockwise. Tap the hub for the game menu. Player 3 is the Monarch (the crown chip at the bottom).',
   'The chip at the bottom is commander damage taken, one dot per opponent; tap it for the counters sheet.',
 ], makeTable(DEMO4), true);
 figure('table-row', '4 players, same side', ['All panels upright, for players sitting along one edge or one person keeping score.'],
@@ -836,8 +851,23 @@ figure('table-row', 'Players out, turn timer on', [
   'Gaining life above 0 or lowering the counter brings a player back too. "Keep playing" lasts until the reason clears, so the next lethal hit fades the panel again.',
   'The turn timer is on: the gold clock under the turn number restarts at every End turn.',
 ], makeTable({ ...DEMO4, life: [27, 0, 33, 12], cmd: [[0, 0, 8, 0], [0, 0, 0, 0], [5, 0, 0, 0], [0, 21, 0, 0]], timer: true, elapsed: 84000 }), true);
-figure('table-row', '2 players with names', ['Saved names replace "Player N" on the name pill and in the sheets. They are cut to 10 letters so "Name &middot; End turn &#9656;" fits a quarter panel.'],
+figure('table-row', '2 players with names', ['Saved names replace "Player N" on the name pill and in the sheets. They are cut to 8 letters so "Name &#9656;" fits a quarter panel next to any Monarch crown.'],
   makeTable({ layout: 'face2', start: 20, life: [14, 18], active: 1, turn: 5, names: ['ANA', 'LUIS'] }), true);
+
+/* ================= Monarch crown placements ================= */
+{
+  const CROWN4 = { ...DEMO4, monarch: 0, active: 3, poisonOn: true, poison: [2, 0, 0, 0] };
+  const CROWN2 = { layout: 'face2', start: 20, life: [17, 20], active: 1, turn: 6, monarch: 0, poisonOn: true, poison: [0, 0] };
+  const options = [
+    ['chip', 'Chip (default)', 'A gold crown (24 px wide) in its own chip, first in the row at the bottom, before poison and commander damage. Grouped with the other per-player state; the life total keeps all its space. It is not a button: the Monarch changes from the game menu. When poison and three two-digit commander damages leave no room in a quarter panel, the crown moves into the name pill.'],
+    ['pill', 'Name', 'A small crown (21 px) before the name, inside the name pill. On the active player the crown turns dark on the gold pill.'],
+    ['corner', 'Corner', 'A medium crown (36 px) in the top corner away from the hub (top right on wide halves). The name pill moves toward the hub to keep clear of it.'],
+  ];
+  options.forEach(([crown, title, note]) => {
+    figure('crown-row', `${title} &middot; 4 players`, [note], makeTable({ ...CROWN4, crown }), true);
+    figure('crown-row', `${title} &middot; 2 players`, ['The same option on a wide half (2 players face to face).'], makeTable({ ...CROWN2, crown }), true);
+  });
+}
 
 /* ================= Sheets ================= */
 figure('sheet-row', 'Game menu (tap the hub)', [
@@ -924,24 +954,24 @@ figure('settings-row', 'Saved names', [
 const KEYS = ['QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM'];
 const keyboardScreen = el(sub('Add name', `
   <div class="field" data-field>IRENE</div>
-  <p style="margin:0;font-size:12px;font-weight:600;color:var(--text-2)" data-left>5 letters left</p>
+  <p style="margin:0;font-size:12px;font-weight:600;color:var(--text-2)" data-left>3 letters left</p>
   <div class="kb">
     ${KEYS.map((row, i) => `<div>${i === 2 ? '<span data-k="-">-</span>' : ''}${[...row].map(k => `<span data-k="${k}">${k}</span>`).join('')}${i === 2 ? '<span class="wide" data-k="del">&#9003;</span>' : ''}</div>`).join('')}
     <div><span class="wide" data-k="clear">Clear</span><span class="space" data-k=" ">space</span><span class="wide ok" data-k="ok">Save</span></div>
   </div>`));
 figure('settings-row', 'Name keyboard', [
-  'Capital letters, &Ntilde;, hyphen and space; up to 10 characters, so names fit every panel. Keys are 43 x 58 px: narrower than the 56 px rule, accepted because typing is rare and happens on a still screen.',
+  'Capital letters, &Ntilde;, hyphen and space; up to 8 characters, so names fit every panel next to the Monarch crown. Keys are 43 x 58 px: narrower than the 56 px rule, accepted because typing is rare and happens on a still screen.',
   'Save stores the name and returns to the saved names (a name added from "+ Add name" also goes to the seat); the back button discards it. Clear and Save act once, on release; letters and backspace repeat while held.',
 ], keyboardScreen, true);
 {
   const field = keyboardScreen.querySelector('[data-field]'), left = keyboardScreen.querySelector('[data-left]');
   let text = 'IRENE';
-  const paint = () => { field.textContent = text; left.textContent = `${10 - text.length} letters left`; };
+  const paint = () => { field.textContent = text; left.textContent = `${8 - text.length} letters left`; };
   keyboardScreen.querySelectorAll('[data-k]').forEach(k => k.onclick = () => {
     const v = k.dataset.k;
     if (v === 'del') text = text.slice(0, -1);
     else if (v === 'clear') text = '';
-    else if (v !== 'ok' && text.length < 10) text += v;
+    else if (v !== 'ok' && text.length < 8) text += v;
     paint();
   });
 }
@@ -950,11 +980,13 @@ const tableScreen = el(sub('Table', `
   <div class="seg"><div>1</div><div class="sel">5</div><div>10</div></div>
   <div class="rows">
     <div class="rowi"><span class="grow">Turn counter on the hub<span class="sub">Off: the hub shows a menu icon</span></span><span class="toggle on"></span></div>
-    <div class="rowi"><span class="grow">Turn timer<span class="sub">Clock under the turn, restarts at End turn</span></span><span class="toggle"></span></div>
-  </div>`));
+    <div class="rowi"><span class="grow">Turn timer<span class="sub">Clock under the turn, restarts each turn</span></span><span class="toggle"></span></div>
+  </div>
+  <div class="label">Monarch crown</div>
+  <div class="seg crownseg"><div class="sel">Chip</div><div>Name</div><div>Corner</div></div>`));
 tableScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
-tableScreen.querySelectorAll('.seg div').forEach(d => d.onclick = () => tableScreen.querySelectorAll('.seg div').forEach(x => x.classList.toggle('sel', x === d)));
-figure('settings-row', 'Table', ['How the table behaves while you play. The hold step applies to every half; a single tap is always 1.'], tableScreen, true);
+tableScreen.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('div').forEach(d => d.onclick = () => seg.querySelectorAll('div').forEach(x => x.classList.toggle('sel', x === d))));
+figure('settings-row', 'Table', ['How the table behaves while you play. The hold step applies to every half; a single tap is always 1.', 'Monarch crown: where the Monarch\'s crown shows (see "Monarch crown placements").'], tableScreen, true);
 figure('settings-row', 'Display', ['The whole row toggles. Sleep turns the backlight off; the first touch after it only wakes the screen.'], sub('Display', `
   <div class="label">Brightness</div>
   <div class="slider"><div class="track"><div class="fill" style="width:70%"></div><div class="knob" style="left:70%"></div></div></div>
