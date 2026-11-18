@@ -1,0 +1,82 @@
+#include "lifepad/save.h"
+
+#include <stddef.h>
+#include <string.h>
+
+#define FNV_OFFSET 2166136261u
+#define FNV_PRIME 16777619u
+
+/* The blob is raw struct bytes: any layout change must bump LP_SAVE_VERSION, and these asserts make
+ * such a change fail to build until the expected size is updated along with the version. */
+_Static_assert(sizeof(lp_save_t) == 284, "lp_save_t layout changed: bump LP_SAVE_VERSION and update this size");
+_Static_assert(offsetof(lp_save_t, checksum) + sizeof(uint32_t) == sizeof(lp_save_t),
+               "the checksum must be the last bytes of lp_save_t");
+
+/* A saved game must be one its format can start: player count in range and its starting life. */
+static bool fits_format(const lp_game_t *game, lp_format_t format)
+{
+    const uint8_t players = lp_game_players(game);
+    return lp_format_starting_life(format) != 0 && game->starting_life == lp_format_starting_life(format) &&
+           players >= lp_format_min_players(format) && players <= lp_format_max_players(format);
+}
+
+uint32_t lp_save_checksum(const lp_save_t *save)
+{
+    if (save == NULL) {
+        return 0;
+    }
+    const unsigned char *bytes = (const unsigned char *)save;
+    uint32_t hash = FNV_OFFSET;
+    for (size_t i = 0; i < offsetof(lp_save_t, checksum); i++) {
+        hash = (hash ^ bytes[i]) * FNV_PRIME;
+    }
+    return hash;
+}
+
+bool lp_save_pack(lp_save_t *save, const lp_settings_t *settings, const lp_game_t *game, lp_format_t format,
+                  bool in_game)
+{
+    if (save == NULL || settings == NULL || game == NULL) {
+        return false;
+    }
+    /* memcpy rather than struct assignment: it copies the sources' padding too, which is then
+     * covered by the checksum like every other byte. Padding the sources never wrote may differ
+     * between equal states, which costs at most an extra save. */
+    memset(save, 0, sizeof *save);
+    save->magic = LP_SAVE_MAGIC;
+    save->version = LP_SAVE_VERSION;
+    memcpy(&save->settings, settings, sizeof *settings);
+    memcpy(&save->game, game, sizeof *game);
+    save->format = format;
+    save->in_game = in_game;
+    save->checksum = lp_save_checksum(save);
+    return true;
+}
+
+bool lp_save_unpack(const lp_save_t *save, lp_settings_t *settings, lp_game_t *game, lp_format_t *format,
+                    bool *in_game)
+{
+    if (save == NULL || settings == NULL || game == NULL || format == NULL || in_game == NULL) {
+        return false;
+    }
+    /* Read the flag as a byte: a corrupted bool would be undefined behavior to use directly. */
+    unsigned char in_game_byte;
+    memcpy(&in_game_byte, &save->in_game, 1);
+    if (save->magic != LP_SAVE_MAGIC || save->version != LP_SAVE_VERSION ||
+        save->checksum != lp_save_checksum(save) || in_game_byte > 1 || !lp_settings_is_valid(&save->settings)) {
+        return false;
+    }
+    const bool playing = in_game_byte == 1;
+    if (playing && (!lp_game_is_valid(&save->game) || !fits_format(&save->game, save->format))) {
+        return false;
+    }
+    memcpy(settings, &save->settings, sizeof *settings);
+    if (playing) {
+        memcpy(game, &save->game, sizeof *game);
+    } else {
+        memset(game, 0, sizeof *game);
+    }
+    *format = playing ? save->format : LP_FORMAT_COMMANDER;
+    *in_game = playing;
+    return true;
+}

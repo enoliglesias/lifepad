@@ -1,0 +1,229 @@
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "lifepad/save.h"
+
+/* assert() is compiled out in Release builds, so tests use their own check. */
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
+            fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #cond); \
+            exit(1);                                                             \
+        }                                                                        \
+    } while (0)
+
+typedef struct {
+    lp_settings_t settings;
+    lp_game_t game;
+    lp_format_t format;
+    bool in_game;
+} state_t;
+
+static void sample(state_t *st)
+{
+    memset(st, 0, sizeof *st);
+    lp_settings_defaults(&st->settings);
+    lp_settings_set_name(&st->settings, 0, "ANA");
+    lp_settings_set_seat_name(&st->settings, 2, 0);
+    lp_settings_set_hold_step(&st->settings, 10);
+    lp_format_new_game(&st->game, LP_FORMAT_COMMANDER, 4);
+    lp_game_adjust(&st->game, 1, -13);
+    lp_game_adjust_commander_damage(&st->game, 3, 0, 7, true);
+    lp_game_end_turn(&st->game);
+    st->format = LP_FORMAT_COMMANDER;
+    st->in_game = true;
+}
+
+static void a_packed_game_unpacks_unchanged(void)
+{
+    state_t in;
+    sample(&in);
+    lp_save_t save;
+    CHECK(lp_save_pack(&save, &in.settings, &in.game, in.format, in.in_game));
+
+    state_t out;
+    memset(&out, 0, sizeof out);
+    CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.format, &out.in_game));
+    CHECK(out.in_game);
+    CHECK(out.format == LP_FORMAT_COMMANDER);
+    CHECK(lp_game_players(&out.game) == 4);
+    CHECK(lp_game_life(&out.game, 1) == 27);
+    CHECK(lp_game_life(&out.game, 3) == 33);
+    CHECK(lp_game_commander_damage(&out.game, 3, 0) == 7);
+    CHECK(lp_game_active(&out.game) == 1);
+    CHECK(out.settings.hold_step == 10);
+    CHECK(strcmp(lp_settings_seat_name(&out.settings, 2), "ANA") == 0);
+}
+
+static void packing_is_repeatable(void)
+{
+    state_t in;
+    sample(&in);
+    lp_save_t a;
+    lp_save_t b;
+    memset(&b, 0xA5, sizeof b);
+    CHECK(lp_save_pack(&a, &in.settings, &in.game, in.format, in.in_game));
+    CHECK(lp_save_pack(&b, &in.settings, &in.game, in.format, in.in_game));
+    CHECK(memcmp(&a, &b, sizeof a) == 0);
+}
+
+static void without_a_game_the_game_is_zeroed(void)
+{
+    state_t in;
+    sample(&in);
+    in.in_game = false;
+    in.game.players = 77;
+    lp_save_t save;
+    CHECK(lp_save_pack(&save, &in.settings, &in.game, in.format, in.in_game));
+
+    state_t out;
+    memset(&out, 0xFF, sizeof out);
+    CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.format, &out.in_game));
+    CHECK(!out.in_game);
+    CHECK(lp_game_players(&out.game) == 0);
+    CHECK(out.settings.hold_step == 10);
+}
+
+static void expect_rejected(const lp_save_t *save)
+{
+    state_t out;
+    memset(&out, 0x5A, sizeof out);
+    state_t before = out;
+    CHECK(!lp_save_unpack(save, &out.settings, &out.game, &out.format, &out.in_game));
+    CHECK(memcmp(&out, &before, sizeof out) == 0);
+}
+
+static void any_flipped_byte_is_rejected(void)
+{
+    state_t in;
+    sample(&in);
+    lp_save_t save;
+    lp_save_pack(&save, &in.settings, &in.game, in.format, in.in_game);
+    for (size_t i = 0; i < sizeof save; i++) {
+        lp_save_t bad = save;
+        ((unsigned char *)&bad)[i] ^= 0x10;
+        expect_rejected(&bad);
+    }
+}
+
+static void reseal(lp_save_t *save)
+{
+    /* Re-packs the (possibly corrupted) contents so only the validation can reject them. */
+    lp_save_t copy = *save;
+    lp_save_pack(save, &copy.settings, &copy.game, copy.format, copy.in_game);
+}
+
+static void invalid_contents_are_rejected_even_with_a_good_checksum(void)
+{
+    state_t in;
+    sample(&in);
+    lp_save_t save;
+
+    lp_save_pack(&save, &in.settings, &in.game, in.format, in.in_game);
+    save.settings.brightness = 0;
+    reseal(&save);
+    expect_rejected(&save);
+
+    lp_save_pack(&save, &in.settings, &in.game, in.format, in.in_game);
+    save.game.turn = 0;
+    reseal(&save);
+    expect_rejected(&save);
+
+    lp_save_pack(&save, &in.settings, &in.game, in.format, in.in_game);
+    save.format = LP_FORMAT_COUNT;
+    reseal(&save);
+    expect_rejected(&save);
+}
+
+static void bad_bool_bytes_are_rejected(void)
+{
+    state_t in;
+    sample(&in);
+    lp_save_t save;
+    const unsigned char two = 2;
+
+    lp_save_pack(&save, &in.settings, &in.game, in.format, in.in_game);
+    memcpy(&save.in_game, &two, 1);
+    save.checksum = lp_save_checksum(&save);
+    expect_rejected(&save);
+
+    lp_save_pack(&save, &in.settings, &in.game, in.format, in.in_game);
+    memcpy(&save.settings.rules[LP_RULE_POISON], &two, 1);
+    save.checksum = lp_save_checksum(&save);
+    expect_rejected(&save);
+}
+
+static void a_game_that_does_not_fit_its_format_is_rejected(void)
+{
+    state_t in;
+    sample(&in);
+    lp_save_t save;
+
+    /* Four players are not a Standard game. */
+    lp_save_pack(&save, &in.settings, &in.game, LP_FORMAT_STANDARD, true);
+    expect_rejected(&save);
+
+    /* Commander starts at 40, not 20. */
+    lp_game_t twenty;
+    lp_game_init(&twenty, 4, 20);
+    lp_save_pack(&save, &in.settings, &twenty, LP_FORMAT_COMMANDER, true);
+    expect_rejected(&save);
+
+    /* A single player is a valid game but no format allows it. */
+    lp_game_t solo;
+    lp_game_init(&solo, 1, 40);
+    lp_save_pack(&save, &in.settings, &solo, LP_FORMAT_COMMANDER, true);
+    expect_rejected(&save);
+
+    lp_game_t standard;
+    lp_format_new_game(&standard, LP_FORMAT_STANDARD, 2);
+    lp_save_pack(&save, &in.settings, &standard, LP_FORMAT_STANDARD, true);
+    state_t out;
+    CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.format, &out.in_game));
+}
+
+static void wrong_version_is_rejected(void)
+{
+    state_t in;
+    sample(&in);
+    lp_save_t save;
+    lp_save_pack(&save, &in.settings, &in.game, in.format, in.in_game);
+    save.version = LP_SAVE_VERSION + 1;
+    /* A future layout with a matching checksum must still be refused. */
+    save.checksum = lp_save_checksum(&save);
+    expect_rejected(&save);
+}
+
+static void null_arguments_are_rejected(void)
+{
+    state_t st;
+    sample(&st);
+    lp_save_t save;
+    CHECK(!lp_save_pack(NULL, &st.settings, &st.game, st.format, true));
+    CHECK(!lp_save_pack(&save, NULL, &st.game, st.format, true));
+    CHECK(!lp_save_pack(&save, &st.settings, NULL, st.format, true));
+    CHECK(lp_save_pack(&save, &st.settings, &st.game, st.format, true));
+    CHECK(!lp_save_unpack(NULL, &st.settings, &st.game, &st.format, &st.in_game));
+    CHECK(!lp_save_unpack(&save, NULL, &st.game, &st.format, &st.in_game));
+    CHECK(!lp_save_unpack(&save, &st.settings, NULL, &st.format, &st.in_game));
+    CHECK(!lp_save_unpack(&save, &st.settings, &st.game, NULL, &st.in_game));
+    CHECK(!lp_save_unpack(&save, &st.settings, &st.game, &st.format, NULL));
+    CHECK(lp_save_checksum(NULL) == 0);
+}
+
+int main(void)
+{
+    a_packed_game_unpacks_unchanged();
+    packing_is_repeatable();
+    without_a_game_the_game_is_zeroed();
+    any_flipped_byte_is_rejected();
+    invalid_contents_are_rejected_even_with_a_good_checksum();
+    wrong_version_is_rejected();
+    bad_bool_bytes_are_rejected();
+    a_game_that_does_not_fit_its_format_is_rejected();
+    null_arguments_are_rejected();
+    puts("save tests passed");
+    return 0;
+}
