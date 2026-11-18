@@ -5,17 +5,28 @@ status: active
 
 # Settings
 
-`lp_settings_t` (`core/include/lifepad/settings.h`) holds the user's preferences. It is plain data, kept in RAM for now (the firmware will store it in NVS). `lp_settings_defaults` fills it; setters validate and change nothing when they return false. `lp_settings_is_valid` checks a whole struct (colors in range and unique per seat, layouts, brightness range, sleep option) so data loaded from storage can be rejected; `lp_settings_layout` also falls back to `LP_LAYOUT_FACING` if the stored layout is out of range.
+`lp_settings_t` (`core/include/lifepad/settings.h`) holds the user's preferences. It is plain data; the UI saves it together with the game ([persistence](persistence.md)). `lp_settings_defaults` fills it; setters validate and change nothing when they return false. `lp_settings_is_valid` checks a whole struct (colors in range and unique per seat, layouts, brightness range, sleep and hold-step options, saved names and seat names) so data loaded from storage can be rejected (it also requires every bool to be stored as 0 or 1, since reading any other byte as `bool` is undefined); `lp_settings_layout` also falls back to `LP_LAYOUT_FACING` if the stored layout is out of range.
 
 | Field | Default | Rules |
 |---|---|---|
 | `seat_color[4]` | indigo, crimson, emerald, violet | `lp_settings_set_seat_color(s, seat, color)`: if another seat has `color`, the two seats swap, so seats never share a color. |
 | `layout_two` | `LP_LAYOUT_FACING` | Layout for 2 players: facing (far half flipped) or same side (two upright columns). |
 | `layout_multi` | `LP_LAYOUT_FACING` | Layout for 3-4 players: facing (top row flipped) or same side (all upright). `lp_settings_layout(s, players)` / `lp_settings_set_layout(s, players, layout)` pick the right one from the player count. |
-| `rules[LP_RULE_COUNT]` | poison off; commander damage, damage lowers life, turn counter, Monarch on | `lp_settings_set_rule` / `lp_settings_rule`. |
+| `rules[LP_RULE_COUNT]` | poison off; commander damage, damage lowers life, turn counter, Monarch on; turn timer off | `lp_settings_set_rule` / `lp_settings_rule`. `LP_RULE_TURN_TIMER` shows a per-turn clock on the hub. |
+| `hold_step` | 5 | Life change per repeat while a life zone is held: one of 1, 5, 10 (`lp_settings_hold_step_option(index)` lists them, `lp_settings_set_hold_step` accepts only those). |
 | `brightness` | 70 | Percent, `LP_BRIGHTNESS_MIN` (10) .. `LP_BRIGHTNESS_MAX` (100). |
 | `sleep_minutes` | 15 | One of 0 (never), 5, 15, 30 (`lp_settings_sleep_option(index)` lists them). |
 | `dim_when_idle` | true | Lower the backlight after 1 min without touches. |
 | `stay_awake_in_game` | false | Never sleep while a table is shown. |
+| `names[8]` | all empty | The playgroup's saved names, `LP_NAME_SLOTS` (8) slots. |
+| `seat_name[4]` | `LP_NO_NAME` | Saved-name slot shown for each seat, or `LP_NO_NAME` for the default "Player N". |
 
 The eight colors (`lp_color_t`) are names only; their RGB values belong to the UI theme ([screens](../architecture/screens.md)).
+
+## Names
+
+- A name is UTF-8 of up to `LP_NAME_MAX_CHARS` (10) characters from `A`-`Z`, `Ñ`, `-` and space, stored NUL-terminated in `LP_NAME_SIZE` bytes (Ñ takes 2). The generated text fonts (Bold 14/16/18, ExtraBold 28) include `Ñ`, so every name renders.
+- `lp_settings_set_name(s, slot, text)` trims leading and trailing spaces and stores the rest. An empty result frees the slot and resets every seat that used it to `LP_NO_NAME`. It returns false (nothing changed) for a bad slot, `NULL` text, a character outside the set or more than 10 characters.
+- `lp_settings_name(s, slot)` returns the slot's text, `""` when empty or invalid.
+- `lp_settings_set_seat_name(s, seat, slot)` gives a seat a saved name or `LP_NO_NAME`. A seat that already had that slot goes back to `LP_NO_NAME`, so two seats never show the same name. False for a bad seat, a bad slot or an empty slot.
+- `lp_settings_seat_name(s, seat)` returns the seat's name, or `""` for the default; the UI then shows "Player N".

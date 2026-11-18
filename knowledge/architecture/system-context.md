@@ -9,7 +9,7 @@ Lifepad is a life counter for Magic: The Gathering (Commander, Standard, ...) th
 
 ## C4 level 1: context
 
-- **Players** tap the touch screen to track life, turns, counters and the Monarch, and to roll dice or flip a coin. No network, accounts or storage are involved.
+- **Players** tap the touch screen to track life, turns, counters and the Monarch, and to roll dice or flip a coin. No network or accounts are involved; the game and the settings are kept in local storage (a file in the simulator, NVS on the board; see [persistence](../domain/persistence.md)).
 - **Lifepad** is the only system. It has no external services.
 
 ## C4 level 2: containers
@@ -20,16 +20,16 @@ Lifepad is a life counter for Magic: The Gathering (Commander, Standard, ...) th
 | Desktop simulator | `sim/` | SDL2 window plus mouse-as-touch, hosting the core. The development target today. |
 | Firmware | `firmware/` | ESP-IDF project for the board. Not started: only a README with the plan. |
 
-The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a `lp_settings_t`, an optional backlight hook (`lp_ui_platform_t`) and a random seed. Notes for the future firmware port (LVGL memory, render mode, backlight, touch, seeding) are in `firmware/README.md`. Board-specific code (display, touch, backlight) belongs to `firmware/` only ([ADR 0002](../adr/0002-hardware-independent-core.md)).
+The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a `lp_settings_t`, optional platform hooks (`lp_ui_platform_t`: backlight, load and save) and a random seed. Notes for the future firmware port (LVGL memory, render mode, backlight, touch, seeding, persistence) are in `firmware/README.md`. Board-specific code (display, touch, backlight) belongs to `firmware/` only ([ADR 0002](../adr/0002-hardware-independent-core.md)).
 
 ## Repository layout
 
-- `core/include/lifepad/`: public headers `game.h`, `format.h`, `settings.h`, `dice.h`, `ui.h` (also `LP_SCREEN_W` / `LP_SCREEN_H`, 480x480).
-- `core/src/`: logic in `game.c`, `format.c`, `settings.c`, `dice.c`; screens in `ui*.c` (see [screens](screens.md)).
+- `core/include/lifepad/`: public headers `game.h`, `format.h`, `settings.h`, `dice.h`, `save.h`, `ui.h` (also `LP_SCREEN_W` / `LP_SCREEN_H`, 480x480).
+- `core/src/`: logic in `game.c`, `format.c`, `settings.c`, `dice.c`, `save.c`; screens in `ui*.c` (see [screens](screens.md)).
 - `core/assets/`: generated fonts and icons (`lp_assets.h`) and the Montserrat license `OFL.txt`.
 - `tools/`: `gen_fonts.py` and `gen_icons.py`, which regenerate `core/assets/` ([ADR 0003](../adr/0003-generated-fonts-and-icons.md)).
 - `design/mockups.html`: screen sketches and the user guide.
-- `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, CTest tests named `game`, `format`, `settings`, `dice`.
+- `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, `test_save.c`, CTest tests named `game`, `format`, `settings`, `dice`, `save`.
 - `sim/`: `main.c`, `lv_conf.h`, `CMakeLists.txt` (the top-level CMake project of the simulator build).
 - `scripts/sim.ps1`: configure, build, test and launch the simulator from any PowerShell.
 
@@ -42,6 +42,6 @@ The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a 
 
 ## Build targets and tests
 
-- `lifepad_core` and `lifepad_ui` (static libraries; `lifepad_ui` also compiles `core/assets/`), `lifepad_sim` (executable), `test_game`, `test_format`, `test_settings`, `test_dice` (executables).
+- `lifepad_core` and `lifepad_ui` (static libraries; `lifepad_ui` also compiles `core/assets/`), `lifepad_sim` (executable), `test_game`, `test_format`, `test_settings`, `test_dice`, `test_save` (executables).
 - The project's own targets build with warnings as errors (`/W4 /WX` on MSVC, `-Wall -Wextra -Werror` elsewhere). LVGL and SDL2 are not held to that.
-- Tests cover the logic modules (game, formats, settings, dice) only; the UI is checked by running the simulator.
+- Tests cover the logic modules (game, formats, settings, dice, save) only; the UI is checked by running the simulator.

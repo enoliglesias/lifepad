@@ -11,10 +11,11 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
 
 - **`architecture/`**
   - [`system-context.md`](architecture/system-context.md): C4 context and containers, repository layout, dependencies, build targets, tests.
-  - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager, the six tables, player panels, hub, sheets, tools, settings, dim and sleep.
+  - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager, the six tables, player panels (out overlay, names), hub and turn timer, sheets, tools, settings (saved names and keyboard), dim and sleep, loading and saving.
 - **`domain/`**
-  - [`game-state.md`](domain/game-state.md): `lp_game_t`: life, turns, the Monarch, poison and commander damage, and formats (Standard, Commander).
-  - [`settings.md`](domain/settings.md): `lp_settings_t`: seat colors, layouts, rules, brightness and sleep.
+  - [`game-state.md`](domain/game-state.md): `lp_game_t`: life, turns, the Monarch, poison and commander damage, players out of the game, validation, and formats (Standard, Commander).
+  - [`settings.md`](domain/settings.md): `lp_settings_t`: seat colors and names, layouts, rules, hold step, brightness and sleep.
+  - [`persistence.md`](domain/persistence.md): the save blob, its validation, and when the UI loads and saves it.
   - [`randomness.md`](domain/randomness.md): the seeded generator, dice and coin.
 - **`adr/`**
   - [`0001-use-c-and-lvgl.md`](adr/0001-use-c-and-lvgl.md)

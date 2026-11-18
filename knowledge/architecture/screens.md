@@ -9,24 +9,25 @@ The visual and interaction specification is `design/mockups.html` (1:1 sketches 
 
 ## Entry point and ownership
 
-- `lp_ui_create(game, settings, platform, seed)` (`core/include/lifepad/ui.h`) builds every screen once, applies the brightness and loads the main menu. It returns false (building nothing) if `game` or `settings` is `NULL` or if it was already called. Settings that fail `lp_settings_is_valid` (for example corrupted data loaded from storage) are replaced by the defaults first.
+- `lp_ui_create(game, settings, platform, seed)` (`core/include/lifepad/ui.h`) builds every screen once, applies the brightness and loads the main menu. It returns false (building nothing) if `game` or `settings` is `NULL` or if it was already called. After any saved state is loaded (see Persistence below), settings that fail `lp_settings_is_valid` are replaced by the defaults.
 - It also sets the long-press time of every input device that exists at that moment to 500 ms, so it must run after the display and input devices are created.
 - `game`, `settings` and `platform` must outlive the UI; `platform` may be `NULL`. `seed` seeds the UI's `lp_rng_t`.
+- Persistence: if `platform->load` returns a blob that unpacks, it replaces the settings and game and restores the format and the game in progress; a 3 s timer calls `platform->save` after changes and retries when it returns false ([persistence](../domain/persistence.md)).
 - Threading: the UI runs entirely in LVGL context (event and timer callbacks). The host calls `lp_ui_create` holding the LVGL lock and must not touch `game` or `settings` from another task without it. `platform->set_backlight` is called from LVGL context, possibly many times per second while the brightness slider moves; it must not block or take the LVGL lock.
 - Nothing is created or deleted after startup: navigation only calls `lv_screen_load` and shows or hides objects. All `user_data` targets are static.
-- The UI reads and changes state only through `game.h`, `format.h`, `settings.h` and `dice.h` (the two display booleans `dim_when_idle` and `stay_awake_in_game`, which have no setter, are written directly), and refreshes the visible objects afterwards.
+- The UI reads and changes state only through `game.h`, `format.h`, `settings.h`, `dice.h` and `save.h`, and refreshes the visible objects afterwards. A few plain fields (`hold_step`, `brightness`, `sleep_minutes`, `seat_name`) are read directly, and the two display booleans `dim_when_idle` and `stay_awake_in_game`, which have no setter, are written directly.
 
 ## Modules (`core/src/`)
 
 | File | Role |
 |---|---|
-| `ui.c` | `lp_ui_create`, shared UI state (game, settings, rng, current format, whether a game is in progress), navigation, idle dim and sleep. |
+| `ui.c` | `lp_ui_create`, shared UI state (game, settings, rng, current format, whether a game is in progress), seat labels (`lpui_seat_label`: the saved name or "Player N"), navigation, idle dim and sleep, loading and saving. |
 | `ui_theme.c` | Color tokens, player palette, button styles, the startup fallback of the generated fonts, and widget helpers (labels, buttons, images, switches, bars, page and sub-screen headers). |
 | `ui_menu.c` | The main menu screen: vertical pager with Play, Dice, Coin, Layout and Settings pages. |
 | `ui_tools.c` | Dice and coin widgets, used by the pager pages and by the stand-alone tool screens opened from a game. |
 | `ui_table.c` | The six table screens, player panels, the hub, delta pills and the Monarch picker. |
 | `ui_sheets.c` | Game menu and counters sheet on `lv_layer_top()`. |
-| `ui_settings.c` | Player colors, Display, Game rules and About sub-screens. |
+| `ui_settings.c` | Players, saved names, name keyboard, Table, Game rules, Display and About sub-screens. |
 | `ui_internal.h` | Declarations shared by those files only. |
 
 Symbols shared between these files use the `lpui_` prefix (`lpui_state`, `lpui_button`, ...), never `ui_`, because the board vendor's demos and SquareLine Studio exports define global `ui_*` symbols that would collide at link time. Generated assets live in `core/assets/` ([ADR 0003](../adr/0003-generated-fonts-and-icons.md)).
@@ -53,25 +54,26 @@ Seats go clockwise from the bottom-left, matching the turn order. Halves are 480
 
 - Panel: player color, radius 18. Flipped panels use a 180 degree transform around their center.
 - **Life zones**: two clickable halves split across the long axis. The minus half is the left one (the lower one in columns). It is an opaque fill of the seat color mixed with 20 % black: a rounded rectangle plus a square "seam" child that squares its inner corners (no `clip_corner`). Fills are opaque so the seam does not darken twice where it overlaps its zone. The plus half is transparent over the panel. Pressed: minus lightens (6 % black), plus brightens (12 % white); the zone copies its pressed state to the seam.
-- Tap: -1 / +1 (`LV_EVENT_SHORT_CLICKED`). Hold: -10 / +10 at `LV_EVENT_LONG_PRESSED` (0.5 s) and again every 400 ms from a UI timer until release.
+- Tap: -1 / +1 (`LV_EVENT_SHORT_CLICKED`). Hold: minus or plus the hold step setting (1, 5 or 10; 5 by default) at `LV_EVENT_LONG_PRESSED` (0.5 s) and again every 400 ms from a UI timer until release, or until the player goes out.
 - `-` / `+` glyphs drawn as rounded bars (white at 72 %; 22x4 px in quadrants, 28x5 px otherwise), level with the total near the outer edges, or centered above (plus) and below (minus) it in columns.
 - Life label: generated ExtraBold 84 / 120 / 104 for quadrants / halves / columns, sized to its content and centered, so a change redraws only the digits.
 - **Delta pill**: black, Bold 18, `gain` `+N` or `loss` `−N` (U+2212). It adds up a burst of the life changes actually applied (after clamping) and hides 1.5 s after the last change (one pre-created timer per seat, paused when it fires). It sits in the half matching the burst's net sign: centered on that half (below the total in quadrants, beside it in halves), or in columns between the total and that half's glyph. Starting or restarting a game clears every pill and stops a hold in progress.
-- **Name pill**: "Player N" on black at 20 %, not clickable; the active player's pill is gold, reads "Player N · End turn" followed by `LV_SYMBOL_RIGHT`, and ends the turn when tapped (extended click area to 56 px). Centered at the top in quadrants and columns, at the outer top-left in halves so it never meets the hub.
+- **Name pill**: the seat's saved name, or "Player N", on black at 20 %, not clickable; the active player's pill is gold, reads "Name · End turn" followed by `LV_SYMBOL_RIGHT`, and ends the turn when tapped (extended click area to 56 px). Centered at the top in quadrants and columns, at the outer top-left in halves so it never meets the hub.
 - **Monarch**: large gold crown, 32 px above the life total in quadrants and columns, 40 px in the outer top-right corner of halves, only when the Monarch rule is on.
 - **Chips** at the bottom: poison (rule on) and commander damage (Commander games with the rule on): one colored dot and value per opponent in seat order, values of 21 or more in `loss`. Tapping a chip opens the counters sheet.
 - **Monarch picker overlay**: black 78 %, large crown and "Give" or "Remove", one per panel, shown while picking.
+- **Out overlay**: while `lp_game_is_out`, a clickable scrim (`#050608` at 74 %) covers the panel with "OUT" (ExtraBold 28, `text-2`), the reason in `loss` with its current value ("-3 life", "12 poison", "22 from ANA", naming the commander's seat by its saved name or "Player N"; with several reasons, the first one not kept in) and "Tap to keep playing". It covers the life zones and the total but sits under the name pill, crown and chips, so an out player can still end their turn and open the counters sheet; tapping it calls `lp_game_keep_in`, which accepts every reason the player has at that moment; a new reason brings the overlay back. The Monarch picker hides it while picking. Panels refresh after every life change, so the overlay appears and clears as totals move.
 - Active panel: 3 px accent outline with a darker inner ring.
 
 ### Hub
 
-72 px circle at the screen center above the panels. Shows "TURN" and the number (or `LV_SYMBOL_LIST` when the turn counter rule is off). Tap opens the game menu; while picking the Monarch it shows `LV_SYMBOL_CLOSE` and cancels.
+72 px circle at the screen center above the panels. Shows "TURN" and the number (or `LV_SYMBOL_LIST` when the turn counter rule is off). With the turn timer rule on, a gold `m:ss` clock (Bold 14) sits below and the hub grows to 84 px so the three lines fit; a 1 s UI timer adds the real elapsed time (`lv_tick_elaps`) while a table is shown and skips the redraw while the screen sleeps. It restarts at 0:00 when the turn passes, the first player is picked, or a game starts or restarts; Turn - / + does not restart it. The time is not saved, so a restored game starts at 0:00, and the clock hides while picking the Monarch. Tap opens the game menu; while picking the Monarch it shows `LV_SYMBOL_CLOSE` and cancels.
 
 ## Sheets (`lv_layer_top()`)
 
 - A scrim (black 72 %, tap closes) and one sheet at a time.
-- **Game menu** (432x432): always opens upright, facing the bottom edge. Title and a rotate button (90 degrees per tap), Turn - / +, tiles Dice, Coin and First player in one row, Monarch (hidden with the Monarch rule off) and Restart in a wider second row, and Main menu / Resume. Restart arms on the first tap ("Tap again", danger) and fires on a second tap within 3 s. First player picks a random seat, flashes its panel twice (0.5 s white fade each) and restarts the turn count. Dice and Coin open the tool screens. Main menu keeps the game.
-- **Counters sheet** (456x456): faces the player (rotated 180 for flipped seats). Title "Player N · counters" next to a seat-color dot; Poison row (rule on); under a "Commander damage taken" caption, one "From Player N" row per opponent with that opponent's dot (Commander with the rule on). Each row has - / + and the value; values of 21 or more show in `loss`. Done closes it.
+- **Game menu** (432x432): always opens upright, facing the bottom edge. Title and a rotate button (90 degrees per tap), Turn - / +, tiles Dice, Coin and First player in one row, Monarch (hidden with the Monarch rule off) and Restart in a wider second row, and Main menu / Resume. Restart arms on the first tap ("Tap again", danger) and fires on a second tap within 3 s. First player picks a random seat among the players who are not out (among all of them if everyone is), flashes its panel twice (0.5 s white fade each) and restarts the turn count. Dice and Coin open the tool screens. Main menu keeps the game.
+- **Counters sheet** (456x456): faces the player (rotated 180 for flipped seats). Title "Name · counters" next to a seat-color dot; Poison row (rule on); under a "Commander damage taken" caption, one "From Name" row per opponent with that opponent's dot (Commander with the rule on). Each row has - / + and the value; values of 21 or more show in `loss`. Done closes it.
 
 ## Tools
 
@@ -81,7 +83,15 @@ Seats go clockwise from the bottom-left, matching the turn order. Halves are 480
 
 ## Settings sub-screens
 
-Player colors (seat tabs and the 8-color palette; colors used by another seat are dimmed and swap on selection), Display (brightness slider, sleep segmented control, dim when idle, stay awake during a game), Game rules (five toggles), About (version, MIT license, author Enol Iglesias, credits for LVGL and Montserrat). Each has a Back button to the Settings page.
+The Settings page rows, in order: Players, Table, Game rules, Display, About. Each sub-screen has a Back button to the Settings page, except the name screens, whose Back returns one level.
+
+- **Players**: seat tabs (labelled with the seat's name or "P1".."P4"), a Name row that opens the saved names for the selected seat, and the 8-color palette (colors used by another seat are dimmed and swap on selection).
+- **Saved names** ("Name"): a "Player N" option (the default) and a 2x4 grid of the 8 slots; the seat's current choice is highlighted and empty slots read "+ Add name". Tapping "Player N" or a saved name gives it to the seat and returns to Players; tapping an empty slot opens the keyboard. Edit (Done while editing) marks the names with a pencil (`LV_SYMBOL_EDIT`) and disables "Player N"; a tap then opens the keyboard on that slot.
+- **Name keyboard** ("Add name" / "Edit name"): a one-line field (an ExtraBold 28 label with a fixed accent cursor), a "N letters left" caption, and a full-width `lv_buttonmatrix` from y=214: Q-P, A-Ñ, `-` Z-M and a double-width backspace, then Clear (2) / space (4) / Save (2, accent). Keys are about 43x58 px. Typing stops at 10 characters and backspace removes Ñ as one character; letters, space and backspace repeat while held, Clear and Save act once, on release. Save calls `lp_settings_set_name` (an empty text frees the slot) and returns to the saved names; a name added to an empty slot outside Edit mode is also given to the seat. Back discards.
+- **Table**: hold step segmented control (1 / 5 / 10), turn counter on the hub, turn timer.
+- **Game rules**: poison, commander damage, commander damage lowers life, Monarch.
+- **Display**: brightness slider, sleep segmented control, dim when idle, stay awake during a game.
+- **About**: version, MIT license, author Enol Iglesias, credits for LVGL and Montserrat.
 
 ## Brightness, dim and sleep
 
@@ -90,4 +100,4 @@ Player colors (seat tabs and the 8-color palette; colors used by another seat ar
 
 ## Theme
 
-Tokens and the player palette are the ones in the `ui-design` skill. Fonts: generated Montserrat ExtraBold (life 84/104/120, titles 34, values 28) and Bold (14/16/18), with the built-in Montserrat for captions and `LV_SYMBOL_*`; `sim/lv_conf.h` enables the built-ins 12, 14, 16, 18 and 28. `lpui_theme_init` sets the fallback of the generated label fonts to the built-in of the same size (28, 14, 16, 18) at startup, because under MSVC LVGL is a DLL and its fonts' addresses are not constant initializers. The circle cache (`LV_DRAW_SW_CIRCLE_CACHE_SIZE`) holds 12 radii, enough for the ones the UI uses.
+Tokens and the player palette are the ones in the `ui-design` skill. Fonts: generated Montserrat ExtraBold (life 84/104/120, titles 34, values 28) and Bold (14/16/18); the text fonts include `Ñ` for names, with the built-in Montserrat for captions and `LV_SYMBOL_*`; `sim/lv_conf.h` enables the built-ins 12, 14, 16, 18 and 28. `lpui_theme_init` sets the fallback of the generated label fonts to the built-in of the same size (28, 14, 16, 18) at startup, because under MSVC LVGL is a DLL and its fonts' addresses are not constant initializers. The circle cache (`LV_DRAW_SW_CIRCLE_CACHE_SIZE`) holds 12 radii, enough for the ones the UI uses.

@@ -9,7 +9,7 @@ status: active
 
 ## Players and life
 
-- `lp_game_init(game, players, starting_life)`: valid only for 1..4 players. Resets life (every slot, clamped), poison, commander damage, the Monarch and turns, and remembers `starting_life` for restarts.
+- `lp_game_init(game, players, starting_life)`: valid only for 1..4 players. Resets life (every slot, clamped), poison, commander damage, the Monarch, turns and "keep playing" flags, and remembers `starting_life` for restarts.
 - `lp_game_players(game)`: the player count, 0 for a game never initialized or `NULL`. The UI reads it through this function, not the struct.
 - `lp_game_restart(game)`: `lp_game_init` with the same player count and starting life. False for a game that was never initialized.
 - `lp_game_adjust(game, player, delta)`: adds `delta` to one player's life, clamped to `LP_LIFE_MIN` (-999) .. `LP_LIFE_MAX` (999). `lp_game_life` returns 0 for an inactive player.
@@ -19,9 +19,9 @@ status: active
 
 - Players are numbered in seat order, which is also the turn order (clockwise around the table, see [screens](../architecture/screens.md)).
 - After init, player 0 is both the **first player** and the **active player**, and the turn is 1.
-- `lp_game_end_turn`: the next player (wrapping) becomes active. When play comes back to the first player, the turn goes up by one (up to `LP_TURN_MAX`, 999). The turn is therefore each player's own turn number, as players count it.
+- `lp_game_end_turn`: the next player in seat order (wrapping) who is not out becomes active; if everyone else is out, play simply moves on by one seat. Every time play passes the first player's seat, the turn goes up by one (up to `LP_TURN_MAX`, 999), even when the first player is out. The turn is therefore each player's own turn number, as players count it.
 - `lp_game_set_turn(game, turn)`: corrects the turn, 1..999; false for a game never initialized.
-- `lp_game_set_first_player(game, player)`: that player becomes first and active and the turn restarts at 1 (the UI picks the player at random).
+- `lp_game_set_first_player(game, player)`: that player becomes first and active and the turn restarts at 1. The UI picks the player at random among those who are not out (among all of them if everyone is).
 
 ## Monarch
 
@@ -34,6 +34,18 @@ status: active
 - `lp_game_adjust_poison(game, player, delta)`.
 - `lp_game_adjust_commander_damage(game, victim, source, delta, lowers_life)`: damage taken by `victim` from `source`'s commander (`victim != source`). With `lowers_life`, the victim's life changes by the opposite of the change actually applied after clamping, so clamped taps never cost life.
 - Rules that hide counters live in [settings](settings.md); the game keeps the values either way.
+
+## Out of the game
+
+- A player can have several reasons to have lost at once: `LP_OUT_LIFE` (life 0 or less), `LP_OUT_POISON` (`LP_POISON_LETHAL`, 10, or more) and `LP_OUT_COMMANDER` (`LP_COMMANDER_DAMAGE_LETHAL`, 21, or more from one commander).
+- `lp_game_keep_in(game, player)`: keeps a player in the game (cards such as "you can't lose the game") by accepting every reason they have now, stored as `LP_OUT_MASK` bits in `kept_reasons`. False when the player has no reason. Each accepted bit clears by itself as soon as its reason does, after any life or counter change, so the next lethal change of that kind puts the player out again, and a different reason puts them out at once.
+- `lp_game_is_out(game, player)`: the player has a reason that was not accepted.
+- `lp_game_out_reason(game, player, &source)`: the first reason, in the order above, that was not accepted; if all were, the first current one; `LP_OUT_NONE` otherwise or for an invalid player. For `LP_OUT_COMMANDER`, `source` (may be `NULL`) gets the commander's seat; otherwise it is left as is.
+- Counters are checked whether or not their rule is on. Turning a rule off hides its counter but keeps the value, so a lethal count set earlier still puts the player out.
+
+## Validation
+
+`lp_game_is_valid(game)` checks a whole struct loaded from storage: 1..4 players, life within the clamp, counters within 0..99, no commander damage from oneself, active and first player in range, turn 1..999, a Monarch that is a player or `LP_NO_PLAYER`, and `kept_reasons` with only `LP_OUT_ALL` bits. `starting_life` is not checked (a restart clamps it).
 
 ## Formats
 

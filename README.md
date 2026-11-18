@@ -9,11 +9,15 @@ Built with C and [LVGL](https://lvgl.io/). The UI can be developed on a PC with 
 ## Features
 
 - Standard (20 life, 2 players) and Commander (40 life, 2 to 4 players).
-- Tap the darker or brighter half of a panel to lose or gain life; hold for steps of 10. A pill shows the running change.
+- Tap the darker or brighter half of a panel to lose or gain life; hold for steps of 5 (or 1 or 10, in Settings). A pill shows the running change.
 - Turns that pass clockwise, a random first player, the Monarch, commander damage and optional poison.
+- Players at 0 life, 10 poison or 21 commander damage fade out and are skipped, with a tap to keep them in.
+- Optional turn timer on the center hub.
+- Player names from a saved list of up to 8, typed once on an on-screen keyboard.
 - Layouts facing each other around the table or all on the same side.
 - Dice (d4 to d20, up to five at once) and a coin.
-- Player colors, brightness, dim and sleep settings.
+- Player colors, hold step, brightness, dim and sleep settings.
+- The game and the settings are saved a few seconds after each change, so a game survives a power loss (the simulator keeps them in `lifepad.sav` in its working directory).
 
 [`design/mockups.html`](design/mockups.html) has interactive sketches of every screen and the full guide to the gestures.
 

@@ -61,6 +61,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .ico { width: 14px; height: 14px; flex: none; }
 .pick { position: absolute; inset: 0; background: rgba(0,0,0,.78); display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; z-index: 4; cursor: pointer; font-size: 16px; font-weight: 800; }
 .pick svg { color: var(--accent); }
+/* A player who is out: the panel fades behind a scrim that names the reason; tapping it keeps them in.
+   It stays under the name pill and the chips, so an out player can still end their turn and fix counters. */
+.out { position: absolute; inset: 0; background: rgba(5,6,8,.74); display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; z-index: 1; cursor: pointer; text-align: center; }
+.out b { font-size: 28px; font-weight: 800; letter-spacing: 4px; color: var(--text-2); }
+.out span { font-size: 14px; font-weight: 700; color: var(--loss); padding: 0 16px; }
+.out small { font-size: 12px; font-weight: 600; color: var(--text-2); margin-top: 6px; }
 
 .quad .life { top: 70px; font-size: 84px; }
 .quad .badges { top: 48px; } .quad .badges svg { height: 32px; width: auto; }
@@ -84,6 +90,9 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .hub:active { background: var(--surface-2); }
 .hub small { display: block; font-size: 10px; font-weight: 700; color: var(--text-2); letter-spacing: 1px; }
 .hub b { font-size: 26px; font-weight: 800; line-height: 1; }
+.hub .clock { font-size: 14px; font-weight: 700; color: var(--accent); letter-spacing: 0; margin-top: 2px; }
+/* With the clock the hub grows from 72 to 84 px so its three lines keep some room. */
+.hub.timed { left: 198px; top: 198px; width: 84px; height: 84px; }
 .toast { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--bg); font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 16px; z-index: 9; white-space: nowrap; }
 
 /* ---------- Menus ---------- */
@@ -181,6 +190,19 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .token { width: 112px; border-radius: 12px; overflow: hidden; background: var(--surface); font-size: 12px; }
 .token div { height: 56px; display: grid; place-items: center; font-weight: 800; font-size: 15px; }
 .token p { margin: 0 !important; padding: 6px 8px; }
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.slot { height: 56px; border-radius: 14px; background: var(--surface); border: 2px solid var(--line); display: flex; align-items: center; padding: 0 14px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.slot.sel { border-color: var(--accent); background: var(--surface-2); color: var(--accent); }
+.slot.empty { color: var(--text-2); border-style: dashed; }
+.slot.editing { border-color: var(--text-2); }
+.slot.editing::after { content: "\270E"; margin-left: auto; color: var(--text-2); }
+.field { height: 56px; border-radius: 14px; background: var(--surface); border: 2px solid var(--accent); display: flex; align-items: center; padding: 0 16px; font-size: 22px; font-weight: 800; letter-spacing: 1px; }
+.field::after { content: ""; width: 2px; height: 26px; background: var(--accent); margin-left: 2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.kb { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 4px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+.kb div { display: flex; gap: 4px; justify-content: center; }
+.kb span { width: 43px; height: 58px; border-radius: 10px; background: var(--surface-2); display: grid; place-items: center; font-size: 18px; font-weight: 700; cursor: pointer; }
+.kb span.wide { width: 92px; font-size: 15px; } .kb span.space { width: 188px; } .kb span.ok { background: var(--accent); color: var(--on-accent); }
 </style>
 </head>
 <body>
@@ -194,7 +216,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
   <table class="ref">
     <tr><th>To</th><th>Do this</th></tr>
     <tr><td>Lose or gain 1 life</td><td>Tap the <b>darker left half</b> (&minus;) or the <b>brighter right half</b> (+) of your panel. In the 2-player "same side" columns, the darker lower half is &minus; and the upper half +.</td></tr>
-    <tr><td>Lose or gain 10</td><td>Hold the half. After 0.5 s it changes by 10, and again every 0.4 s while held.</td></tr>
+    <tr><td>Lose or gain 5</td><td>Hold the half. After 0.5 s it changes by the hold step, and again every 0.4 s while held. The step is 5 by default; Settings &rarr; <b>Table</b> sets it to 1, 5 or 10.</td></tr>
     <tr><td>Check what changed</td><td>A pill adds up a burst of taps: <b style="color:var(--gain);background:#000;padding:0 6px;border-radius:8px">+N</b> in green for gains, <b style="color:var(--loss);background:#000;padding:0 6px;border-radius:8px">&minus;N</b> in red for losses. It shows on the plus half for a net gain and on the minus half for a net loss, and disappears 1.5 s after the last tap.</td></tr>
     <tr><td>End your turn</td><td>The active player's name pill is gold and reads <b>End turn &#9656;</b>. Tap it: the turn passes clockwise (to the left, as in Magic) and the gold outline moves to the next player.</td></tr>
     <tr><td>Read the turn number</td><td>The center hub shows each player's own turn number: it goes up when play comes back to the first player.</td></tr>
@@ -203,6 +225,10 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Pick who starts</td><td>Game menu &rarr; <b>First player</b>. A random player flashes, becomes active, and the turn count restarts at 1.</td></tr>
     <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A large gold crown appears above their life total (in the outer top corner on the wide 2- and 3-player halves). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel.</td></tr>
     <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
+    <tr><td>See who is out</td><td>A player at 0 life or less, with 10 or more poison, or with 21 or more commander damage from one commander fades out behind <b>OUT</b> and the reason. End turn skips them. If a card keeps them alive, tap the panel: it lights up again and stays in until that reason clears and comes back, or a different one appears. First player never picks someone who is out. Gaining life above 0 or lowering the counter also brings them back.</td></tr>
+    <tr><td>Time turns</td><td>Off by default. Settings &rarr; Table &rarr; <b>Turn timer</b> adds a gold clock under the turn number on the hub. It restarts at every End turn, First player, restart or new game, and counts while the table is shown.</td></tr>
+    <tr><td>Name the players</td><td>Settings &rarr; <b>Players</b> &rarr; pick a seat &rarr; <b>Name</b>. Choose one of up to 8 saved names (your playgroup) or keep "Player N". Add or change a saved name with the on-screen keyboard (up to 10 letters). Names replace "Player N" on the panels and in the sheets.</td></tr>
+    <tr><td>Turn it off</td><td>Just switch it off. The game and the settings are saved a few seconds after every change, so after power returns <b>Resume game</b> is still on the Play page. The turn timer starts again from 0:00.</td></tr>
     <tr><td>Track poison</td><td>Off by default. Settings &rarr; Game rules &rarr; <b>Poison counters</b> adds a poison chip to each panel and a Poison row to the counters sheet.</td></tr>
     <tr><td>Leave the game</td><td>Game menu &rarr; <b>Main menu</b>. One tap is enough because the game is kept: the Play page shows <b>Resume game</b> until you start a new one.</td></tr>
     <tr><td>Restart</td><td>Game menu &rarr; <b>Restart</b>, then tap it again within 3 s. Life, counters, the Monarch and turns reset; format and players stay.</td></tr>
@@ -248,11 +274,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
   <h2>6. Ideas for later</h2>
   <ul>
     <li><b>Life history:</b> long list of the last changes per player with undo of the last one.</li>
-    <li><b>Out of the game:</b> dim a panel at 0 life, 21 commander damage from one commander, or 10 poison, with a tap to undo.</li>
-    <li><b>Turn timer:</b> optional per-turn clock in the hub, off by default.</li>
-    <li><b>Player names:</b> choose from a short preset list (no keyboard on a 480x480 screen) or keep "Player N".</li>
     <li><b>Starting life for house rules:</b> a stepper per format in Game rules.</li>
-    <li><b>Keep the game across power loss:</b> save it to NVS on the firmware so Resume survives a restart.</li>
   </ul>
 </section>
 
@@ -305,9 +327,24 @@ function makeTable(o) {
     active: o.active ?? 0, turn: o.turn ?? 1, monarch: o.monarch ?? -1,
     poisonOn: !!o.poisonOn, lowers: true, sheet: o.sheet ?? null, pick: o.pick ?? null, rot: 0, armed: false,
     pending: Array(n).fill(0), timers: [], flash: -1,
+    step: o.step ?? 5, names: o.names ?? [], keptIn: Array(n).fill(false), timer: !!o.timer, turnStart: Date.now() - (o.elapsed ?? 0),
   };
   const root = el('<div style="position:absolute;inset:0"></div>');
   let toastTimer;
+  let stopHold = () => {};
+  const name = p => st.names[p] ?? `Player ${p + 1}`;
+  /* Why a player is out, or '' while they are in. */
+  function outReason(p) {
+    if (st.life[p] <= 0) return `${st.life[p]} life`;
+    if (st.poison[p] >= 10) return `${st.poison[p]} poison`;
+    for (let j = 0; j < n; j++) if (st.cmd[p][j] >= 21) return `${st.cmd[p][j]} from ${name(j)}`;
+    return '';
+  }
+  const isOut = p => outReason(p) !== '' && !st.keptIn[p];
+  /* "Keep playing" lasts until the reason clears, so the next lethal hit fades the panel again. */
+  function refreshKept(p) { if (!outReason(p)) st.keptIn[p] = false; }
+  const clock = () => { const s = Math.floor((Date.now() - st.turnStart) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  if (st.timer) setInterval(() => { const c = root.querySelector('[data-clock]'); if (c) c.textContent = clock(); }, 1000);
 
   function toast(msg) {
     root.querySelector('.toast')?.remove();
@@ -329,12 +366,13 @@ function makeTable(o) {
       <div class="in">
         <div class="half minus" data-p="${p}" data-d="-1"></div><div class="half plus" data-p="${p}" data-d="1"></div>
         <span class="sym s-minus">&minus;</span><span class="sym s-plus">+</span>
-        <div class="name${active ? ' active' : ''}" ${active ? 'data-end' : ''}>Player ${p + 1}${active ? ' &middot; End turn &#9656;' : ''}</div>
+        <div class="name${active ? ' active' : ''}" ${active ? 'data-end' : ''}>${name(p)}${active ? ' &middot; End turn &#9656;' : ''}</div>
         ${badges ? `<div class="badges">${badges}</div>` : ''}
         <div class="life" data-life="${p}">${st.life[p]}</div>
         <div class="delta" data-delta="${p}"></div>
         <div class="chips">${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${cmdChip(p)}</div>
-        ${st.pick ? `<div class="pick" data-pick="${p}">${BADGE.crownPick}${pickHolder ? 'Remove' : 'Give'}</div>` : ''}
+        ${st.pick ? `<div class="pick" data-pick="${p}">${BADGE.crownPick}${pickHolder ? 'Remove' : 'Give'}</div>`
+          : isOut(p) ? `<div class="out" data-keep="${p}"><b>OUT</b><span>${outReason(p)}</span><small>Tap to keep playing</small></div>` : ''}
       </div></div>`;
   }
   function gameSheet() {
@@ -359,15 +397,16 @@ function makeTable(o) {
     let rows = st.poisonOn ? row(`${ICON.poison} Poison`, 'poison', st.poison[p]) : '';
     if (o.commander) {
       rows += '<div class="label" style="margin:2px 0 -4px">Commander damage taken</div>';
-      for (let j = 0; j < n; j++) if (j !== p) rows += row(`<span class="dot" style="background:${SEAT_COLORS[j]}"></span>From Player ${j + 1}`, j, st.cmd[p][j]);
+      for (let j = 0; j < n; j++) if (j !== p) rows += row(`<span class="dot" style="background:${SEAT_COLORS[j]}"></span>From ${name(j)}`, j, st.cmd[p][j]);
     }
     return `<div class="scrim" data-close></div>
       <div class="sheet" style="left:12px;top:12px;width:456px;height:456px;transform:rotate(${seats[p].flip ? 180 : 0}deg)">
-        <h4><span class="sw" style="background:${SEAT_COLORS[p]}"></span>Player ${p + 1} &middot; counters</h4>
+        <h4><span class="sw" style="background:${SEAT_COLORS[p]}"></span>${name(p)} &middot; counters</h4>
         ${rows}<div class="primary" data-close style="margin-top:auto">Done</div></div>`;
   }
   function hubHTML() {
-    return `<div class="hub" data-hub>${st.pick ? '<b style="font-size:24px">&#10005;</b>' : `<div><small>TURN</small><b>${st.turn}</b></div>`}</div>`;
+    const clockHTML = st.timer ? `<div class="clock" data-clock>${clock()}</div>` : '';
+    return `<div class="hub${st.timer ? ' timed' : ''}" data-hub>${st.pick ? '<b style="font-size:24px">&#10005;</b>' : `<div><small>TURN</small><b>${st.turn}</b>${clockHTML}</div>`}</div>`;
   }
   function render() {
     root.innerHTML = seats.map((_, p) => panelHTML(p)).join('') + hubHTML()
@@ -382,7 +421,14 @@ function makeTable(o) {
     clearTimeout(st.timers[p]);
     st.timers[p] = setTimeout(() => { st.pending[p] = 0; d.className = 'delta'; }, 1500);
   }
-  function changeLife(p, d) { st.life[p] = Math.max(-999, Math.min(999, st.life[p] + d)); st.pending[p] += d; showLife(p); }
+  function changeLife(p, d) {
+    const wasOut = isOut(p);
+    st.life[p] = Math.max(-999, Math.min(999, st.life[p] + d)); st.pending[p] += d;
+    refreshKept(p);
+    /* Going out ends a held repeat: the scrim now covers the half that was held. */
+    if (isOut(p) !== wasOut) { if (isOut(p)) stopHold(); render(); }
+    showLife(p);
+  }
 
   function wire() {
     root.querySelectorAll('.half').forEach(h => {
@@ -390,15 +436,19 @@ function makeTable(o) {
       let hold, rep, repeated = false;
       const stop = () => { clearTimeout(hold); clearInterval(rep); };
       h.onpointerdown = e => {
-        e.preventDefault(); repeated = false;
-        hold = setTimeout(() => { repeated = true; changeLife(p, 10 * d); rep = setInterval(() => changeLife(p, 10 * d), 400); }, 500);
+        e.preventDefault(); repeated = false; stopHold = stop;
+        window.addEventListener('pointerup', stop, { once: true });
+        hold = setTimeout(() => { repeated = true; changeLife(p, st.step * d); rep = setInterval(() => changeLife(p, st.step * d), 400); }, 500);
       };
       h.onpointerup = () => { stop(); if (!repeated) changeLife(p, d); };
       h.onpointerleave = stop;
     });
+    /* End turn skips players who are out; with everyone out it simply moves on by one. */
     root.querySelector('[data-end]')?.addEventListener('click', () => {
-      st.active = (st.active + 1) % n; if (st.active === 0) st.turn++; render();
+      for (let k = 0; k < n; k++) { st.active = (st.active + 1) % n; if (st.active === 0) st.turn++; if (!isOut(st.active)) break; }
+      st.turnStart = Date.now(); render();
     });
+    root.querySelectorAll('[data-keep]').forEach(c => c.onclick = () => { st.keptIn[+c.dataset.keep] = true; render(); });
     root.querySelectorAll('[data-counters]').forEach(c => c.onclick = () => { st.sheet = +c.dataset.counters; render(); });
     root.querySelector('[data-hub]').onclick = () => { if (st.pick) st.pick = null; else { st.sheet = 'game'; st.armed = false; } render(); };
     root.querySelectorAll('[data-close]').forEach(c => c.onclick = () => { st.sheet = null; render(); });
@@ -413,6 +463,7 @@ function makeTable(o) {
         st.cmd[p][j] = Math.max(0, before + d);
         if (st.lowers && st.cmd[p][j] !== before) { st.life[p] -= (st.cmd[p][j] - before); }
       }
+      refreshKept(p);
       render();
     });
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
@@ -430,7 +481,7 @@ function makeTable(o) {
       else if (a === 'restart') {
         if (!st.armed) { st.armed = true; render(); setTimeout(() => { if (st.armed) { st.armed = false; if (st.sheet === 'game') render(); } }, 3000); return; }
         Object.assign(st, { life: Array(n).fill(start), poison: Array(n).fill(0), cmd: Array.from({ length: n }, () => Array(n).fill(0)),
-          active: 0, turn: 1, monarch: -1, sheet: null, armed: false });
+          active: 0, turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now() });
         render(); toast('New game'); return;
       }
       render();
@@ -490,9 +541,10 @@ const pages = [
   () => `<div class="page" data-page="settings">
     <div class="eyebrow">LIFEPAD</div><div class="title">Settings</div>
     <div class="rows">
-      <div class="rowi"><span class="grow">Player colors<span class="sub">One color per seat</span></span>${SEAT_COLORS.map(c => `<span class="sw" style="background:${c}"></span>`).join('')}<span class="chev">&rsaquo;</span></div>
+      <div class="rowi"><span class="grow">Players<span class="sub">Names and colors per seat</span></span>${SEAT_COLORS.map(c => `<span class="sw" style="background:${c}"></span>`).join('')}<span class="chev">&rsaquo;</span></div>
+      <div class="rowi"><span class="grow">Table<span class="sub">Hold step 5, turn counter on, timer off</span></span><span class="chev">&rsaquo;</span></div>
+      <div class="rowi"><span class="grow">Game rules<span class="sub">Poison, commander damage, Monarch</span></span><span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">Display<span class="sub">Brightness 70 %, sleep after 15 min</span></span><span class="chev">&rsaquo;</span></div>
-      <div class="rowi"><span class="grow">Game rules<span class="sub">Poison, commander damage, turns, Monarch</span></span><span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">About<span class="sub">Version, license, credits</span></span><span class="chev">&rsaquo;</span></div>
     </div>${hints(4)}</div>`,
 ];
@@ -605,7 +657,7 @@ pages.forEach((p, i) => {
 /* ================= Tables ================= */
 const DEMO4 = { layout: 'around4', commander: true, life: [27, 40, 33, 12], cmd: [[0, 0, 8, 0], [0, 0, 0, 0], [5, 0, 0, 0], [0, 15, 0, 0]], active: 0, turn: 4, monarch: 2 };
 figure('table-row', '4 players, around the table', [
-  'Each panel is split in two tones of its color: the darker left half is &minus;1, the brighter right half +1; hold for steps of 10. Watch the <b style="color:var(--gain)">+N</b> / <b style="color:var(--loss)">&minus;N</b> pill.',
+  'Each panel is split in two tones of its color: the darker left half is &minus;1, the brighter right half +1; hold for steps of 5 (Settings &rarr; Table). Watch the <b style="color:var(--gain)">+N</b> / <b style="color:var(--loss)">&minus;N</b> pill.',
   'Tap <b>End turn &#9656;</b> on the gold name pill to pass the turn clockwise. Tap the hub for the game menu. Player 3 is the Monarch (large crown above the total).',
   'The chip at the bottom is commander damage taken, one dot per opponent; tap it for the counters sheet.',
 ], makeTable(DEMO4), true);
@@ -617,6 +669,13 @@ figure('table-row', '2 players, face to face (Standard)', ['Halves with the larg
   makeTable({ layout: 'face2', start: 20, life: [17, 20], active: 0, turn: 6 }), true);
 figure('table-row', '2 players, same side (Standard)', ['Two upright columns: the brighter upper half of each is +1, the darker lower half &minus;1.'],
   makeTable({ layout: 'same2', start: 20, life: [17, 20], active: 1, turn: 6 }), true);
+figure('table-row', 'Players out, turn timer on', [
+  'Player 2 is at 0 life and Player 4 took 21 from Player 2\'s commander: both fade behind <b>OUT</b> with the reason, and End turn skips them. Their name pill and chips stay usable, so an active player who goes out can still end the turn. Tap a faded panel to keep that player in (for example, under a card that says they cannot lose).',
+  'Gaining life above 0 or lowering the counter brings a player back too. "Keep playing" lasts until the reason clears, so the next lethal hit fades the panel again.',
+  'The turn timer is on: the gold clock under the turn number restarts at every End turn.',
+], makeTable({ ...DEMO4, life: [27, 0, 33, 12], cmd: [[0, 0, 8, 0], [0, 0, 0, 0], [5, 0, 0, 0], [0, 21, 0, 0]], timer: true, elapsed: 84000 }), true);
+figure('table-row', '2 players with names', ['Saved names replace "Player N" on the name pill and in the sheets. They are cut to 10 letters so "Name &middot; End turn &#9656;" fits a quarter panel.'],
+  makeTable({ layout: 'face2', start: 20, life: [14, 18], active: 1, turn: 5, names: ['ANA', 'LUIS'] }), true);
 
 /* ================= Sheets ================= */
 figure('sheet-row', 'Game menu (tap the hub)', [
@@ -636,24 +695,81 @@ function sub(title, body) {
   return `<div class="page sub"><div style="display:flex;align-items:center;gap:14px"><div class="back">&lsaquo;</div><div class="title" style="margin:0">${title}</div></div>${body}</div>`;
 }
 const palette = Object.entries(C);
-const colorsScreen = el(sub('Player colors', `
+const ROSTER = ['ANA', 'LUIS', 'MARTA', 'PABLO', 'IRENE', '', '', ''];
+const playersScreen = el(sub('Players', `
   <div class="ptabs">${SEAT_COLORS.map((c, i) => `<div class="ptab${i === 0 ? ' sel' : ''}" style="background:${c}" data-i="${i}">P${i + 1}</div>`).join('')}</div>
-  <div class="label">Color for Player 1</div>
-  <div class="swatches">${palette.map(([n, c]) => `<div class="swatch" style="background:${c}" data-c="${n}">${n}</div>`).join('')}</div>
-  <p style="margin:0;font-size:12px;font-weight:600;color:var(--text-2)">Dimmed colors belong to another seat; picking one swaps the two.</p>`));
-figure('settings-row', 'Player colors', ['Pick a seat at the top, then its color.'], colorsScreen, true);
+  <div class="label" data-name-label>Name</div>
+  <div class="rowi compact"><span class="grow" data-name>ANA</span><span class="chev">&rsaquo;</span></div>
+  <div class="label" data-color-label>Color</div>
+  <div class="swatches">${palette.map(([n, c]) => `<div class="swatch" style="background:${c};height:58px" data-c="${n}">${n}</div>`).join('')}</div>`));
+figure('settings-row', 'Players', [
+  'Pick a seat at the top, then its name and color. Dimmed colors belong to another seat; picking one swaps the two.',
+  'The Name row opens the saved names.',
+], playersScreen, true);
 {
-  const tabs = colorsScreen.querySelectorAll('.ptab'), sws = colorsScreen.querySelectorAll('.swatch');
-  const chosen = ['indigo', 'crimson', 'emerald', 'violet']; let cur = 0;
+  const tabs = playersScreen.querySelectorAll('.ptab'), sws = playersScreen.querySelectorAll('.swatch');
+  const chosen = ['indigo', 'crimson', 'emerald', 'violet'], names = ['ANA', 'LUIS', '', 'MARTA']; let cur = 0;
   const paint = () => {
-    tabs.forEach((t, i) => { t.classList.toggle('sel', i === cur); t.style.background = C[chosen[i]]; });
+    tabs.forEach((t, i) => { t.classList.toggle('sel', i === cur); t.style.background = C[chosen[i]]; t.textContent = names[i] || `P${i + 1}`; });
     sws.forEach(s => { s.classList.toggle('sel', s.dataset.c === chosen[cur]); s.classList.toggle('taken', chosen.includes(s.dataset.c) && s.dataset.c !== chosen[cur]); });
-    colorsScreen.querySelector('.label').textContent = `Color for Player ${cur + 1}`;
+    playersScreen.querySelector('[data-name]').textContent = names[cur] || `Player ${cur + 1}`;
   };
   tabs.forEach(t => t.onclick = () => { cur = +t.dataset.i; paint(); });
   sws.forEach(s => s.onclick = () => { const o = chosen.indexOf(s.dataset.c); if (o >= 0) chosen[o] = chosen[cur]; chosen[cur] = s.dataset.c; paint(); });
   paint();
 }
+const namesScreen = el(sub('Name', `
+  <div class="slot sel" data-slot="-1">Player 1</div>
+  <div class="label">Saved names</div>
+  <div class="slots">${ROSTER.map((r, i) => `<div class="slot${r ? '' : ' empty'}" data-slot="${i}">${r || '+ Add name'}</div>`).join('')}</div>`));
+namesScreen.querySelector('.title').insertAdjacentHTML('afterend', '<div class="back" data-edit style="margin-left:auto;width:auto;padding:0 14px;font-size:14px;font-weight:800">Edit</div>');
+figure('settings-row', 'Saved names', [
+  'Tap a name to give it to the seat, or "Player 1" to go back to the default. A name already used by another seat moves to this one, so no two seats share it.',
+  '<b>+ Add name</b> or <b>Edit</b> then a name opens the keyboard. Up to 8 names; saving an empty name frees its slot.',
+], namesScreen, true);
+{
+  const slots = namesScreen.querySelectorAll('.slot'), edit = namesScreen.querySelector('[data-edit]');
+  let editing = false;
+  edit.onclick = () => { editing = !editing; edit.textContent = editing ? 'Done' : 'Edit'; namesScreen.querySelectorAll('.slots .slot:not(.empty)').forEach(s => s.classList.toggle('editing', editing)); };
+  slots.forEach(s => s.onclick = () => {
+    if (s.classList.contains('empty') || editing) return;
+    slots.forEach(x => x.classList.toggle('sel', x === s));
+  });
+}
+const KEYS = ['QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM'];
+const keyboardScreen = el(sub('Add name', `
+  <div class="field" data-field>IRENE</div>
+  <p style="margin:0;font-size:12px;font-weight:600;color:var(--text-2)" data-left>5 letters left</p>
+  <div class="kb">
+    ${KEYS.map((row, i) => `<div>${i === 2 ? '<span data-k="-">-</span>' : ''}${[...row].map(k => `<span data-k="${k}">${k}</span>`).join('')}${i === 2 ? '<span class="wide" data-k="del">&#9003;</span>' : ''}</div>`).join('')}
+    <div><span class="wide" data-k="clear">Clear</span><span class="space" data-k=" ">space</span><span class="wide ok" data-k="ok">Save</span></div>
+  </div>`));
+figure('settings-row', 'Name keyboard', [
+  'Capital letters, &Ntilde;, hyphen and space; up to 10 characters, so names fit every panel. Keys are 43 x 58 px: narrower than the 56 px rule, accepted because typing is rare and happens on a still screen.',
+  'Save stores the name and returns to the saved names (a name added from "+ Add name" also goes to the seat); the back button discards it. Clear and Save act once, on release; letters and backspace repeat while held.',
+], keyboardScreen, true);
+{
+  const field = keyboardScreen.querySelector('[data-field]'), left = keyboardScreen.querySelector('[data-left]');
+  let text = 'IRENE';
+  const paint = () => { field.textContent = text; left.textContent = `${10 - text.length} letters left`; };
+  keyboardScreen.querySelectorAll('[data-k]').forEach(k => k.onclick = () => {
+    const v = k.dataset.k;
+    if (v === 'del') text = text.slice(0, -1);
+    else if (v === 'clear') text = '';
+    else if (v !== 'ok' && text.length < 10) text += v;
+    paint();
+  });
+}
+const tableScreen = el(sub('Table', `
+  <div class="label">Hold a half to change life by</div>
+  <div class="seg"><div>1</div><div class="sel">5</div><div>10</div></div>
+  <div class="rows">
+    <div class="rowi"><span class="grow">Turn counter on the hub<span class="sub">Off: the hub shows a menu icon</span></span><span class="toggle on"></span></div>
+    <div class="rowi"><span class="grow">Turn timer<span class="sub">Clock under the turn, restarts at End turn</span></span><span class="toggle"></span></div>
+  </div>`));
+tableScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
+tableScreen.querySelectorAll('.seg div').forEach(d => d.onclick = () => tableScreen.querySelectorAll('.seg div').forEach(x => x.classList.toggle('sel', x === d)));
+figure('settings-row', 'Table', ['How the table behaves while you play. The hold step applies to every half; a single tap is always 1.'], tableScreen, true);
 figure('settings-row', 'Display', ['The whole row toggles. Sleep turns the backlight off; the first touch after it only wakes the screen.'], sub('Display', `
   <div class="label">Brightness</div>
   <div class="slider"><div class="track"><div class="fill" style="width:70%"></div><div class="knob" style="left:70%"></div></div></div>
@@ -668,7 +784,6 @@ const rulesScreen = el(sub('Game rules', `
     <div class="rowi compact"><span class="grow">Poison counters<span class="sub">Off by default</span></span><span class="toggle"></span></div>
     <div class="rowi compact"><span class="grow">Commander damage<span class="sub">Commander games only</span></span><span class="toggle on"></span></div>
     <div class="rowi compact"><span class="grow">Commander damage lowers life</span><span class="toggle on"></span></div>
-    <div class="rowi compact"><span class="grow">Turn counter on the hub<span class="sub">Off: the hub shows a menu icon</span></span><span class="toggle on"></span></div>
     <div class="rowi compact"><span class="grow">Monarch</span><span class="toggle on"></span></div>
   </div>`));
 rulesScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));

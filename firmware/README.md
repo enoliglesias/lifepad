@@ -10,16 +10,16 @@ Collected from the review of the simulator build; measure on the board before re
 
 ### LVGL configuration
 
-- Move the options both builds need into a shared `lv_conf_common.h`, included by `sim/lv_conf.h` and the firmware's `lv_conf.h` (keep `LV_USE_SDL` out of it): `LV_COLOR_DEPTH 16`, Montserrat 12/14/16/18/28, `LV_FONT_DEFAULT &lv_font_montserrat_14`, `LV_TXT_ENC_UTF8`, `LV_USE_THEME_DEFAULT 1` (light), `LV_USE_FLEX 1`, the label/image/slider/switch widgets, `LV_DRAW_SW_COMPLEX 1`, `LV_DRAW_SW_SUPPORT_A8`/`ARGB8888`/`RGB565`, `LV_USE_FONT_COMPRESSED 0`, `LV_FONT_FMT_TXT_LARGE 0`, `LV_DRAW_SW_CIRCLE_CACHE_SIZE 12`, `LV_USE_ASSERT_MALLOC 1`.
+- Move the options both builds need into a shared `lv_conf_common.h`, included by `sim/lv_conf.h` and the firmware's `lv_conf.h` (keep `LV_USE_SDL` out of it): `LV_COLOR_DEPTH 16`, Montserrat 12/14/16/18/28, `LV_FONT_DEFAULT &lv_font_montserrat_14`, `LV_TXT_ENC_UTF8`, `LV_USE_THEME_DEFAULT 1` (light), `LV_USE_FLEX 1`, the label/image/slider/switch/buttonmatrix widgets, `LV_DRAW_SW_COMPLEX 1`, `LV_DRAW_SW_SUPPORT_A8`/`ARGB8888`/`RGB565`, `LV_USE_FONT_COMPRESSED 0`, `LV_FONT_FMT_TXT_LARGE 0`, `LV_DRAW_SW_CIRCLE_CACHE_SIZE 12`, `LV_USE_ASSERT_MALLOC 1`.
 - Prefer an `lv_conf.h` over the component's Kconfig: with Kconfig, every option missing from `sdkconfig` becomes 0.
 - Then give the simulator exactly the firmware's `LV_MEM_SIZE`, so running out of LVGL memory shows up on the PC first.
 
 ### Memory and render mode
 
-- Every screen is built at startup: about 1,100 objects, roughly 200 KB of the LVGL pool with 32-bit pointers (309 KB measured on x64).
+- Every screen is built at startup: about 1,100 objects, roughly 200 KB of the LVGL pool with 32-bit pointers (309 KB measured on x64), measured before the out overlays, the hub clock and the Players, saved names, keyboard and Table screens (estimated +150 objects, +40-60 KB). Measure again with `lv_mem_monitor` (`used`, `free_biggest_size`) right after `lp_ui_create`.
 - Rotated and scaled objects (flipped panels, rotated sheets, dice, coin) are drawn through ARGB8888 layers allocated whole from the pool, sized by the dirty area. Measured peaks: up to about 120 KB extra in partial mode with 48-row buffers, up to about 880 KB contiguous in direct (full-frame) mode.
 - Suggested start: partial render mode with two internal-RAM strips of 480x40 px, and the builtin TLSF pool (about 1 MB) allocated once in PSRAM (`LV_MEM_POOL_ALLOC` with `heap_caps_malloc(..., MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)`, `LV_MEM_POOL_EXPAND_SIZE 0`). Direct mode with two PSRAM framebuffers (to avoid tearing) needs 2 MB or more of pool. Watch `free_biggest_size` in `lv_mem_monitor`, not only free bytes.
-- Enable XIP from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`) so NVS writes do not stall the RGB panel; use `LV_DRAW_BUF_ALIGN 64` if LVGL draws into PSRAM framebuffers.
+- Keep the RGB panel stable during flash writes: `CONFIG_SPIRAM_XIP_FROM_PSRAM` (the cache stays usable while flash is written), `CONFIG_LCD_RGB_ISR_IRAM_SAFE`, and bounce buffers (for example 2 x 10-20 lines of 480 px in internal RAM); optionally re-sync on VSYNC with `esp_lcd_rgb_panel_restart`. This does not make a write non-blocking for the task that does it. Check it with a stress test that saves every 100 ms while the flipped panels and the dice animate, watching for drift and tearing. Use `LV_DRAW_BUF_ALIGN 64` if LVGL draws into PSRAM framebuffers.
 
 ### Performance to measure
 
@@ -34,4 +34,10 @@ Collected from the review of the simulator build; measure on the board before re
 - Create the touch input device before `lp_ui_create` (it sets the long-press time on existing devices only), and call `lp_ui_create` holding the LVGL port lock. Never read `lp_game_t` or `lp_settings_t` from another task without that lock.
 - Seed with the hardware RNG (`esp_fill_random` inside `bootloader_random_enable()`/`disable()` at boot).
 - Tick from `esp_timer_get_time() / 1000`; in the LVGL task delay at least one tick per loop so the idle task can feed the watchdog (a frame with large layers can exceed 100 ms).
-- Persist settings and the game in NVS with a debounced save, triggered from LVGL context (for example a `state_changed` hook in `lp_ui_platform_t`).
+- Persistence (see `knowledge/domain/persistence.md`):
+  - Call `nvs_flash_init_partition` before `lp_ui_create`, ideally on a dedicated partition (for example `lp_state`, 0x10000 = 16 pages), which spreads wear and keeps the save away from Wi-Fi and PHY data. On `ESP_ERR_NVS_NO_FREE_PAGES` or `ESP_ERR_NVS_NEW_VERSION_FOUND`, erase it and accept that the save is lost.
+  - `load`: read the stored length first (`nvs_get_blob(handle, key, NULL, &len)`) and return false unless it equals `sizeof(lp_save_t)`, then read the blob.
+  - `save`: never write from the LVGL task. Copy the blob into a static buffer, hand it to a low-priority persistence task on the core that does not run LVGL (`xQueueOverwrite` on a length-1 queue, or a task notification) and return true. That task owns one NVS handle, does `nvs_set_blob` + `nvs_commit`, and retries the latest blob on failure. A write can block for tens to hundreds of ms when NVS erases a page; done in the LVGL task, it would swallow short taps and stutter holds.
+  - Optionally delay saves until `lv_display_get_inactive_time()` is at least 2 s (with a maximum delay of about 10 s), so writes fall between interactions.
+  - Wear: at the worst case of one save every 3 s, a 6-page partition lasts thousands of hours of non-stop play; real games write far less. NVS keeps the old or the new blob across a power loss, and the checksum is a second guard.
+  - A firmware update that bumps `LP_SAVE_VERSION` discards saved names and settings along with the game: before the first release, store settings and game under separate keys and migrate the settings.
