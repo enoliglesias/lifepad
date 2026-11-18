@@ -41,15 +41,27 @@ typedef struct {
     /* Per player, the reasons to be out (LP_OUT_MASK bits) that lp_game_keep_in accepted; each bit
      * clears as soon as its reason does. */
     uint8_t kept_reasons[LP_MAX_PLAYERS];
+    uint8_t left[LP_MAX_PLAYERS]; /* lp_leave_t */
 } lp_game_t;
 
-/* Why a player has lost, checked in this order. */
+/* Why a player has lost: leaving first, then the totals in this order. */
 typedef enum {
     LP_OUT_NONE,
     LP_OUT_LIFE,      /* life 0 or less */
     LP_OUT_POISON,    /* LP_POISON_LETHAL or more */
     LP_OUT_COMMANDER, /* LP_COMMANDER_DAMAGE_LETHAL or more from one commander */
+    LP_OUT_CONCEDED,  /* left the game: LP_LEAVE_CONCEDED */
+    LP_OUT_LOST,      /* left the game: LP_LEAVE_LOST */
+    LP_OUT_COUNT
 } lp_out_reason_t;
+
+/* Whether a player left the game for a reason Lifepad cannot see. */
+typedef enum {
+    LP_LEAVE_NONE,     /* still in */
+    LP_LEAVE_CONCEDED,
+    LP_LEAVE_LOST,     /* lost another way: an empty library, a card that says so */
+    LP_LEAVE_COUNT
+} lp_leave_t;
 
 /* Bit of a reason in `kept_reasons`. */
 #define LP_OUT_MASK(reason) ((uint8_t)(1u << (reason)))
@@ -123,19 +135,31 @@ uint8_t lp_game_commander_casts(const lp_game_t *game, uint8_t player);
 /* The extra mana `player` pays for their commander: 2 per cast; 0 for an invalid player. */
 unsigned lp_game_commander_tax(const lp_game_t *game, uint8_t player);
 
-/* Why `player` has lost: the first reason (in enum order) that lp_game_keep_in did not accept, or,
+/* Makes `player` leave the game (LP_LEAVE_CONCEDED or LP_LEAVE_LOST) or come back (LP_LEAVE_NONE). A player
+ * who left is out whatever their totals, which stay as they are, and cannot be kept in. The turn does not
+ * pass (a turn runs to its end without its active player). When the Monarch leaves, the crown goes to the
+ * active player, or, when the Monarch is the active player or the active player is out, to the next player
+ * after the active player in turn order who is not out (nobody if no one is); coming back moves nothing. Returns false for an
+ * invalid player or `how`, or when `how` is already the player's state. */
+bool lp_game_set_left(lp_game_t *game, uint8_t player, lp_leave_t how);
+
+/* Whether `player` left the game; LP_LEAVE_NONE for an invalid player. */
+lp_leave_t lp_game_left(const lp_game_t *game, uint8_t player);
+
+/* Why `player` has lost: LP_OUT_CONCEDED or LP_OUT_LOST for a player who left; otherwise the first
+ * reason (in enum order) that lp_game_keep_in did not accept, or,
  * when every current reason was accepted, the first current one. LP_OUT_NONE when there is none or
  * for an invalid player. For LP_OUT_COMMANDER, `source` (if not NULL) gets the commander's seat;
  * otherwise it is left as is. */
 lp_out_reason_t lp_game_out_reason(const lp_game_t *game, uint8_t player, uint8_t *source);
 
-/* Whether `player` has a reason to be out that lp_game_keep_in did not accept. False for an invalid
- * player. */
+/* Whether `player` left the game or has a reason to be out that lp_game_keep_in did not accept. False for
+ * an invalid player. */
 bool lp_game_is_out(const lp_game_t *game, uint8_t player);
 
 /* Keeps a player who has lost in the game for every reason they have now. Each reason stays accepted
  * until it clears (any later life or counter change that removes it); a new reason puts the player
- * out again. Returns false for an invalid player or one with no reason to be out. */
+ * out again. Returns false for an invalid player, one who left, or one with no reason to be out. */
 bool lp_game_keep_in(lp_game_t *game, uint8_t player);
 
 /* The reasons to be out that lp_game_keep_in accepted for `player` and that still hold (LP_OUT_MASK bits);

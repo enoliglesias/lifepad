@@ -237,6 +237,22 @@ bool lp_history_group(lp_history_t *history, lp_game_t *game, lp_stats_t *stats,
     return true;
 }
 
+bool lp_history_leave(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player, lp_leave_t how)
+{
+    if (!can_change(history, game, stats) || !is_player(game, player)) {
+        return false;
+    }
+    lp_change_t change = make_change(game, LP_CHANGE_LEAVE, player, (uint8_t)lp_game_left(game, player));
+    change.lowest = (int16_t)stats->lowest_life[player];
+    change.life = (int16_t)lp_game_monarch(game);
+    if (!lp_game_set_left(game, player, how)) {
+        return false;
+    }
+    change.counter = (int8_t)how;
+    push(history, &change);
+    return true;
+}
+
 static void undo_life(lp_game_t *game, lp_stats_t *stats, const lp_change_t *change)
 {
     if (change->life != 0) {
@@ -271,6 +287,15 @@ bool lp_history_undo(lp_history_t *history, lp_game_t *game, lp_stats_t *stats)
         case LP_CHANGE_LIFE:
             undo_life(game, stats, &change);
             lp_game_set_kept_in(game, change.player, change.kept);
+            break;
+        case LP_CHANGE_LEAVE:
+            lp_game_set_left(game, change.player, (lp_leave_t)change.source);
+            /* Only a Monarch's leave moved the crown. The picker is not logged, so a crown it moved since
+             * stays where it is unless this undo gives it back to the Monarch who left. */
+            if (change.counter != LP_LEAVE_NONE && change.life == change.player &&
+                lp_game_monarch(game) != change.player) {
+                lp_game_toggle_monarch(game, change.player);
+            }
             break;
         default:
             break;
@@ -321,6 +346,10 @@ static bool is_valid_change(const lp_change_t *change, const lp_game_t *game)
     case LP_CHANGE_GROUP:
         return change->source < LP_GROUP_COUNT && change->flags == 0 &&
                in_range(change->life, 1, LP_GROUP_AMOUNT_MAX);
+    case LP_CHANGE_LEAVE:
+        return change->source < LP_LEAVE_COUNT && in_range(change->counter, 0, LP_LEAVE_COUNT - 1) &&
+               change->counter != change->source && change->flags == 0 &&
+               ((change->life >= 0 && change->life < lp_game_players(game)) || change->life == LP_NO_PLAYER);
     default:
         return false;
     }

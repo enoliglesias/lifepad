@@ -507,6 +507,68 @@ static void commander_casts_are_logged_and_undone(void)
     CHECK(!lp_history_tax(&t.history, &t.game, &t.stats, 0, 1, false));
 }
 
+static void a_leave_is_logged_and_undone_with_the_monarch(void)
+{
+    table_t t;
+    start(&t, 3, 40);
+    lp_game_toggle_monarch(&t.game, 1);
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 1, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_left(&t.game, 1) == LP_LEAVE_CONCEDED);
+    CHECK(lp_game_monarch(&t.game) == 0);
+    CHECK(lp_history_count(&t.history) == 1);
+    const lp_change_t *c = lp_history_entry(&t.history, 0);
+    CHECK(c->kind == LP_CHANGE_LEAVE);
+    CHECK(c->player == 1);
+    CHECK(c->counter == LP_LEAVE_CONCEDED);
+    CHECK(c->source == LP_LEAVE_NONE);
+    CHECK(c->life == 1);
+    CHECK(c->turn == 1);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+
+    /* Coming back is a change of its own, logged with the Monarch at that moment. */
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 1, LP_LEAVE_NONE));
+    CHECK(lp_history_count(&t.history) == 2);
+    c = lp_history_entry(&t.history, 0);
+    CHECK(c->counter == LP_LEAVE_NONE);
+    CHECK(c->source == LP_LEAVE_CONCEDED);
+    CHECK(c->life == 0);
+    CHECK(lp_game_monarch(&t.game) == 0);
+
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_left(&t.game, 1) == LP_LEAVE_CONCEDED);
+    CHECK(lp_game_monarch(&t.game) == 0);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_left(&t.game, 1) == LP_LEAVE_NONE);
+    CHECK(lp_game_monarch(&t.game) == 1);
+}
+
+static void a_leave_without_a_monarch_is_undone(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 0, LP_LEAVE_LOST));
+    CHECK(lp_history_entry(&t.history, 0)->life == LP_NO_PLAYER);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_left(&t.game, 0) == LP_LEAVE_NONE);
+    CHECK(lp_game_monarch(&t.game) == LP_NO_PLAYER);
+}
+
+static void bad_leaves_are_rejected(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(!lp_history_leave(&t.history, &t.game, &t.stats, 0, LP_LEAVE_NONE));
+    CHECK(!lp_history_leave(&t.history, &t.game, &t.stats, 2, LP_LEAVE_CONCEDED));
+    CHECK(!lp_history_leave(&t.history, &t.game, &t.stats, 0, LP_LEAVE_COUNT));
+    CHECK(!lp_history_leave(NULL, &t.game, &t.stats, 0, LP_LEAVE_CONCEDED));
+    CHECK(!lp_history_leave(&t.history, &t.game, NULL, 0, LP_LEAVE_CONCEDED));
+    CHECK(lp_history_count(&t.history) == 0);
+    t.stats.ended = true;
+    CHECK(!lp_history_leave(&t.history, &t.game, &t.stats, 0, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_left(&t.game, 0) == LP_LEAVE_NONE);
+}
+
 static void corrupted_logs_are_invalid(void)
 {
     table_t t;
@@ -527,6 +589,44 @@ static void corrupted_logs_are_invalid(void)
     h = t.history;
     h.changes[0].kind = LP_CHANGE_KIND_COUNT;
     CHECK(!lp_history_is_valid(&h, &t.game));
+
+    table_t l;
+    start(&l, 3, 40);
+    lp_history_leave(&l.history, &l.game, &l.stats, 1, LP_LEAVE_CONCEDED);
+    CHECK(lp_history_is_valid(&l.history, &l.game));
+    h = l.history;
+    h.changes[0].source = LP_LEAVE_CONCEDED;
+    CHECK(!lp_history_is_valid(&h, &l.game));
+    h = l.history;
+    h.changes[0].counter = LP_LEAVE_COUNT;
+    CHECK(!lp_history_is_valid(&h, &l.game));
+    h = l.history;
+    h.changes[0].source = LP_LEAVE_COUNT;
+    CHECK(!lp_history_is_valid(&h, &l.game));
+    h = l.history;
+    h.changes[0].life = 3;
+    CHECK(!lp_history_is_valid(&h, &l.game));
+    h = l.history;
+    h.changes[0].life = -1;
+    CHECK(!lp_history_is_valid(&h, &l.game));
+    h = l.history;
+    h.changes[0].life = -2;
+    CHECK(!lp_history_is_valid(&h, &l.game));
+    h = l.history;
+    h.changes[0].counter = -1;
+    CHECK(!lp_history_is_valid(&h, &l.game));
+    h = l.history;
+    h.changes[0].life = 2;
+    CHECK(lp_history_is_valid(&h, &l.game));
+    h = l.history;
+    h.changes[0].life = LP_NO_PLAYER;
+    CHECK(lp_history_is_valid(&h, &l.game));
+    /* A leave is never part of a group, even after an older entry. */
+    lp_history_leave(&l.history, &l.game, &l.stats, 2, LP_LEAVE_LOST);
+    h = l.history;
+    CHECK(lp_history_is_valid(&h, &l.game));
+    h.changes[1].flags = LP_CHANGE_IN_GROUP;
+    CHECK(!lp_history_is_valid(&h, &l.game));
 
     h = t.history;
     h.changes[0].player = 3;
@@ -591,6 +691,59 @@ static void corrupted_logs_are_invalid(void)
     CHECK(lp_history_is_valid(&h, &t.game));
 }
 
+static void undoing_a_leave_moves_only_the_crown_it_passed_on(void)
+{
+    table_t t;
+    start(&t, 4, 40);
+    lp_game_toggle_monarch(&t.game, 0);
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 2, LP_LEAVE_CONCEDED));
+    lp_game_toggle_monarch(&t.game, 3); /* the picker, which is not logged */
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_left(&t.game, 2) == LP_LEAVE_NONE);
+    CHECK(lp_game_monarch(&t.game) == 3);
+
+    /* Coming back moved nothing, so undoing it moves nothing either. */
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 2, LP_LEAVE_LOST));
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 2, LP_LEAVE_NONE));
+    lp_game_toggle_monarch(&t.game, 1);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_left(&t.game, 2) == LP_LEAVE_LOST);
+    CHECK(lp_game_monarch(&t.game) == 1);
+
+    /* A Monarch's leave gives the crown back to them, wherever it went since. */
+    start(&t, 4, 40);
+    lp_game_toggle_monarch(&t.game, 2);
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 2, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_monarch(&t.game) == 0);
+    lp_game_toggle_monarch(&t.game, 3);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_monarch(&t.game) == 2);
+}
+
+static void undoing_a_leave_keeps_the_turn(void)
+{
+    table_t t;
+    start(&t, 3, 40);
+    lp_game_end_turn(&t.game);
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 1, LP_LEAVE_CONCEDED));
+    const uint16_t turn = lp_game_turn(&t.game);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_active(&t.game) == 1);
+    CHECK(lp_game_turn(&t.game) == turn);
+}
+
+static void group_actions_skip_players_who_left(void)
+{
+    table_t t;
+    start(&t, 3, 20);
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 1, LP_LEAVE_CONCEDED));
+    CHECK(lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_DRAIN, 2));
+    CHECK(lp_game_life(&t.game, 0) == 22);
+    CHECK(lp_game_life(&t.game, 1) == 20);
+    CHECK(lp_game_life(&t.game, 2) == 18);
+    CHECK(!lp_history_group(&t.history, &t.game, &t.stats, 1, LP_GROUP_DRAIN, 2));
+}
+
 int main(void)
 {
     a_cleared_history_is_empty();
@@ -618,7 +771,13 @@ int main(void)
     merging_after_undo_and_after_a_group();
     more_bad_input_is_rejected();
     commander_casts_are_logged_and_undone();
+    a_leave_is_logged_and_undone_with_the_monarch();
+    a_leave_without_a_monarch_is_undone();
+    bad_leaves_are_rejected();
     corrupted_logs_are_invalid();
+    undoing_a_leave_moves_only_the_crown_it_passed_on();
+    undoing_a_leave_keeps_the_turn();
+    group_actions_skip_players_who_left();
     puts("history tests passed");
     return 0;
 }

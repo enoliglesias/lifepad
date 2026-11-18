@@ -290,6 +290,32 @@ static void null_arguments_are_rejected(void)
     CHECK(lp_save_checksum(NULL) == 0);
 }
 
+static void a_leave_is_saved_with_its_history(void)
+{
+    state_t in;
+    sample(&in);
+    lp_game_toggle_monarch(&in.game, 3);
+    CHECK(lp_history_leave(&in.history, &in.game, &in.stats, 3, LP_LEAVE_CONCEDED));
+    lp_stats_update_out(&in.stats, &in.game);
+    lp_save_t save;
+    CHECK(lp_save_pack(&save, &in.settings, &in.game, &in.stats, &in.history, in.format, in.in_game));
+
+    state_t out;
+    memset(&out, 0, sizeof out);
+    CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.stats, &out.history, &out.format, &out.in_game));
+    CHECK(lp_game_left(&out.game, 3) == LP_LEAVE_CONCEDED);
+    CHECK(lp_game_monarch(&out.game) == 1);
+    CHECK(out.stats.out_reason[3] == LP_OUT_CONCEDED);
+    CHECK(lp_history_entry(&out.history, 0)->kind == LP_CHANGE_LEAVE);
+    CHECK(lp_history_undo(&out.history, &out.game, &out.stats));
+    CHECK(lp_game_left(&out.game, 3) == LP_LEAVE_NONE);
+    CHECK(lp_game_monarch(&out.game) == 3);
+
+    save.game.left[1] = LP_LEAVE_COUNT;
+    reseal(&save);
+    expect_rejected(&save);
+}
+
 int main(void)
 {
     a_packed_game_unpacks_unchanged();
@@ -305,6 +331,7 @@ int main(void)
     bad_bool_bytes_are_rejected();
     a_game_that_does_not_fit_its_format_is_rejected();
     null_arguments_are_rejected();
+    a_leave_is_saved_with_its_history();
     puts("save tests passed");
     return 0;
 }

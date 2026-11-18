@@ -55,7 +55,8 @@ bool lp_stats_life_changed(lp_stats_t *stats, const lp_game_t *game, uint8_t pla
 bool lp_stats_life_undone(lp_stats_t *stats, const lp_game_t *game, uint8_t player, int delta, int lowest);
 
 /* Records the turn number and the reason for every player who has gone out (lp_game_is_out) since the
- * last call, and clears players who are back in. Does nothing for NULL arguments or an ended game. */
+ * last call, and clears players who are back in. A player who came back from leaving the game but is still
+ * out on a total is recorded again with that reason. Does nothing for NULL arguments or an ended game. */
 void lp_stats_update_out(lp_stats_t *stats, const lp_game_t *game);
 
 /* Closes the turn in progress as a played turn, keeps the name of each seat in the game from `settings`

@@ -233,10 +233,46 @@ uint8_t lp_game_commander_damage(const lp_game_t *game, uint8_t victim, uint8_t 
     return game->commander_damage[victim][source];
 }
 
+/* The player who becomes the Monarch when `leaving`, the Monarch, leaves the game: the active player, or the
+ * next one after them in turn order who is still in (CR 724.4). */
+static uint8_t monarch_after(const lp_game_t *game, uint8_t leaving)
+{
+    const uint8_t active = game->active;
+    if (active != leaving && !lp_game_is_out(game, active)) {
+        return active;
+    }
+    for (uint8_t seat = next_seat(game, active); seat != active; seat = next_seat(game, seat)) {
+        if (!lp_game_is_out(game, seat)) {
+            return seat;
+        }
+    }
+    return LP_NO_PLAYER;
+}
+
+bool lp_game_set_left(lp_game_t *game, uint8_t player, lp_leave_t how)
+{
+    if (!is_player(game, player) || (unsigned)how >= LP_LEAVE_COUNT || game->left[player] == how) {
+        return false;
+    }
+    game->left[player] = (uint8_t)how;
+    if (how != LP_LEAVE_NONE && game->monarch == player) {
+        game->monarch = monarch_after(game, player);
+    }
+    return true;
+}
+
+lp_leave_t lp_game_left(const lp_game_t *game, uint8_t player)
+{
+    return is_player(game, player) ? (lp_leave_t)game->left[player] : LP_LEAVE_NONE;
+}
+
 lp_out_reason_t lp_game_out_reason(const lp_game_t *game, uint8_t player, uint8_t *source)
 {
     if (!is_player(game, player)) {
         return LP_OUT_NONE;
+    }
+    if (game->left[player] != LP_LEAVE_NONE) {
+        return game->left[player] == LP_LEAVE_CONCEDED ? LP_OUT_CONCEDED : LP_OUT_LOST;
     }
     uint8_t commander = 0;
     const uint8_t reasons = out_reasons(game, player, &commander);
@@ -259,12 +295,13 @@ bool lp_game_is_out(const lp_game_t *game, uint8_t player)
     if (!is_player(game, player)) {
         return false;
     }
-    return (out_reasons(game, player, NULL) & ~game->kept_reasons[player]) != 0;
+    return game->left[player] != LP_LEAVE_NONE ||
+           (out_reasons(game, player, NULL) & ~game->kept_reasons[player]) != 0;
 }
 
 bool lp_game_keep_in(lp_game_t *game, uint8_t player)
 {
-    if (!is_player(game, player)) {
+    if (!is_player(game, player) || game->left[player] != LP_LEAVE_NONE) {
         return false;
     }
     const uint8_t reasons = out_reasons(game, player, NULL);
@@ -305,7 +342,7 @@ bool lp_game_is_valid(const lp_game_t *game)
         if (game->life[player] < LP_LIFE_MIN || game->life[player] > LP_LIFE_MAX ||
             game->poison[player] > LP_COUNTER_MAX || game->commander_damage[player][player] != 0 ||
             (game->kept_reasons[player] & ~LP_OUT_ALL) != 0 ||
-            game->commander_casts[player] > LP_COMMANDER_CASTS_MAX) {
+            game->commander_casts[player] > LP_COMMANDER_CASTS_MAX || game->left[player] >= LP_LEAVE_COUNT) {
             return false;
         }
         for (uint8_t source = 0; source < LP_MAX_PLAYERS; source++) {

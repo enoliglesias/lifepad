@@ -19,6 +19,7 @@ typedef enum {
     LP_CHANGE_COMMANDER, /* commander damage, with the life it took when it lowers life */
     LP_CHANGE_TAX,       /* commander casts (each one +2 tax) */
     LP_CHANGE_GROUP,     /* the head of a group action; changes nothing itself */
+    LP_CHANGE_LEAVE,     /* a player left the game or came back */
     LP_CHANGE_KIND_COUNT
 } lp_change_kind_t;
 
@@ -34,12 +35,17 @@ typedef enum {
 #define LP_CHANGE_IN_GROUP 0x01u
 
 typedef struct {
-    int16_t life;    /* life change applied; for LP_CHANGE_GROUP, the action's amount */
+    /* life change applied; for LP_CHANGE_GROUP, the action's amount; for LP_CHANGE_LEAVE, the Monarch
+     * before the change (LP_NO_PLAYER for none) */
+    int16_t life;
     int16_t lowest;  /* the player's lowest life (statistics) before the change */
     uint16_t turn;   /* lp_game_turn when it happened */
-    int8_t counter;  /* poison, commander damage or commander casts change applied */
+    /* poison, commander damage or commander casts change applied; for LP_CHANGE_LEAVE, the new lp_leave_t */
+    int8_t counter;
     uint8_t player;  /* the player changed; for LP_CHANGE_GROUP, the one who did the action */
-    uint8_t source;  /* the commander's seat for LP_CHANGE_COMMANDER, the lp_group_t for LP_CHANGE_GROUP */
+    /* the commander's seat for LP_CHANGE_COMMANDER, the lp_group_t for LP_CHANGE_GROUP, the lp_leave_t before
+     * the change for LP_CHANGE_LEAVE */
+    uint8_t source;
     uint8_t kind;    /* lp_change_kind_t */
     uint8_t flags;   /* LP_CHANGE_IN_GROUP or 0 */
     uint8_t kept;    /* the player's accepted reasons to be out (lp_game_kept_in) before the change */
@@ -87,8 +93,13 @@ bool lp_history_commander(lp_history_t *history, lp_game_t *game, lp_stats_t *st
 bool lp_history_group(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t actor,
                       lp_group_t action, int amount);
 
+/* Makes `player` leave the game or come back (lp_game_set_left) and logs it with the Monarch before the
+ * change, so undoing the leave of a Monarch gives them the crown back. Never merges. Also false when lp_game_set_left is. */
+bool lp_history_leave(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player, lp_leave_t how);
+
 /* Removes the newest entry, or the newest group with all its changes, and applies the opposite changes
- * to `game` and `stats` (life lost or gained taken back, the lowest life and the kept-in reasons restored).
+ * to `game` and `stats` (life lost or gained taken back, the lowest life and the kept-in reasons restored;
+ * undoing a Monarch's leave also gives them the crown back).
  * Returns false with an empty log, NULL arguments or an ended game. Call lp_stats_update_out afterwards. */
 bool lp_history_undo(lp_history_t *history, lp_game_t *game, lp_stats_t *stats);
 
@@ -102,7 +113,8 @@ const lp_change_t *lp_history_entry(const lp_history_t *history, size_t index);
  * known kind, a player of the game, a valid source (another player's commander, or a group action),
  * known flags and kept reasons, a turn in 1..LP_TURN_MAX, a lowest life in the life range, a counter
  * change within LP_COUNTER_MAX (LP_COMMANDER_CASTS_MAX for tax), no life change on poison and tax
- * entries, a life change the life range allows (a group's amount in 1..LP_GROUP_AMOUNT_MAX); and an
+ * entries, a leave between two different lp_leave_t values with a Monarch that is a player or LP_NO_PLAYER
+ * and no flags, a life change the life range allows (a group's amount in 1..LP_GROUP_AMOUNT_MAX); and an
  * oldest entry that is not part of a group. Slots past the count are not checked. False for NULL
  * arguments. */
 bool lp_history_is_valid(const lp_history_t *history, const lp_game_t *game);

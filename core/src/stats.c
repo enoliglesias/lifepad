@@ -111,6 +111,15 @@ bool lp_stats_life_undone(lp_stats_t *stats, const lp_game_t *game, uint8_t play
     return true;
 }
 
+/* A player recorded as having left who came back, or left another way, while still out: the reason recorded
+ * no longer says why they are out. A total that put them out first stays recorded. */
+static bool reason_is_stale(const lp_stats_t *stats, const lp_game_t *game, uint8_t player)
+{
+    const uint8_t recorded = stats->out_reason[player];
+    return (recorded == LP_OUT_CONCEDED || recorded == LP_OUT_LOST) &&
+           lp_game_out_reason(game, player, NULL) != (lp_out_reason_t)recorded;
+}
+
 void lp_stats_update_out(lp_stats_t *stats, const lp_game_t *game)
 {
     if (stats == NULL || game == NULL || is_ended(stats)) {
@@ -121,7 +130,7 @@ void lp_stats_update_out(lp_stats_t *stats, const lp_game_t *game)
             stats->out_round[player] = 0;
             stats->out_reason[player] = LP_OUT_NONE;
             stats->out_source[player] = 0;
-        } else if (stats->out_round[player] == 0) {
+        } else if (stats->out_round[player] == 0 || reason_is_stale(stats, game, player)) {
             uint8_t source = 0;
             stats->out_reason[player] = (uint8_t)lp_game_out_reason(game, player, &source);
             stats->out_source[player] = stats->out_reason[player] == LP_OUT_COMMANDER ? source : 0;
@@ -244,7 +253,7 @@ bool lp_stats_is_valid(const lp_stats_t *stats, const lp_game_t *game)
         if (!lp_settings_is_stored_name(stats->names[player])) {
             return false;
         }
-        if (stats->out_reason[player] > LP_OUT_COMMANDER ||
+        if (stats->out_reason[player] >= LP_OUT_COUNT ||
             (stats->out_source[player] != 0 && !is_player(game, stats->out_source[player]))) {
             return false;
         }

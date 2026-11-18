@@ -176,6 +176,22 @@ static void going_out_records_round_reason_and_source(void)
     CHECK(s.out_reason[2] == LP_OUT_NONE);
 }
 
+static void leaving_records_its_reason(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    start(&g, &s, 3, 40);
+    lp_game_set_turn(&g, 4);
+    lp_game_set_left(&g, 1, LP_LEAVE_CONCEDED);
+    lp_game_set_left(&g, 2, LP_LEAVE_LOST);
+    lp_stats_update_out(&s, &g);
+    CHECK(s.out_round[1] == 4);
+    CHECK(s.out_reason[1] == LP_OUT_CONCEDED);
+    CHECK(s.out_reason[2] == LP_OUT_LOST);
+    CHECK(s.out_source[1] == 0);
+    CHECK(lp_stats_is_valid(&s, &g));
+}
+
 static void ending_the_game_closes_the_turn_and_freezes(void)
 {
     lp_game_t g;
@@ -258,8 +274,12 @@ static void corrupted_stats_are_invalid(void)
     bad.winner = 2;
     CHECK(!lp_stats_is_valid(&bad, &g));
     bad = s;
-    bad.out_reason[0] = LP_OUT_COMMANDER + 1;
+    bad.out_reason[0] = LP_OUT_LOST + 1;
     CHECK(!lp_stats_is_valid(&bad, &g));
+    bad = s;
+    bad.out_reason[0] = LP_OUT_LOST;
+    bad.out_round[0] = 3;
+    CHECK(lp_stats_is_valid(&bad, &g));
     bad = s;
     bad.out_source[1] = 2;
     CHECK(!lp_stats_is_valid(&bad, &g));
@@ -444,6 +464,27 @@ static void corrupted_kept_names_are_invalid(void)
     CHECK(!lp_stats_is_valid(&s, &g));
 }
 
+static void coming_back_clears_or_records_the_reason_again(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    start(&g, &s, 3, 40);
+    lp_game_set_turn(&g, 2);
+    lp_game_set_left(&g, 1, LP_LEAVE_CONCEDED);
+    lp_game_set_left(&g, 2, LP_LEAVE_CONCEDED);
+    lp_stats_update_out(&s, &g);
+    lp_game_set_turn(&g, 5);
+    lp_game_adjust(&g, 2, -40);
+    lp_game_set_left(&g, 1, LP_LEAVE_NONE);
+    lp_game_set_left(&g, 2, LP_LEAVE_NONE);
+    lp_stats_update_out(&s, &g);
+    CHECK(s.out_round[1] == 0);
+    CHECK(s.out_reason[1] == LP_OUT_NONE);
+    /* Still out on life after coming back: the reason is that, from now. */
+    CHECK(s.out_reason[2] == LP_OUT_LIFE);
+    CHECK(s.out_round[2] == 5);
+}
+
 int main(void)
 {
     lp_settings_defaults(&k_settings);
@@ -471,7 +512,9 @@ int main(void)
     slowest_player_needs_some_time();
     clear_clocks_keeps_everything_else();
     corrupted_stats_are_invalid();
+    leaving_records_its_reason();
     null_arguments_are_rejected();
+    coming_back_clears_or_records_the_reason_again();
     puts("stats tests passed");
     return 0;
 }

@@ -546,10 +546,138 @@ static void corrupted_games_are_invalid(void)
     g.turn = LP_TURN_MAX + 1;
     CHECK(!lp_game_is_valid(&g));
 
+    g = base;
+    g.left[1] = LP_LEAVE_COUNT;
+    CHECK(!lp_game_is_valid(&g));
+    g = base;
+    g.left[3] = LP_LEAVE_LOST;
+    CHECK(lp_game_is_valid(&g));
+
     lp_game_init(&base, 2, 20);
     g = base;
     g.monarch = 2;
     CHECK(!lp_game_is_valid(&g));
+}
+
+static void leaving_puts_a_player_out_whatever_their_totals(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 40);
+    CHECK(lp_game_left(&g, 1) == LP_LEAVE_NONE);
+    CHECK(lp_game_set_left(&g, 1, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_left(&g, 1) == LP_LEAVE_CONCEDED);
+    CHECK(lp_game_is_out(&g, 1));
+    CHECK(lp_game_out_reason(&g, 1, NULL) == LP_OUT_CONCEDED);
+    CHECK(lp_game_life(&g, 1) == 40);
+    CHECK(!lp_game_keep_in(&g, 1));
+    CHECK(!lp_game_set_left(&g, 1, LP_LEAVE_CONCEDED));
+
+    CHECK(lp_game_set_left(&g, 1, LP_LEAVE_LOST));
+    CHECK(lp_game_out_reason(&g, 1, NULL) == LP_OUT_LOST);
+    CHECK(lp_game_set_left(&g, 1, LP_LEAVE_NONE));
+    CHECK(!lp_game_is_out(&g, 1));
+    CHECK(lp_game_out_reason(&g, 1, NULL) == LP_OUT_NONE);
+}
+
+static void leaving_comes_before_lethal_totals(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    lp_game_adjust(&g, 0, -20);
+    CHECK(lp_game_set_left(&g, 0, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_out_reason(&g, 0, NULL) == LP_OUT_CONCEDED);
+    CHECK(lp_game_set_left(&g, 0, LP_LEAVE_NONE));
+    CHECK(lp_game_out_reason(&g, 0, NULL) == LP_OUT_LIFE);
+    CHECK(lp_game_is_out(&g, 0));
+}
+
+static void leaving_rejects_bad_input(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 40);
+    CHECK(!lp_game_set_left(&g, 3, LP_LEAVE_CONCEDED));
+    CHECK(!lp_game_set_left(&g, 0, LP_LEAVE_COUNT));
+    CHECK(!lp_game_set_left(&g, 0, (lp_leave_t)-1));
+    CHECK(!lp_game_set_left(NULL, 0, LP_LEAVE_CONCEDED));
+    CHECK(!lp_game_set_left(&g, 0, LP_LEAVE_NONE));
+    CHECK(lp_game_left(&g, 3) == LP_LEAVE_NONE);
+    CHECK(lp_game_left(NULL, 0) == LP_LEAVE_NONE);
+    for (uint8_t p = 0; p < 3; p++) {
+        CHECK(lp_game_left(&g, p) == LP_LEAVE_NONE);
+    }
+}
+
+static void a_monarch_who_leaves_passes_the_crown_to_the_active_player(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 4, 40);
+    lp_game_toggle_monarch(&g, 2);
+    CHECK(lp_game_set_left(&g, 2, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_monarch(&g) == 0);
+
+    /* A player who is not the Monarch leaves: the crown stays. */
+    CHECK(lp_game_set_left(&g, 3, LP_LEAVE_LOST));
+    CHECK(lp_game_monarch(&g) == 0);
+
+    /* Coming back moves nothing. */
+    CHECK(lp_game_set_left(&g, 2, LP_LEAVE_NONE));
+    CHECK(lp_game_monarch(&g) == 0);
+}
+
+static void an_active_monarch_who_leaves_passes_the_crown_on(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 4, 40);
+    lp_game_end_turn(&g);
+    lp_game_toggle_monarch(&g, 1);
+    lp_game_adjust(&g, 2, -40);
+    CHECK(lp_game_set_left(&g, 1, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_monarch(&g) == 3);
+
+    /* An active player who is out cannot take it either. */
+    lp_game_init(&g, 3, 40);
+    lp_game_toggle_monarch(&g, 1);
+    lp_game_adjust(&g, 0, -40);
+    CHECK(lp_game_set_left(&g, 1, LP_LEAVE_LOST));
+    CHECK(lp_game_monarch(&g) == 2);
+
+    /* Nobody left to take it. */
+    lp_game_init(&g, 2, 20);
+    lp_game_toggle_monarch(&g, 0);
+    CHECK(lp_game_set_left(&g, 1, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_set_left(&g, 0, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_monarch(&g) == LP_NO_PLAYER);
+}
+
+static void leaving_keeps_the_turn_until_it_ends(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 40);
+    CHECK(lp_game_set_left(&g, 0, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_active(&g) == 0);
+    lp_game_end_turn(&g);
+    lp_game_end_turn(&g);
+    lp_game_end_turn(&g);
+    CHECK(lp_game_active(&g) == 1);
+}
+
+static void the_last_player_in_wins_after_a_concession(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    CHECK(lp_game_last_player(&g) == LP_NO_PLAYER);
+    lp_game_set_left(&g, 1, LP_LEAVE_CONCEDED);
+    CHECK(lp_game_last_player(&g) == 0);
+}
+
+static void restart_brings_back_players_who_left(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    lp_game_set_left(&g, 1, LP_LEAVE_LOST);
+    CHECK(lp_game_restart(&g));
+    CHECK(lp_game_left(&g, 1) == LP_LEAVE_NONE);
+    CHECK(!lp_game_is_out(&g, 1));
 }
 
 static void kept_in_for_one_reason_still_loses_to_another(void)
@@ -702,6 +830,38 @@ static void commander_casts_count_the_tax(void)
     CHECK(lp_game_commander_casts(&g, 2) == 0);
 }
 
+static void the_crown_passes_in_turn_order_from_the_active_player(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 4, 40);
+    lp_game_toggle_monarch(&g, 2);
+    /* The active player left; their turn runs on, and the crown goes to the next player after them. */
+    CHECK(lp_game_set_left(&g, 0, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_set_left(&g, 2, LP_LEAVE_CONCEDED));
+    CHECK(lp_game_monarch(&g) == 1);
+}
+
+static void keeping_in_survives_leaving_and_coming_back(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 20);
+    lp_game_adjust(&g, 1, -20);
+    CHECK(lp_game_keep_in(&g, 1));
+    CHECK(lp_game_set_left(&g, 1, LP_LEAVE_LOST));
+    CHECK(lp_game_is_out(&g, 1));
+    CHECK(lp_game_set_left(&g, 1, LP_LEAVE_NONE));
+    CHECK(!lp_game_is_out(&g, 1));
+
+    /* Out on a total and not kept in: back out on that total, and it can be kept in again. */
+    lp_game_adjust(&g, 2, -20);
+    CHECK(lp_game_set_left(&g, 2, LP_LEAVE_CONCEDED));
+    CHECK(!lp_game_keep_in(&g, 2));
+    CHECK(lp_game_set_left(&g, 2, LP_LEAVE_NONE));
+    CHECK(lp_game_out_reason(&g, 2, NULL) == LP_OUT_LIFE);
+    CHECK(lp_game_keep_in(&g, 2));
+    CHECK(!lp_game_is_out(&g, 2));
+}
+
 int main(void)
 {
     commander_casts_count_the_tax();
@@ -754,6 +914,16 @@ int main(void)
     end_turn_with_everyone_else_out_moves_by_one();
     started_games_are_valid();
     corrupted_games_are_invalid();
+    leaving_puts_a_player_out_whatever_their_totals();
+    leaving_comes_before_lethal_totals();
+    leaving_rejects_bad_input();
+    a_monarch_who_leaves_passes_the_crown_to_the_active_player();
+    an_active_monarch_who_leaves_passes_the_crown_on();
+    leaving_keeps_the_turn_until_it_ends();
+    the_last_player_in_wins_after_a_concession();
+    restart_brings_back_players_who_left();
+    the_crown_passes_in_turn_order_from_the_active_player();
+    keeping_in_survives_leaving_and_coming_back();
     puts("game tests passed");
     return 0;
 }
