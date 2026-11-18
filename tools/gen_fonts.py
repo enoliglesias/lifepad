@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "core" / "assets"
 
 ASCII = "".join(chr(c) for c in range(0x20, 0x7F))
-TEXT_EXTRA = "·−"  # middle dot, minus sign
+TEXT_EXTRA = "·−Ñ"  # middle dot, minus sign, N with tilde (player names)
 DIGITS = "-0123456789"
 
 # name, ttf, pixel size, characters, tight (line box = glyph box), needs a built-in fallback for LV_SYMBOL_*
