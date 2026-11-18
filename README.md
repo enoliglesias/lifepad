@@ -13,6 +13,7 @@ Built with C and [LVGL](https://lvgl.io/). The UI can be developed on a PC with 
 - Turns that pass clockwise, a random first player, the Monarch, commander damage and optional poison.
 - Players at 0 life, 10 poison or 21 commander damage fade out and are skipped, with a tap to keep them in.
 - Optional turn timer on the center hub.
+- A history of the last life and counter changes (32 entries; a group change takes one per player) with Undo, and group life changes in one step: drain, each opponent loses, everyone loses or gains.
 - A game summary (time per player and turn, life lost and gained, commander damage, eliminations), a winner card when one player is left, End game, and Rematch with a new random first player.
 - Player names from a saved list of up to 8, typed once on an on-screen keyboard.
 - Layouts facing each other around the table or all on the same side.

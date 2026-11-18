@@ -39,6 +39,7 @@ status: active
 
 - A player can have several reasons to have lost at once: `LP_OUT_LIFE` (life 0 or less), `LP_OUT_POISON` (`LP_POISON_LETHAL`, 10, or more) and `LP_OUT_COMMANDER` (`LP_COMMANDER_DAMAGE_LETHAL`, 21, or more from one commander).
 - `lp_game_keep_in(game, player)`: keeps a player in the game (cards such as "you can't lose the game") by accepting every reason they have now, stored as `LP_OUT_MASK` bits in `kept_reasons`. False when the player has no reason. Each accepted bit clears by itself as soon as its reason does, after any life or counter change, so the next lethal change of that kind puts the player out again, and a different reason puts them out at once.
+- `lp_game_kept_in(game, player)` reads those bits (0 for an invalid player); `lp_game_set_kept_in(game, player, reasons)` sets them back, keeping only the reasons the player has now, so undoing a change ([history](history.md)) restores a player kept in. False for an invalid player or bits outside `LP_OUT_ALL`.
 - `lp_game_is_out(game, player)`: the player has a reason that was not accepted.
 - `lp_game_out_reason(game, player, &source)`: the first reason, in the order above, that was not accepted; if all were, the first current one; `LP_OUT_NONE` otherwise or for an invalid player. For `LP_OUT_COMMANDER`, `source` (may be `NULL`) gets the commander's seat; otherwise it is left as is.
 - Counters are checked whether or not their rule is on. Turning a rule off hides its counter but keeps the value, so a lethal count set earlier still puts the player out.

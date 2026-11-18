@@ -16,6 +16,7 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
   - [`game-state.md`](domain/game-state.md): `lp_game_t`: life, turns, the Monarch, poison and commander damage, players out of the game, validation, and formats (Standard, Commander).
   - [`settings.md`](domain/settings.md): `lp_settings_t`: seat colors and names, layouts, rules, Monarch crown placement, hold step, brightness and sleep.
   - [`stats.md`](domain/stats.md): `lp_stats_t`: turn times, life totals, eliminations, the end of the game and the winner.
+  - [`history.md`](domain/history.md): `lp_history_t`: the log of life and counter changes, undo, and group life changes (drain, each opponent, everyone).
   - [`persistence.md`](domain/persistence.md): the save blob, its validation, and when the UI loads and saves it.
   - [`randomness.md`](domain/randomness.md): the seeded generator, dice and coin.
 - **`adr/`**

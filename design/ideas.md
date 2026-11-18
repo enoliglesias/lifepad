@@ -1,0 +1,173 @@
+# Lifepad: ideas for what comes next
+
+A backlog of features worth considering, written from the table: what players actually fumble with during a game of Magic, and what a shared screen in the middle of the table can do better than dice, spindowns and phone apps.
+
+## The angle: what only Lifepad knows
+
+A phone app or a d20 only stores numbers. Lifepad also knows **whose turn it is, every life change with its sign and its moment, and when each turn ends**. Many rules care about exactly that: "life gained this turn", "an opponent lost life during your turn", "at the beginning of your end step", "if no spells were cast last turn". The ideas that use this knowledge are the ones no other counter offers, so they rank high below.
+
+Effort: **S** (a day or two, fits existing modules), **M** (a new sheet or a new core module), **L** (new subsystem, hardware or connectivity).
+
+Rule numbers and starting totals quoted below should be checked against the current Comprehensive Rules and format pages before implementing; some formats change their rules often.
+
+---
+
+## Tier 1: fix the everyday pain
+
+### 1. Life history and undo (M) — done
+Built as one table-wide log of the last 32 entries (`lp_history_t`, see `knowledge/domain/history.md`) with a History sheet and Undo in the game menu. Possible follow-ups: a per-player filter of the log, and showing the life total after each change.
+
+### 2. Group life actions: "each opponent loses X" (M) — done
+Built as the Drain sheet in the game menu: drain, each opponent loses, everyone loses, everyone gains, one undo each.
+
+### 3. Set or type a life total (S)
+"Your life total becomes 20", Magus of the Mirror swaps, or a +37 combo: holding a half for that is tedious.
+- A numeric keypad sheet (reusing the button matrix from the name keyboard): set, add or subtract an exact amount.
+- A **Swap life totals** action between two players.
+
+### 4. Commander tax and partner commanders (M)
+- **Tax**: a cast counter per commander (+2 generic each time it is cast again from the command zone). Players forget it constantly in long games. One chip per commander in the counters sheet: "Cast 3 times · tax 4".
+- **Partners** (Partner, Friends forever, Doctor's companion, Background has only one commander that deals damage): commander damage is tracked **per commander**, not per player (21 from one commander). Today Lifepad tracks one source per player. A per-player "two commanders" toggle at game start would split that opponent's dot into two in every damage chip.
+- Core: `lp_game_t` grows a commander index in the damage matrix; save format bump.
+
+### 5. Concede and other ways to leave (S)
+Players leave a multiplayer game for reasons Lifepad cannot see: conceding, decking out, Thassa's Oracle, Approach of the Second Sun.
+- A **Remove from game** action in the player's counters sheet with reasons "Conceded", "Lost (other)", and **Won** to end the game for everyone.
+- Feeds the summary ("Round 7 · conceded") and the winner card.
+
+### 6. Danger hints (S)
+A quiet warning before a player is out, so nobody is surprised by lethal:
+- Commander damage from one commander at 15+ turns its number orange, 21+ red (red already exists).
+- Poison at 8+ orange.
+- Optional, in Settings → Table.
+
+### 7. Touch lock (S)
+People rest cards, dice and elbows on the screen. A long press on the hub toggles a lock: life zones stop reacting, the hub shows a padlock, a long press unlocks. Also useful when the device travels in a bag (the screen wakes on touch).
+
+### 8. Format presets and custom starting life (S/M)
+Already listed as "starting life for house rules". Expanding it into presets covers most real tables:
+- Standard / Limited / Modern: 20.
+- Commander: 40, 21 commander damage.
+- Brawl: 25 for two players, 30 for multiplayer (check the current rules).
+- Oathbreaker: 20, no commander damage.
+- Pauper Commander (PDH): 30 (check its current commander damage rule).
+- Custom: starting life stepper, commander damage on/off and its threshold.
+- Two-Headed Giant is a separate item (teams), see 14.
+
+---
+
+## Tier 2: the mechanics Lifepad can automate
+
+### 9. "This turn" figures on the panel (S)
+Lifepad already sees every life change and every End turn, so it can show what cards ask about:
+- **Life gained this turn** (Resplendent Angel, Ajani's Pridemate-style payoffs, "if you gained 3 or more life this turn").
+- **Life lost this turn** (spectacle, bloodthirst, revolt-style checks, Speed below).
+- A small line under the total that appears only when non-zero and resets at End turn. A setting turns it on.
+
+### 10. The Initiative and the Undercity (M)
+The Commander Legends: Battle for Baldur's Gate mechanic is a sibling of the Monarch: one player holds it, it is stolen by combat damage, and the holder ventures at upkeep.
+- A second token next to the Monarch (same three placement options), given from the game menu.
+- Dungeon progress per player (room by room, with the branches), advanced from the counters sheet.
+- **Reminder at turn start**: when the holder's turn begins, flash "Venture into the Undercity".
+
+### 11. End-step and upkeep reminders (S)
+Turn-based triggers everybody forgets:
+- Monarch: when the Monarch taps End turn, a toast "Monarch: draw a card" (it triggers at the beginning of their end step, so the reminder lands at the right moment).
+- Initiative at upkeep (10), and the Ring or other optional trackers below.
+- One setting to turn reminders off.
+
+### 12. Speed (Aetherdrift) (S)
+Speed goes from 1 to 4 and rises once per turn when an opponent loses life during your turn. Lifepad knows both facts, so it can **suggest the increase** automatically (or apply it, as a setting). A small gauge chip per player who has "started their engines".
+
+### 13. Optional per-player trackers (S each, M for the framework)
+A shared framework for small counters that only some decks use, chosen per game so the panel stays clean:
+- Energy, experience, rad counters, tickets.
+- **The Ring tempts you**: ring-bearer level 1-4.
+- **City's blessing**: a permanent flag.
+- **Storm count / spells cast this turn** for the active player, reset at End turn. It also enables automatic **Day/Night** (night when the active player cast no spells during their turn, day when a player cast two or more).
+- **Day/Night** as a global token on the hub, flipped by hand when spells are not counted.
+- UI: a "Trackers" sheet at game start or in the game menu; each enabled tracker becomes a chip in the counters row (which now handles overflow, as the crown does).
+
+### 14. Teams and Two-Headed Giant (M/L)
+Two-Headed Giant: teams share a life total (30) and team poison (15); teammates sit together and take turns together.
+- A team layout: two wide halves, each with two names, one shared total.
+- Also useful for casual team Commander (shared victory, separate life).
+
+### 15. Planechase planar die (S)
+The dice tool already has six dice. Add the planar die (planeswalk face, chaos face, four blanks) and the rule that each roll after the first in a turn costs one more mana, shown as "Next roll costs 2" and reset at End turn.
+
+---
+
+## Tier 3: competitive and playgroup play
+
+### 16. Match play for 1v1 (M)
+Standard and Limited are played as best-of-three:
+- A match score on the hub (1-0), "Next game" instead of Rematch, and the **loser of the previous game chooses play or draw** (a two-button prompt facing that player).
+- The summary keeps each game and the match result.
+
+### 17. Round timer with extra turns (S/M)
+Tournament rounds: 50 minutes, then 5 extra turns.
+- A countdown on the hub instead of the turn timer; at time, it switches to "Turn 1/5" of extra turns and counts them with End turn.
+- Optionally a **chess clock** mode for 1v1 (each player's total time, paused on End turn), for players who practice for timed events.
+
+### 18. Mulligan helper (S)
+A pre-game step after "First player": each player taps their panel to count mulligans; the panel shows "Bottom 2". The first mulligan is free in multiplayer games (check the current rule), so Commander shows "Free mulligan" first.
+
+### 19. Playgroup records (M)
+The saved names make a small league possible:
+- Keep the last N finished games (e.g. 20 summaries of about 40 bytes each in NVS).
+- Per-name records: games, wins, win rate, average turn time, longest game, most common way out.
+- A "Records" page in the main menu.
+
+### 20. Deck tags by color identity (S/M)
+Typing commander names is slow with an 8-letter keyboard, but **color identity** is five toggles (W, U, B, R, G, with no pips copied from WotC artwork; draw them).
+- Chosen per player at game start (optional), shown as small pips by the name.
+- Feeds the records ("Golgari decks: 6 games, 3 wins").
+
+### 21. Summary as a QR code (S)
+LVGL ships a QR code widget. Encode the game summary (names, winner, turns, times) as text or a short URL so players can scan it into their notes or a group chat. No connectivity needed.
+
+### 22. Random tools (S)
+- **Random opponent / random player** picker (chaos cards, "choose an opponent at random", deciding seats), reusing the first-player flash.
+- **Random number 1 to N**.
+
+---
+
+## Tier 4: bigger bets
+
+### 23. Five or six players (L)
+Commander pods of five happen. On a 480x480 screen the panels get small; a hexagon-like layout with smaller life fonts could work for 5. Sketch first; it may not be worth it.
+
+### 24. Wi-Fi: OTA updates, export and a companion page (L)
+- OTA updates so the device can be improved without a cable.
+- A small web page served by the device (stats, records, settings, names typed on a phone keyboard).
+- Keep it optional and off by default; it adds attack surface and power use.
+
+### 25. Several pads in sync (L)
+Each player with their own small screen, synced over ESP-NOW or Wi-Fi, with the big one as the table view. A different product, really; listed for completeness.
+
+### 26. Sound or haptics (L, hardware-dependent)
+A click on taps and a chime for lethal or reminders, only if the board has a buzzer or speaker (check the schematic; otherwise it needs extra hardware).
+
+### 27. Accessibility (S/M)
+- Seat initials or patterns in addition to colors, for color-blind players (the damage dots rely on color alone today).
+- A high-contrast theme and a larger name font option.
+
+### 28. Hidden roles (Treachery-style formats) (M)
+Deal secret roles (Leader, Guardian, Assassin, Traitor) and let each player peek at theirs by holding their panel while the others look away. Fun at casual tables, niche elsewhere.
+
+---
+
+## Deliberate non-goals
+
+- **Tracking the board** (creatures, tokens, the mana pool): too much input for a shared screen; the cards on the table already do it.
+- **Card text, card art or set symbols**: licensing (see the Wizards of the Coast fan content policy note in `CLAUDE.md`), and storage.
+- **Card scanning**: needs a camera and a card database.
+
+## A suggested order
+
+1. The keypad (3): with history, undo and group changes already built, it removes the last slow input.
+2. Format presets (8) and concede (5): small, and they make the summary truthful.
+3. "This turn" figures (9) and reminders (11): cheap, and unique to Lifepad.
+4. Commander tax and partners (4), Initiative (10).
+5. Match play (16) and the round timer (17) for 1v1 players; playgroup records (19) for Commander groups.

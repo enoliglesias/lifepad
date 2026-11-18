@@ -31,7 +31,7 @@ By hand, from a Developer PowerShell: `cmake -S sim -B build -G Ninja`, `cmake -
 - Ninja does not see changes to `sim/lv_conf.h` inside the LVGL build: after editing it, run `cmake --build build --clean-first`, or the old `lvgl.dll` stays (for example without newly enabled fonts, which then fail to link).
 - LVGL must be built as a DLL under MSVC (see [system context](../architecture/system-context.md)).
 - The simulator restores `lifepad.sav` from its working directory (the repository root with `scripts/sim.ps1`; git ignores it). Delete it to start from the defaults.
-- When `lp_settings_t`, `lp_game_t`, `lp_stats_t` or `lp_save_t` change layout, `core/src/save.c` stops building: bump `LP_SAVE_VERSION` and update the expected size there. Older saves are then discarded, settings included.
+- When `lp_settings_t`, `lp_game_t`, `lp_stats_t`, `lp_history_t` or `lp_save_t` change layout, `core/src/save.c` stops building: bump `LP_SAVE_VERSION` and update the expected size there. Older saves are then discarded, settings included.
 
 ## Knowledge sync (`sync-knowledge`)
 Update `knowledge/` to the target state before implementing code that changes architecture, data structures or behavior.

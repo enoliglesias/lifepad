@@ -15,8 +15,8 @@ status: active
 | `current_turn_ms` | Time of the turn in progress (the hub clock shows it). |
 | `turn_ms[p]`, `turns[p]`, `longest_turn_ms[p]` | Finished turns of each player: total time, count and the longest one. |
 | `monarch_ms[p]` | Time each player has held the Monarch. |
-| `life_lost[p]`, `life_gained[p]` | Sum of every life change actually applied, by sign (taps, holds and commander damage that lowers life). |
-| `lowest_life[p]` | The lowest total each player reached. |
+| `life_lost[p]`, `life_gained[p]` | Sum of every life change actually applied, by sign (taps, holds, commander damage that lowers life and group actions such as drains); an undone change is taken back out. |
+| `lowest_life[p]` | The lowest total each player reached; undoing a change restores the value from before it, so an undone dip does not count. |
 | `out_round[p]`, `out_reason[p]`, `out_source[p]` | When each player went out (the turn number, 0 while in), why (`lp_out_reason_t`) and, for commander damage, whose commander. |
 | `ended`, `winner` | Whether the game is finished, and its winner (`LP_NO_PLAYER` for none). |
 | `names[p]` | Each seat's saved name when the game ended (`""` for the default "Player N"), so a finished game keeps the names it was played with even if the settings change later. |
@@ -28,6 +28,7 @@ status: active
 - `lp_stats_end_turn(stats, game)`: closes the active player's turn (count, total, longest; counts saturate) and starts a new one at 0. Call it before `lp_game_end_turn`. Ignored for a game never started or once the game has ended.
 - `lp_stats_restart_turn(stats)`: drops the time of the turn in progress, for example when the first player is picked. Turns already played stay, so picking the first player mid-game can show fewer rounds than turns played.
 - `lp_stats_life_changed(stats, game, player, delta)`: records a life change already applied to the game (saturating) and lowers `lowest_life` when the new total is lower. Ignored once the game has ended.
+- `lp_stats_life_undone(stats, game, player, delta, lowest)`: takes back a change of `delta` that `lp_stats_life_changed` recorded (subtracting it from the life lost or gained, never below 0) and sets the lowest life back to `lowest`. Used by `lp_history_undo` ([history](history.md)). Ignored once the game has ended.
 - `lp_stats_update_out(stats, game)`: records, for every player who has just gone out (`lp_game_is_out`), the current turn number and the reason; a player who comes back is cleared. Ignored once the game has ended.
 - `lp_stats_end(stats, game, settings, winner)`: closes the turn in progress as a played turn, copies the name of each seat in the game from `settings` (other seats stay empty), then marks the game ended with `winner` (a player or `LP_NO_PLAYER`; the UI always passes a player). False for `NULL` arguments (`settings` included), a game that was never started, an invalid winner, or a game that had already ended.
 

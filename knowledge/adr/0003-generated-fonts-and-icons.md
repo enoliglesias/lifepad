@@ -7,7 +7,7 @@ status: accepted
 
 ## Context
 
-The design needs bold life totals up to 120 px, ExtraBold titles and a few icons (crown, poison drop, dice shapes, coin, flag, trophy, summary bars). LVGL ships Montserrat in one weight up to 48 px and only the `LV_SYMBOL_*` icons. LVGL's own converter, `lv_font_conv`, needs Node.js, which the development machine does not have, and icon fonts bring their own licenses.
+The design needs bold life totals up to 120 px, ExtraBold titles and a few icons (crown, poison drop, dice shapes, coin, flag, trophy, summary bars, drain drops, history clock). LVGL ships Montserrat in one weight up to 48 px and only the `LV_SYMBOL_*` icons. LVGL's own converter, `lv_font_conv`, needs Node.js, which the development machine does not have, and icon fonts bring their own licenses.
 
 ## Decision
 
