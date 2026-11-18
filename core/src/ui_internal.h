@@ -8,6 +8,7 @@
 #include "lifepad/dice.h"
 #include "lifepad/format.h"
 #include "lifepad/game.h"
+#include "lifepad/history.h"
 #include "lifepad/settings.h"
 #include "lifepad/stats.h"
 #include "lifepad/ui.h"
@@ -78,7 +79,8 @@ typedef enum {
 typedef struct {
     lp_game_t *game;
     lp_settings_t *settings;
-    lp_stats_t *stats; /* owned by ui.c, saved with the game */
+    lp_stats_t *stats;     /* owned by ui.c, saved with the game */
+    lp_history_t *history; /* owned by ui.c, saved with the game; every life and counter change goes through it */
     const lp_ui_platform_t *platform;
     lp_rng_t rng;
     lp_format_t format;
@@ -138,6 +140,8 @@ void lpui_table_restart_clock(void);
 void lpui_table_start_pick(lpui_pick_t mode);
 void lpui_table_cancel_pick(void);
 void lpui_table_flash(uint8_t seat);
+/* Adds `delta` to `seat`'s delta pill, as after a tap, and shows it. */
+void lpui_table_show_change(uint8_t seat, int delta);
 bool lpui_table_seat_flipped(uint8_t seat);
 
 /* lpui_sheets.c */
@@ -148,6 +152,19 @@ void lpui_sheet_open_summary(void);
 void lpui_sheets_check_decided(void);
 void lpui_sheets_reset_game(void);
 void lpui_sheets_close(void);
+/* A hidden square sheet on the top layer, centered and rotatable; lpui_sheets_close hides it too. */
+lv_obj_t *lpui_sheet_add(int32_t size);
+/* Closes every sheet, then shows the scrim and `sheet`; `locked` keeps the scrim from closing it. */
+void lpui_sheet_show(lv_obj_t *sheet, bool locked);
+/* A 56 px round - or + button at (x, y). */
+lv_obj_t *lpui_sheet_add_step(lv_obj_t *parent, int32_t x, int32_t y, bool plus, lv_event_cb_t cb, void *ctx);
+/* Shows the game menu again as it was turned. */
+void lpui_sheet_back_to_game(void);
+
+/* lpui_history.c: the History and Drain sheets, opened from the game menu turned by `rotation`. */
+void lpui_history_sheets_create(void);
+void lpui_sheet_open_history(int32_t rotation);
+void lpui_sheet_open_group(int32_t rotation);
 
 /* lpui_settings.c */
 void lpui_settings_create(void);

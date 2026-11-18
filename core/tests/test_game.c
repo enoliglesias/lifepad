@@ -635,8 +635,41 @@ static void commander_damage_sums_by_source_and_victim(void)
     CHECK(lp_game_commander_damage_taken(NULL, 0) == 0);
 }
 
+static void kept_reasons_can_be_read_and_restored(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    CHECK(lp_game_kept_in(&g, 0) == 0);
+    lp_game_adjust(&g, 0, -22);
+    lp_game_adjust_poison(&g, 0, LP_POISON_LETHAL);
+    CHECK(lp_game_keep_in(&g, 0));
+    const uint8_t kept = lp_game_kept_in(&g, 0);
+    CHECK(kept == (LP_OUT_MASK(LP_OUT_LIFE) | LP_OUT_MASK(LP_OUT_POISON)));
+
+    lp_game_adjust(&g, 0, 25); /* life clears its bit */
+    CHECK(lp_game_kept_in(&g, 0) == LP_OUT_MASK(LP_OUT_POISON));
+    lp_game_adjust(&g, 0, -25);
+    CHECK(lp_game_is_out(&g, 0));
+    CHECK(lp_game_set_kept_in(&g, 0, kept));
+    CHECK(!lp_game_is_out(&g, 0));
+    CHECK(lp_game_kept_in(&g, 0) == kept);
+
+    /* Only reasons the player has now are kept. */
+    CHECK(lp_game_set_kept_in(&g, 1, LP_OUT_ALL));
+    CHECK(lp_game_kept_in(&g, 1) == 0);
+    CHECK(lp_game_set_kept_in(&g, 0, 0));
+    CHECK(lp_game_is_out(&g, 0));
+
+    CHECK(!lp_game_set_kept_in(&g, 2, 0));
+    CHECK(!lp_game_set_kept_in(&g, 0, 0x80));
+    CHECK(!lp_game_set_kept_in(NULL, 0, 0));
+    CHECK(lp_game_kept_in(&g, 2) == 0);
+    CHECK(lp_game_kept_in(NULL, 0) == 0);
+}
+
 int main(void)
 {
+    kept_reasons_can_be_read_and_restored();
     last_player_is_the_only_one_still_in();
     commander_damage_sums_by_source_and_victim();
     kept_in_for_one_reason_still_loses_to_another();

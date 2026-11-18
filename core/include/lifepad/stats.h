@@ -49,6 +49,11 @@ void lp_stats_restart_turn(lp_stats_t *stats);
  * Returns false for NULL arguments, an invalid player or an ended game. */
 bool lp_stats_life_changed(lp_stats_t *stats, const lp_game_t *game, uint8_t player, int delta);
 
+/* Takes back a change of `delta` recorded with lp_stats_life_changed (subtracted from the life lost or
+ * gained, never below 0) and sets `player`'s lowest life back to `lowest`, its value before the change.
+ * Returns false (nothing changed) for NULL arguments, an invalid player or an ended game. */
+bool lp_stats_life_undone(lp_stats_t *stats, const lp_game_t *game, uint8_t player, int delta, int lowest);
+
 /* Records the turn number and the reason for every player who has gone out (lp_game_is_out) since the
  * last call, and clears players who are back in. Does nothing for NULL arguments or an ended game. */
 void lp_stats_update_out(lp_stats_t *stats, const lp_game_t *game);

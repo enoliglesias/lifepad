@@ -127,6 +127,30 @@ static void life_changes_split_by_sign_and_track_the_lowest(void)
     CHECK(s.life_lost[1] == 0);
 }
 
+static void an_undone_change_is_taken_back(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    start(&g, &s, 2, 20);
+    lp_stats_life_changed(&s, &g, 0, 4);
+    lp_game_adjust(&g, 0, -9);
+    lp_stats_life_changed(&s, &g, 0, -9);
+    CHECK(s.lowest_life[0] == 11);
+    CHECK(lp_stats_life_undone(&s, &g, 0, -9, 20));
+    CHECK(s.life_lost[0] == 0);
+    CHECK(s.life_gained[0] == 4);
+    CHECK(s.lowest_life[0] == 20);
+    CHECK(lp_stats_life_undone(&s, &g, 0, 10, 20)); /* more than recorded: stops at 0 */
+    CHECK(s.life_gained[0] == 0);
+    CHECK(!lp_stats_life_undone(&s, &g, 2, 1, 20));
+    CHECK(!lp_stats_life_undone(NULL, &g, 0, 1, 20));
+    lp_settings_t settings;
+    lp_settings_defaults(&settings);
+    lp_stats_end(&s, &g, &settings, 0);
+    CHECK(!lp_stats_life_undone(&s, &g, 0, -1, 5));
+    CHECK(s.lowest_life[0] == 20);
+}
+
 static void going_out_records_round_reason_and_source(void)
 {
     lp_game_t g;
@@ -439,6 +463,7 @@ int main(void)
     ending_a_turn_closes_it_for_the_active_player();
     restart_turn_drops_its_time();
     life_changes_split_by_sign_and_track_the_lowest();
+    an_undone_change_is_taken_back();
     going_out_records_round_reason_and_source();
     ending_the_game_closes_the_turn_and_freezes();
     a_game_can_end_without_a_winner();

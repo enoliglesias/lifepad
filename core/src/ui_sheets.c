@@ -11,6 +11,9 @@
 #define DETAIL_ROWS 10
 #define CARD_W 360
 #define CARD_H 240
+#define MAX_SHEETS 8
+#define TILE_W 92
+#define TILE_STEP (TILE_W + 8)
 
 typedef enum {
     ACT_ROTATE,
@@ -24,6 +27,8 @@ typedef enum {
     ACT_MENU,
     ACT_RESUME,
     ACT_SUMMARY,
+    ACT_GROUP,
+    ACT_HISTORY,
     ACT_SUM_ROTATE,
     ACT_SUM_LEFT,  /* End game while playing, Main menu after the end */
     ACT_SUM_RIGHT, /* Back while playing, Rematch after the end */
@@ -63,6 +68,9 @@ typedef struct {
 } detail_row_t;
 
 static lv_obj_t *s_scrim;
+/* Every sheet made with lpui_sheet_add, so closing hides them all. */
+static lv_obj_t *s_sheets[MAX_SHEETS];
+static uint8_t s_sheet_count;
 /* Set while a sheet must be closed with its own buttons (winner card, anything after the end). */
 static bool s_scrim_locked;
 
@@ -103,6 +111,9 @@ static lv_obj_t *s_damage_header;
 static counter_row_t s_poison_row;
 static counter_row_t s_damage_rows[OPPONENTS];
 static uint8_t s_counter_seat;
+/* The row tapped last since the counters sheet opened, or COUNTER_NO_ROW. */
+#define COUNTER_NO_ROW INT8_MIN
+static int8_t s_counter_last_row = COUNTER_NO_ROW;
 
 /* LVGL keeps user_data pointers, so every context is static. */
 static action_t s_action_ctx[ACT_COUNT];
@@ -129,10 +140,9 @@ static void set_restart_armed(bool armed)
 void lpui_sheets_close(void)
 {
     lv_obj_add_flag(s_scrim, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s_game_sheet, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s_counters_sheet, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s_summary_sheet, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s_detail_sheet, LV_OBJ_FLAG_HIDDEN);
+    for (uint8_t i = 0; i < s_sheet_count; i++) {
+        lv_obj_add_flag(s_sheets[i], LV_OBJ_FLAG_HIDDEN);
+    }
     lv_obj_add_flag(s_card, LV_OBJ_FLAG_HIDDEN);
     s_scrim_locked = false;
     set_restart_armed(false);
@@ -216,6 +226,12 @@ static void on_action(lv_event_t *e)
     case ACT_SUMMARY:
         lpui_sheet_open_summary();
         break;
+    case ACT_GROUP:
+        lpui_sheet_open_group(s_rotation);
+        break;
+    case ACT_HISTORY:
+        lpui_sheet_open_history(s_rotation);
+        break;
     case ACT_RESTART:
         if (!s_restart_armed) {
             set_restart_armed(true);
@@ -223,6 +239,7 @@ static void on_action(lv_event_t *e)
         }
         lp_game_restart(g);
         lp_stats_reset(lpui_state.stats, g);
+        lp_history_clear(lpui_state.history);
         lpui_sheets_reset_game();
         lpui_sheets_close();
         lpui_table_reset_tallies();
@@ -254,11 +271,15 @@ static lv_obj_t *add_tile(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, act
     }
     lv_obj_t *label = lv_label_create(tile);
     lv_obj_set_style_text_font(label, &lp_font_bold_14, 0);
+    /* Four tiles to a row: a long label such as "First player" wraps to a second line. */
+    lv_obj_set_width(label, w - 8);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
     lv_label_set_text(label, text);
     return tile;
 }
 
-static lv_obj_t *add_step(lv_obj_t *parent, int32_t x, int32_t y, bool plus, lv_event_cb_t cb, void *ctx)
+lv_obj_t *lpui_sheet_add_step(lv_obj_t *parent, int32_t x, int32_t y, bool plus, lv_event_cb_t cb, void *ctx)
 {
     lv_obj_t *btn = lpui_button(parent, UI_BTN_CIRCLE, 56, 56, cb, ctx);
     lv_obj_set_pos(btn, x, y);
@@ -271,7 +292,7 @@ static lv_obj_t *add_step(lv_obj_t *parent, int32_t x, int32_t y, bool plus, lv_
     return btn;
 }
 
-static lv_obj_t *add_sheet(int32_t size)
+lv_obj_t *lpui_sheet_add(int32_t size)
 {
     lv_obj_t *sheet = lpui_box(lv_layer_top(), size, size);
     lpui_fill(sheet, UI_SURFACE, LV_OPA_COVER, 22);
@@ -281,12 +302,17 @@ static lv_obj_t *add_sheet(int32_t size)
     lv_obj_set_style_transform_pivot_y(sheet, size / 2, 0);
     lv_obj_add_flag(sheet, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
     lv_obj_center(sheet);
+    if (s_sheet_count < MAX_SHEETS) {
+        s_sheets[s_sheet_count++] = sheet;
+    } else {
+        LV_LOG_WARN("more than MAX_SHEETS sheets: this one will not close with the others");
+    }
     return sheet;
 }
 
 static void build_game_sheet(void)
 {
-    s_game_sheet = add_sheet(GAME_SHEET);
+    s_game_sheet = lpui_sheet_add(GAME_SHEET);
     lv_obj_t *title = lpui_label(s_game_sheet, &lp_font_bold_18, UI_TEXT, "Game");
     lv_obj_set_pos(title, 20, 28);
     lv_obj_t *rotate = lpui_button(s_game_sheet, UI_BTN_TILE, 48, 48, on_action, &s_action_ctx[ACT_ROTATE]);
@@ -295,19 +321,21 @@ static void build_game_sheet(void)
 
     lv_obj_t *turn = lpui_label(s_game_sheet, &lp_font_bold_16, UI_TEXT, "Turn");
     lv_obj_set_pos(turn, 20, 94);
-    add_step(s_game_sheet, 252, 76, false, on_action, &s_action_ctx[ACT_TURN_DOWN]);
+    lpui_sheet_add_step(s_game_sheet, 252, 76, false, on_action, &s_action_ctx[ACT_TURN_DOWN]);
     s_turn_value = lpui_label(s_game_sheet, &lp_font_value_28, UI_TEXT, "");
     lv_obj_set_width(s_turn_value, 44);
     lv_obj_set_style_text_align(s_turn_value, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(s_turn_value, 308, 88);
-    add_step(s_game_sheet, 356, 76, true, on_action, &s_action_ctx[ACT_TURN_UP]);
+    lpui_sheet_add_step(s_game_sheet, 356, 76, true, on_action, &s_action_ctx[ACT_TURN_UP]);
 
-    add_tile(s_game_sheet, 20, 148, 124, ACT_DICE, &lp_icon_dice_24, "Dice");
-    add_tile(s_game_sheet, 154, 148, 124, ACT_COIN, &lp_icon_coin_24, "Coin");
-    add_tile(s_game_sheet, 288, 148, 124, ACT_FIRST, &lp_icon_flag_24, "First player");
-    s_monarch_tile = add_tile(s_game_sheet, 20, 242, 124, ACT_MONARCH, &lp_icon_crown_24, "Monarch");
-    add_tile(s_game_sheet, 154, 242, 124, ACT_SUMMARY, &lp_icon_summary_24, "Summary");
-    s_restart_tile = add_tile(s_game_sheet, 288, 242, 124, ACT_RESTART, NULL, "Restart");
+    add_tile(s_game_sheet, 20, 148, TILE_W, ACT_DICE, &lp_icon_dice_24, "Dice");
+    add_tile(s_game_sheet, 20 + TILE_STEP, 148, TILE_W, ACT_COIN, &lp_icon_coin_24, "Coin");
+    add_tile(s_game_sheet, 20 + 2 * TILE_STEP, 148, TILE_W, ACT_FIRST, &lp_icon_flag_24, "First player");
+    s_monarch_tile = add_tile(s_game_sheet, 20 + 3 * TILE_STEP, 148, TILE_W, ACT_MONARCH, &lp_icon_crown_24, "Monarch");
+    add_tile(s_game_sheet, 20, 242, TILE_W, ACT_GROUP, &lp_icon_drain_24, "Drain");
+    add_tile(s_game_sheet, 20 + TILE_STEP, 242, TILE_W, ACT_HISTORY, &lp_icon_history_24, "History");
+    add_tile(s_game_sheet, 20 + 2 * TILE_STEP, 242, TILE_W, ACT_SUMMARY, &lp_icon_summary_24, "Summary");
+    s_restart_tile = add_tile(s_game_sheet, 20 + 3 * TILE_STEP, 242, TILE_W, ACT_RESTART, NULL, "Restart");
     s_restart_label = lv_obj_get_child(s_restart_tile, 1);
 
     lv_obj_t *menu = lpui_button(s_game_sheet, UI_BTN_SECONDARY, 191, 60, on_action, &s_action_ctx[ACT_MENU]);
@@ -324,11 +352,14 @@ static void build_game_sheet(void)
 void lpui_sheet_open_game(void)
 {
     s_rotation = 0;
-    lv_obj_set_style_transform_rotation(s_game_sheet, 0, 0);
-    set_restart_armed(false);
+    lpui_sheet_back_to_game();
+}
+
+void lpui_sheet_back_to_game(void)
+{
+    lv_obj_set_style_transform_rotation(s_game_sheet, s_rotation, 0);
     refresh_game_sheet();
-    lv_obj_remove_flag(s_scrim, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_remove_flag(s_game_sheet, LV_OBJ_FLAG_HIDDEN);
+    lpui_sheet_show(s_game_sheet, false);
 }
 
 /* ---------- Counters ---------- */
@@ -351,16 +382,15 @@ static void on_counter(lv_event_t *e)
 {
     const counter_ctx_t *ctx = lv_event_get_user_data(e);
     lp_game_t *g = lpui_state.game;
+    /* Taps on the row tapped last, while the sheet stays open, add up in one log entry. */
+    const bool merge = s_counter_last_row == ctx->row;
+    s_counter_last_row = ctx->row;
     if (ctx->row < 0) {
-        lp_game_adjust_poison(g, s_counter_seat, ctx->sign);
+        lp_history_poison(lpui_state.history, g, lpui_state.stats, s_counter_seat, ctx->sign, merge);
     } else {
-        const int before = lp_game_life(g, s_counter_seat);
-        lp_game_adjust_commander_damage(g, s_counter_seat, s_damage_rows[ctx->row].source, ctx->sign,
-                                        lp_settings_rule(lpui_state.settings, LP_RULE_DAMAGE_LOWERS_LIFE));
-        const int applied = lp_game_life(g, s_counter_seat) - before;
-        if (applied != 0) {
-            lp_stats_life_changed(lpui_state.stats, g, s_counter_seat, applied);
-        }
+        lp_history_commander(lpui_state.history, g, lpui_state.stats, s_counter_seat,
+                             s_damage_rows[ctx->row].source, ctx->sign,
+                             lp_settings_rule(lpui_state.settings, LP_RULE_DAMAGE_LOWERS_LIFE), merge);
     }
     refresh_counters();
     lpui_table_refresh();
@@ -390,17 +420,17 @@ static void build_counter_row(counter_row_t *row, counter_ctx_t ctx[2], bool poi
     }
     row->name = lpui_label(row->row, &lp_font_bold_16, UI_TEXT, poison ? "Poison" : "");
     lv_obj_align(row->name, LV_ALIGN_LEFT_MID, 26, 0);
-    add_step(row->row, 232, 2, false, on_counter, &ctx[0]);
+    lpui_sheet_add_step(row->row, 232, 2, false, on_counter, &ctx[0]);
     row->value = lpui_label(row->row, &lp_font_value_28, UI_TEXT, "");
     lv_obj_set_width(row->value, 44);
     lv_obj_set_style_text_align(row->value, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(row->value, LV_ALIGN_LEFT_MID, 288, 0);
-    add_step(row->row, 336, 2, true, on_counter, &ctx[1]);
+    lpui_sheet_add_step(row->row, 336, 2, true, on_counter, &ctx[1]);
 }
 
 static void build_counters_sheet(void)
 {
-    s_counters_sheet = add_sheet(COUNTERS_SHEET);
+    s_counters_sheet = lpui_sheet_add(COUNTERS_SHEET);
     s_counters_dot = lpui_box(s_counters_sheet, 18, 18);
     lv_obj_set_style_radius(s_counters_dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(s_counters_dot, LV_OPA_COVER, 0);
@@ -429,6 +459,7 @@ void lpui_sheet_open_counters(uint8_t seat)
         return;
     }
     s_counter_seat = seat;
+    s_counter_last_row = COUNTER_NO_ROW;
     lv_obj_set_style_bg_color(s_counters_dot, lpui_seat_color(seat), 0);
     char name[UI_SEAT_LABEL_SIZE];
     lv_label_set_text_fmt(s_counters_title, "%s \xC2\xB7 counters", lpui_seat_label(seat, name));
@@ -471,7 +502,7 @@ void lpui_sheet_open_counters(uint8_t seat)
 
 /* ---------- Summary, player detail and winner card ---------- */
 
-static void open_sheet(lv_obj_t *sheet, bool locked)
+void lpui_sheet_show(lv_obj_t *sheet, bool locked)
 {
     lpui_sheets_close();
     s_scrim_locked = locked;
@@ -623,7 +654,7 @@ void lpui_sheet_open_summary(void)
 {
     refresh_summary();
     lv_obj_set_style_transform_rotation(s_summary_sheet, s_sum_rotation, 0);
-    open_sheet(s_summary_sheet, lpui_state.stats->ended);
+    lpui_sheet_show(s_summary_sheet, lpui_state.stats->ended);
 }
 
 static void open_detail(uint8_t seat)
@@ -634,7 +665,7 @@ static void open_detail(uint8_t seat)
     s_detail_seat = seat;
     refresh_detail();
     lv_obj_set_style_transform_rotation(s_detail_sheet, s_sum_rotation, 0);
-    open_sheet(s_detail_sheet, lpui_state.stats->ended);
+    lpui_sheet_show(s_detail_sheet, lpui_state.stats->ended);
 }
 
 static void open_card(uint8_t winner)
@@ -645,7 +676,7 @@ static void open_card(uint8_t winner)
     lv_label_set_text_fmt(s_card_title, "%s wins", lpui_seat_label(winner, name));
     lv_label_set_text_fmt(s_card_sub, "Round %u \xC2\xB7 %s", (unsigned)lp_game_turn(lpui_state.game),
                           lpui_format_duration(lpui_state.stats->game_ms, time));
-    open_sheet(s_card, true);
+    lpui_sheet_show(s_card, true);
 }
 
 void lpui_sheets_check_decided(void)
@@ -679,6 +710,7 @@ static void rematch(void)
         lp_game_set_first_player(g, (uint8_t)lp_rng_below(&lpui_state.rng, players));
     }
     lp_stats_reset(lpui_state.stats, g);
+    lp_history_clear(lpui_state.history);
     lpui_sheets_reset_game();
     lpui_sheets_close();
     lpui_table_reset_tallies();
@@ -748,7 +780,7 @@ static lv_obj_t *add_sheet_button(lv_obj_t *parent, lpui_btn_kind_t kind, int32_
 
 static void build_summary_sheet(void)
 {
-    s_summary_sheet = add_sheet(COUNTERS_SHEET);
+    s_summary_sheet = lpui_sheet_add(COUNTERS_SHEET);
     lv_obj_t *title = lpui_label(s_summary_sheet, &lp_font_bold_18, UI_TEXT, "Summary");
     lv_obj_set_pos(title, 20, 26);
     lv_obj_t *rotate = lpui_button(s_summary_sheet, UI_BTN_TILE, 48, 48, on_summary_action,
@@ -806,7 +838,7 @@ static void build_summary_sheet(void)
 
 static void build_detail_sheet(void)
 {
-    s_detail_sheet = add_sheet(COUNTERS_SHEET);
+    s_detail_sheet = lpui_sheet_add(COUNTERS_SHEET);
     s_detail_dot = lpui_box(s_detail_sheet, 18, 18);
     lv_obj_set_style_radius(s_detail_dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(s_detail_dot, LV_OPA_COVER, 0);
@@ -871,4 +903,5 @@ void lpui_sheets_create(void)
     build_summary_sheet();
     build_detail_sheet();
     build_winner_card();
+    lpui_history_sheets_create();
 }

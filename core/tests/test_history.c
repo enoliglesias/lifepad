@@ -1,0 +1,565 @@
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "lifepad/history.h"
+
+/* assert() is compiled out in Release builds, so tests use their own check. */
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
+            fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #cond); \
+            exit(1);                                                             \
+        }                                                                        \
+    } while (0)
+
+typedef struct {
+    lp_game_t game;
+    lp_stats_t stats;
+    lp_history_t history;
+} table_t;
+
+static void start(table_t *t, uint8_t players, int life)
+{
+    memset(t, 0xA5, sizeof *t);
+    lp_game_init(&t->game, players, life);
+    lp_stats_reset(&t->stats, &t->game);
+    lp_history_clear(&t->history);
+}
+
+static void a_cleared_history_is_empty(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(lp_history_count(&t.history) == 0);
+    CHECK(lp_history_entry(&t.history, 0) == NULL);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    CHECK(!lp_history_undo(&t.history, &t.game, &t.stats));
+}
+
+static void a_life_change_is_applied_logged_and_counted(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(lp_history_life(&t.history, &t.game, &t.stats, 1, -3, false));
+    CHECK(lp_game_life(&t.game, 1) == 17);
+    CHECK(t.stats.life_lost[1] == 3);
+    CHECK(t.stats.lowest_life[1] == 17);
+    CHECK(lp_history_count(&t.history) == 1);
+    const lp_change_t *c = lp_history_entry(&t.history, 0);
+    CHECK(c != NULL);
+    CHECK(c->kind == LP_CHANGE_LIFE);
+    CHECK(c->player == 1);
+    CHECK(c->life == -3);
+    CHECK(c->counter == 0);
+    CHECK(c->lowest == 20);
+    CHECK(c->turn == 1);
+    CHECK(c->flags == 0);
+}
+
+static void undo_restores_life_and_statistics(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, 2, false);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -5, false);
+    CHECK(t.stats.lowest_life[0] == 17);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_life(&t.game, 0) == 22);
+    CHECK(t.stats.life_lost[0] == 0);
+    CHECK(t.stats.life_gained[0] == 2);
+    CHECK(t.stats.lowest_life[0] == 20);
+    CHECK(lp_history_count(&t.history) == 1);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_life(&t.game, 0) == 20);
+    CHECK(t.stats.life_gained[0] == 0);
+    CHECK(lp_history_count(&t.history) == 0);
+    CHECK(!lp_history_undo(&t.history, &t.game, &t.stats));
+}
+
+static void a_burst_merges_into_one_entry(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -1, false);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -1, true);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -5, true);
+    CHECK(lp_history_count(&t.history) == 1);
+    CHECK(lp_history_entry(&t.history, 0)->life == -7);
+    CHECK(lp_history_entry(&t.history, 0)->lowest == 20);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_life(&t.game, 0) == 20);
+    CHECK(t.stats.lowest_life[0] == 20);
+    CHECK(t.stats.life_lost[0] == 0);
+}
+
+static void merging_needs_the_same_player_kind_direction_and_turn(void)
+{
+    table_t t;
+    start(&t, 3, 40);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -1, false);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, 1, true); /* other direction */
+    CHECK(lp_history_count(&t.history) == 2);
+    lp_history_life(&t.history, &t.game, &t.stats, 1, 1, true); /* other player */
+    CHECK(lp_history_count(&t.history) == 3);
+    lp_history_poison(&t.history, &t.game, &t.stats, 1, 1, true); /* other kind */
+    CHECK(lp_history_count(&t.history) == 4);
+    lp_history_commander(&t.history, &t.game, &t.stats, 1, 0, 1, false, true);
+    lp_history_commander(&t.history, &t.game, &t.stats, 1, 2, 1, false, true); /* other source */
+    CHECK(lp_history_count(&t.history) == 6);
+    lp_history_commander(&t.history, &t.game, &t.stats, 1, 2, 4, false, true);
+    CHECK(lp_history_count(&t.history) == 6);
+    CHECK(lp_history_entry(&t.history, 0)->counter == 5);
+    for (int i = 0; i < 3; i++) {
+        lp_game_end_turn(&t.game);
+    }
+    lp_history_commander(&t.history, &t.game, &t.stats, 1, 2, 1, false, true); /* next turn */
+    CHECK(lp_history_count(&t.history) == 7);
+    CHECK(lp_history_entry(&t.history, 0)->turn == 2);
+}
+
+static void nothing_applied_is_not_logged(void)
+{
+    table_t t;
+    start(&t, 2, LP_LIFE_MAX);
+    CHECK(lp_history_life(&t.history, &t.game, &t.stats, 0, 1, false));
+    CHECK(lp_history_poison(&t.history, &t.game, &t.stats, 0, -1, false));
+    CHECK(lp_history_count(&t.history) == 0);
+    CHECK(t.stats.life_gained[0] == 0);
+}
+
+static void clamped_changes_log_what_was_applied(void)
+{
+    table_t t;
+    start(&t, 2, LP_LIFE_MAX - 2);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, 10, false);
+    CHECK(lp_history_entry(&t.history, 0)->life == 2);
+    lp_history_poison(&t.history, &t.game, &t.stats, 1, LP_COUNTER_MAX + 50, false);
+    CHECK(lp_history_entry(&t.history, 0)->counter == LP_COUNTER_MAX);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_poison(&t.game, 1) == 0);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_life(&t.game, 0) == LP_LIFE_MAX - 2);
+}
+
+static void poison_is_logged_and_undone(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_history_poison(&t.history, &t.game, &t.stats, 1, 1, false);
+    lp_history_poison(&t.history, &t.game, &t.stats, 1, 2, true);
+    CHECK(lp_game_poison(&t.game, 1) == 3);
+    CHECK(lp_history_count(&t.history) == 1);
+    const lp_change_t *c = lp_history_entry(&t.history, 0);
+    CHECK(c->kind == LP_CHANGE_POISON && c->counter == 3 && c->life == 0);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_poison(&t.game, 1) == 0);
+}
+
+static void commander_damage_that_lowers_life_is_one_entry(void)
+{
+    table_t t;
+    start(&t, 4, 40);
+    CHECK(lp_history_commander(&t.history, &t.game, &t.stats, 2, 0, 6, true, false));
+    CHECK(lp_game_commander_damage(&t.game, 2, 0) == 6);
+    CHECK(lp_game_life(&t.game, 2) == 34);
+    CHECK(t.stats.life_lost[2] == 6);
+    CHECK(lp_history_count(&t.history) == 1);
+    const lp_change_t *c = lp_history_entry(&t.history, 0);
+    CHECK(c->kind == LP_CHANGE_COMMANDER && c->player == 2 && c->source == 0);
+    CHECK(c->counter == 6 && c->life == -6 && c->lowest == 40);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_commander_damage(&t.game, 2, 0) == 0);
+    CHECK(lp_game_life(&t.game, 2) == 40);
+    CHECK(t.stats.life_lost[2] == 0);
+    CHECK(t.stats.lowest_life[2] == 40);
+}
+
+static void commander_damage_without_life_keeps_life(void)
+{
+    table_t t;
+    start(&t, 2, 40);
+    lp_history_commander(&t.history, &t.game, &t.stats, 1, 0, 4, false, false);
+    CHECK(lp_game_life(&t.game, 1) == 40);
+    CHECK(lp_history_entry(&t.history, 0)->life == 0);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_commander_damage(&t.game, 1, 0) == 0);
+}
+
+static void the_oldest_change_is_dropped_when_full(void)
+{
+    table_t t;
+    start(&t, 2, 40);
+    for (int i = 0; i < LP_HISTORY_SIZE + 5; i++) {
+        lp_history_life(&t.history, &t.game, &t.stats, (uint8_t)(i % 2), -1, false);
+    }
+    CHECK(lp_history_count(&t.history) == LP_HISTORY_SIZE);
+    CHECK(lp_history_entry(&t.history, 0)->player == (LP_HISTORY_SIZE + 4) % 2);
+    CHECK(lp_history_entry(&t.history, LP_HISTORY_SIZE - 1) != NULL);
+    CHECK(lp_history_entry(&t.history, LP_HISTORY_SIZE) == NULL);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    int undone = 0;
+    while (lp_history_undo(&t.history, &t.game, &t.stats)) {
+        undone++;
+    }
+    CHECK(undone == LP_HISTORY_SIZE);
+    /* The five dropped changes stay: 37 changes, 32 undone. */
+    CHECK(lp_game_life(&t.game, 0) + lp_game_life(&t.game, 1) == 80 - 5);
+}
+
+static void drain_takes_from_each_opponent_and_gives_the_total(void)
+{
+    table_t t;
+    start(&t, 4, 40);
+    lp_history_life(&t.history, &t.game, &t.stats, 3, -39, false); /* 1 life left */
+    CHECK(lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_DRAIN, 2));
+    CHECK(lp_game_life(&t.game, 1) == 38);
+    CHECK(lp_game_life(&t.game, 2) == 38);
+    CHECK(lp_game_life(&t.game, 3) == -1);
+    CHECK(lp_game_life(&t.game, 0) == 46);
+    CHECK(t.stats.life_gained[0] == 6);
+    /* Head, three opponents, the drainer. */
+    CHECK(lp_history_count(&t.history) == 6);
+    const lp_change_t *head = lp_history_entry(&t.history, 4);
+    CHECK(head->kind == LP_CHANGE_GROUP && head->player == 0 && head->source == LP_GROUP_DRAIN && head->life == 2);
+    CHECK(head->flags == 0);
+    for (size_t i = 0; i < 4; i++) {
+        CHECK(lp_history_entry(&t.history, i)->flags == LP_CHANGE_IN_GROUP);
+    }
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_count(&t.history) == 1);
+    CHECK(lp_game_life(&t.game, 0) == 40);
+    CHECK(lp_game_life(&t.game, 1) == 40);
+    CHECK(lp_game_life(&t.game, 3) == 1);
+    CHECK(t.stats.life_gained[0] == 0);
+    CHECK(t.stats.lowest_life[3] == 1);
+}
+
+static void group_actions_skip_players_who_are_out(void)
+{
+    table_t t;
+    start(&t, 4, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 2, -20, false); /* out */
+    lp_history_poison(&t.history, &t.game, &t.stats, 3, LP_POISON_LETHAL, false);
+    lp_game_keep_in(&t.game, 3); /* still in */
+    CHECK(lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_OPPONENTS_LOSE, 3));
+    CHECK(lp_game_life(&t.game, 0) == 20);
+    CHECK(lp_game_life(&t.game, 1) == 17);
+    CHECK(lp_game_life(&t.game, 2) == 0);
+    CHECK(lp_game_life(&t.game, 3) == 17);
+    CHECK(lp_history_group(&t.history, &t.game, &t.stats, 1, LP_GROUP_ALL_GAIN, 4));
+    CHECK(lp_game_life(&t.game, 0) == 24);
+    CHECK(lp_game_life(&t.game, 1) == 21);
+    CHECK(lp_game_life(&t.game, 2) == 0);
+    CHECK(lp_game_life(&t.game, 3) == 21);
+    CHECK(lp_history_group(&t.history, &t.game, &t.stats, 1, LP_GROUP_ALL_LOSE, 1));
+    CHECK(lp_game_life(&t.game, 0) == 23 && lp_game_life(&t.game, 2) == 0);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_life(&t.game, 1) == 20 && lp_game_life(&t.game, 3) == 20);
+}
+
+static void a_group_that_changes_nothing_is_not_logged(void)
+{
+    table_t t;
+    start(&t, 2, LP_LIFE_MAX);
+    CHECK(lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_ALL_GAIN, 5));
+    CHECK(lp_history_count(&t.history) == 0);
+}
+
+static void a_group_never_merges(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_OPPONENTS_LOSE, 1);
+    lp_history_life(&t.history, &t.game, &t.stats, 1, -1, true);
+    CHECK(lp_history_count(&t.history) == 3);
+    CHECK(lp_history_entry(&t.history, 0)->flags == 0);
+}
+
+static void a_group_whose_head_was_dropped_becomes_ordinary_changes(void)
+{
+    table_t t;
+    start(&t, 4, 40);
+    lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_ALL_LOSE, 1); /* head and 4 changes */
+    for (int i = 0; i < LP_HISTORY_SIZE - 4; i++) {
+        lp_history_life(&t.history, &t.game, &t.stats, 1, -1, false);
+    }
+    CHECK(lp_history_count(&t.history) == LP_HISTORY_SIZE);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    for (size_t i = LP_HISTORY_SIZE - 4; i < LP_HISTORY_SIZE; i++) {
+        CHECK(lp_history_entry(&t.history, i)->flags == 0);
+    }
+    for (int i = 0; i < LP_HISTORY_SIZE - 4; i++) {
+        CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    }
+    /* Each change the group made is now undone on its own. */
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_count(&t.history) == 3);
+    while (lp_history_undo(&t.history, &t.game, &t.stats)) {
+    }
+    CHECK(lp_history_count(&t.history) == 0);
+    for (uint8_t p = 0; p < 4; p++) {
+        CHECK(lp_game_life(&t.game, p) == 40);
+    }
+}
+
+static void bad_input_is_rejected(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(!lp_history_life(&t.history, &t.game, &t.stats, 2, -1, false));
+    CHECK(!lp_history_life(NULL, &t.game, &t.stats, 0, -1, false));
+    CHECK(!lp_history_life(&t.history, NULL, &t.stats, 0, -1, false));
+    CHECK(!lp_history_life(&t.history, &t.game, NULL, 0, -1, false));
+    CHECK(!lp_history_poison(&t.history, &t.game, &t.stats, 5, 1, false));
+    CHECK(!lp_history_commander(&t.history, &t.game, &t.stats, 0, 0, 1, true, false));
+    CHECK(!lp_history_commander(&t.history, &t.game, &t.stats, 0, 2, 1, true, false));
+    CHECK(!lp_history_group(&t.history, &t.game, &t.stats, 2, LP_GROUP_DRAIN, 1));
+    CHECK(!lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_COUNT, 1));
+    CHECK(!lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_DRAIN, 0));
+    CHECK(!lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_DRAIN, LP_GROUP_AMOUNT_MAX + 1));
+    CHECK(lp_history_count(&t.history) == 0);
+    CHECK(lp_game_life(&t.game, 0) == 20 && lp_game_life(&t.game, 1) == 20);
+    CHECK(lp_history_count(NULL) == 0);
+    CHECK(lp_history_entry(NULL, 0) == NULL);
+    CHECK(!lp_history_undo(NULL, &t.game, &t.stats));
+    CHECK(!lp_history_is_valid(NULL, &t.game));
+    lp_history_clear(NULL);
+
+    lp_game_t blank;
+    memset(&blank, 0, sizeof blank);
+    CHECK(!lp_history_life(&t.history, &blank, &t.stats, 0, -1, false));
+}
+
+static void an_ended_game_refuses_changes_and_undo(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_settings_t settings;
+    lp_settings_defaults(&settings);
+    lp_history_life(&t.history, &t.game, &t.stats, 1, -20, false);
+    CHECK(lp_stats_end(&t.stats, &t.game, &settings, 0));
+    CHECK(!lp_history_life(&t.history, &t.game, &t.stats, 0, -1, false));
+    CHECK(!lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_DRAIN, 1));
+    CHECK(!lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_count(&t.history) == 1);
+    CHECK(lp_game_life(&t.game, 1) == 0);
+}
+
+static void clear_empties_the_log(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -1, false);
+    lp_history_clear(&t.history);
+    CHECK(lp_history_count(&t.history) == 0);
+    CHECK(lp_game_life(&t.game, 0) == 19);
+}
+
+static void undo_restores_a_player_kept_in(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 1, -22, false);
+    CHECK(lp_game_keep_in(&t.game, 1));
+    lp_history_life(&t.history, &t.game, &t.stats, 1, 5, false); /* back above 0: the kept bit clears */
+    CHECK(lp_game_kept_in(&t.game, 1) == 0);
+    CHECK(lp_history_entry(&t.history, 0)->kept == LP_OUT_MASK(LP_OUT_LIFE));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_life(&t.game, 1) == -2);
+    CHECK(!lp_game_is_out(&t.game, 1));
+    CHECK(lp_game_last_player(&t.game) == LP_NO_PLAYER);
+
+    /* Poison and commander damage keep it too. */
+    start(&t, 2, 40);
+    lp_history_poison(&t.history, &t.game, &t.stats, 0, LP_POISON_LETHAL, false);
+    lp_game_keep_in(&t.game, 0);
+    lp_history_poison(&t.history, &t.game, &t.stats, 0, -1, false);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(!lp_game_is_out(&t.game, 0));
+    lp_history_commander(&t.history, &t.game, &t.stats, 1, 0, LP_COMMANDER_DAMAGE_LETHAL, false, false);
+    lp_game_keep_in(&t.game, 1);
+    lp_history_commander(&t.history, &t.game, &t.stats, 1, 0, -2, false, false);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(!lp_game_is_out(&t.game, 1));
+}
+
+static void a_player_who_is_out_cannot_drain(void)
+{
+    table_t t;
+    start(&t, 3, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -20, false);
+    CHECK(!lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_DRAIN, 2));
+    CHECK(!lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_OPPONENTS_LOSE, 2));
+    CHECK(lp_history_count(&t.history) == 1);
+    CHECK(lp_game_life(&t.game, 1) == 20);
+    /* "Everyone" does not depend on who asked. */
+    CHECK(lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_ALL_LOSE, 2));
+    CHECK(lp_game_life(&t.game, 1) == 18 && lp_game_life(&t.game, 0) == 0);
+}
+
+static void a_drainer_at_the_limit_gains_nothing(void)
+{
+    table_t t;
+    start(&t, 3, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, LP_LIFE_MAX, false);
+    CHECK(lp_game_life(&t.game, 0) == LP_LIFE_MAX);
+    CHECK(lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_DRAIN, 3));
+    CHECK(lp_history_count(&t.history) == 4); /* the life change, the head, two opponents */
+    CHECK(lp_history_entry(&t.history, 0)->player == 2);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_life(&t.game, 1) == 20 && lp_game_life(&t.game, 2) == 20);
+    CHECK(lp_history_count(&t.history) == 1);
+}
+
+static void merging_after_undo_and_after_a_group(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -1, false);
+    lp_history_life(&t.history, &t.game, &t.stats, 1, -1, false);
+    lp_history_undo(&t.history, &t.game, &t.stats);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -2, true); /* joins player 0's entry again */
+    CHECK(lp_history_count(&t.history) == 1);
+    CHECK(lp_history_entry(&t.history, 0)->life == -3);
+
+    lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_ALL_GAIN, 1);
+    lp_history_undo(&t.history, &t.game, &t.stats);
+    lp_history_group(&t.history, &t.game, &t.stats, 0, LP_GROUP_OPPONENTS_LOSE, 1);
+    /* The newest entry is a group change: nothing merges into it, nor into a head. */
+    lp_history_life(&t.history, &t.game, &t.stats, 1, -1, true);
+    CHECK(lp_history_count(&t.history) == 4);
+}
+
+static void more_bad_input_is_rejected(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_settings_t settings;
+    lp_settings_defaults(&settings);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -1, false);
+    CHECK(!lp_history_undo(&t.history, NULL, &t.stats));
+    CHECK(!lp_history_undo(&t.history, &t.game, NULL));
+    CHECK(!lp_history_group(&t.history, NULL, &t.stats, 0, LP_GROUP_DRAIN, 1));
+    CHECK(!lp_history_group(&t.history, &t.game, NULL, 0, LP_GROUP_DRAIN, 1));
+    CHECK(!lp_history_group(NULL, &t.game, &t.stats, 0, LP_GROUP_DRAIN, 1));
+    CHECK(!lp_history_is_valid(&t.history, NULL));
+    CHECK(lp_history_count(&t.history) == 1);
+    lp_stats_end(&t.stats, &t.game, &settings, 0);
+    CHECK(!lp_history_poison(&t.history, &t.game, &t.stats, 0, 1, false));
+    CHECK(!lp_history_commander(&t.history, &t.game, &t.stats, 0, 1, 1, true, false));
+    CHECK(lp_game_poison(&t.game, 0) == 0 && lp_game_commander_damage(&t.game, 0, 1) == 0);
+}
+
+static void corrupted_logs_are_invalid(void)
+{
+    table_t t;
+    start(&t, 3, 40);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -1, false);
+    lp_history_commander(&t.history, &t.game, &t.stats, 1, 2, 3, true, false);
+    lp_history_group(&t.history, &t.game, &t.stats, 2, LP_GROUP_DRAIN, 1);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+
+    lp_history_t h = t.history;
+    h.count = LP_HISTORY_SIZE + 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.next = LP_HISTORY_SIZE;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[0].kind = LP_CHANGE_KIND_COUNT;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[0].player = 3;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[1].source = 1; /* own commander */
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[2].source = LP_GROUP_COUNT;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[0].flags = 0x80;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[2].flags = LP_CHANGE_IN_GROUP; /* a head inside a group */
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[0].source = 1; /* a life change with a source */
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[0].lowest = LP_LIFE_MIN - 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[0].life = LP_LIFE_MAX - LP_LIFE_MIN + 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[1].counter = LP_COUNTER_MAX + 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[0].turn = 0;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[2].life = LP_GROUP_AMOUNT_MAX + 1; /* a group's amount */
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[0].kept = 0x80;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[0].flags = LP_CHANGE_IN_GROUP; /* the oldest entry cannot be part of a group */
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    /* Slots past the count are not checked. */
+    h = t.history;
+    h.changes[LP_HISTORY_SIZE - 1].kind = 0xFF;
+    CHECK(lp_history_is_valid(&h, &t.game));
+}
+
+int main(void)
+{
+    a_cleared_history_is_empty();
+    a_life_change_is_applied_logged_and_counted();
+    undo_restores_life_and_statistics();
+    a_burst_merges_into_one_entry();
+    merging_needs_the_same_player_kind_direction_and_turn();
+    nothing_applied_is_not_logged();
+    clamped_changes_log_what_was_applied();
+    poison_is_logged_and_undone();
+    commander_damage_that_lowers_life_is_one_entry();
+    commander_damage_without_life_keeps_life();
+    the_oldest_change_is_dropped_when_full();
+    drain_takes_from_each_opponent_and_gives_the_total();
+    group_actions_skip_players_who_are_out();
+    a_group_that_changes_nothing_is_not_logged();
+    a_group_never_merges();
+    a_group_whose_head_was_dropped_becomes_ordinary_changes();
+    bad_input_is_rejected();
+    an_ended_game_refuses_changes_and_undo();
+    clear_empties_the_log();
+    undo_restores_a_player_kept_in();
+    a_player_who_is_out_cannot_drain();
+    a_drainer_at_the_limit_gains_nothing();
+    merging_after_undo_and_after_a_group();
+    more_bad_input_is_rejected();
+    corrupted_logs_are_invalid();
+    puts("history tests passed");
+    return 0;
+}

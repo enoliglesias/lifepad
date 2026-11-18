@@ -1,0 +1,104 @@
+/* The log of a game's life and counter changes, with undo, and group life changes (drain, each opponent,
+ * everyone). Every change goes through here so game, statistics and log stay in step. No clock, no UI. */
+#ifndef LIFEPAD_HISTORY_H
+#define LIFEPAD_HISTORY_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "lifepad/game.h"
+#include "lifepad/stats.h"
+
+#define LP_HISTORY_SIZE 32
+#define LP_GROUP_AMOUNT_MAX 99
+
+typedef enum {
+    LP_CHANGE_LIFE,
+    LP_CHANGE_POISON,
+    LP_CHANGE_COMMANDER, /* commander damage, with the life it took when it lowers life */
+    LP_CHANGE_GROUP,     /* the head of a group action; changes nothing itself */
+    LP_CHANGE_KIND_COUNT
+} lp_change_kind_t;
+
+typedef enum {
+    LP_GROUP_DRAIN,           /* each opponent loses the amount, the actor gains what they lost */
+    LP_GROUP_OPPONENTS_LOSE,  /* each opponent loses the amount */
+    LP_GROUP_ALL_LOSE,        /* every player loses the amount */
+    LP_GROUP_ALL_GAIN,        /* every player gains the amount */
+    LP_GROUP_COUNT
+} lp_group_t;
+
+/* A change made by a group action: undone together with the group head before it. */
+#define LP_CHANGE_IN_GROUP 0x01u
+
+typedef struct {
+    int16_t life;    /* life change applied; for LP_CHANGE_GROUP, the action's amount */
+    int16_t lowest;  /* the player's lowest life (statistics) before the change */
+    uint16_t turn;   /* lp_game_turn when it happened */
+    int8_t counter;  /* poison or commander damage change applied */
+    uint8_t player;  /* the player changed; for LP_CHANGE_GROUP, the one who did the action */
+    uint8_t source;  /* the commander's seat for LP_CHANGE_COMMANDER, the lp_group_t for LP_CHANGE_GROUP */
+    uint8_t kind;    /* lp_change_kind_t */
+    uint8_t flags;   /* LP_CHANGE_IN_GROUP or 0 */
+    uint8_t kept;    /* the player's accepted reasons to be out (lp_game_kept_in) before the change */
+} lp_change_t;
+
+/* When the head of a group is dropped from a full log, the changes it made lose LP_CHANGE_IN_GROUP and are
+ * undone one at a time from then on. */
+typedef struct {
+    lp_change_t changes[LP_HISTORY_SIZE]; /* a ring; the newest is just before `next` */
+    uint8_t count;
+    uint8_t next;
+} lp_history_t;
+
+/* Empties the log. Does nothing for NULL. */
+void lp_history_clear(lp_history_t *history);
+
+/* Each change function below applies the change to `game`, records it in `stats` and logs what was
+ * actually applied (after clamping; nothing applied is not logged). With `merge`, the change joins the
+ * newest entry when it is for the same player, kind and source, in the same turn, not part of a group,
+ * and goes in the same direction; otherwise it starts a new entry, dropping the oldest when the log is
+ * full. They return false (nothing changed) for NULL arguments, an invalid player or source, a game
+ * never started, or an ended game (`stats->ended`). Call lp_stats_update_out afterwards. */
+
+/* Adds `delta` to `player`'s life. */
+bool lp_history_life(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player, int delta,
+                     bool merge);
+
+/* Adds `delta` to `player`'s poison. */
+bool lp_history_poison(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player, int delta,
+                       bool merge);
+
+/* Adds `delta` to the damage `victim` took from `source`'s commander and, with `lowers_life`, changes the
+ * victim's life by the opposite of the damage applied (one entry for both). */
+bool lp_history_commander(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t victim,
+                          uint8_t source, int delta, bool lowers_life, bool merge);
+
+/* Applies `action` for `actor` with `amount` in 1..LP_GROUP_AMOUNT_MAX. Opponents and "every player"
+ * leave out players who are out (lp_game_is_out). Logs a group head, then one entry per player whose
+ * life changed; nothing is logged when no life changed. Never merges. Also false for an invalid action
+ * or amount, and for LP_GROUP_DRAIN or LP_GROUP_OPPONENTS_LOSE when `actor` is out. */
+bool lp_history_group(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t actor,
+                      lp_group_t action, int amount);
+
+/* Removes the newest entry, or the newest group with all its changes, and applies the opposite changes
+ * to `game` and `stats` (life lost or gained taken back, the lowest life and the kept-in reasons restored).
+ * Returns false with an empty log, NULL arguments or an ended game. Call lp_stats_update_out afterwards. */
+bool lp_history_undo(lp_history_t *history, lp_game_t *game, lp_stats_t *stats);
+
+/* The number of entries (group heads and their changes count separately); 0 for NULL. */
+uint8_t lp_history_count(const lp_history_t *history);
+
+/* The entry `index` places back from the newest (0 is the newest), or NULL out of range or for NULL. */
+const lp_change_t *lp_history_entry(const lp_history_t *history, size_t index);
+
+/* Whether a log loaded from storage fits `game`: count and ring position in range; every entry with a
+ * known kind, a player of the game, a valid source (another player's commander, or a group action),
+ * known flags and kept reasons, a turn in 1..LP_TURN_MAX, a lowest life in the life range, a life change
+ * the life range allows (a group's amount in 1..LP_GROUP_AMOUNT_MAX) and a counter change within
+ * LP_COUNTER_MAX; and an oldest entry that is not part of a group. Slots past the count are not checked.
+ * False for NULL arguments. */
+bool lp_history_is_valid(const lp_history_t *history, const lp_game_t *game);
+
+#endif

@@ -8,7 +8,7 @@
 
 /* The blob is raw struct bytes: any layout change must bump LP_SAVE_VERSION, and these asserts make
  * such a change fail to build until the expected size is updated along with the version. */
-_Static_assert(sizeof(lp_save_t) == 456, "lp_save_t layout changed: bump LP_SAVE_VERSION and update this size");
+_Static_assert(sizeof(lp_save_t) == 844, "lp_save_t layout changed: bump LP_SAVE_VERSION and update this size");
 _Static_assert(offsetof(lp_save_t, checksum) + sizeof(uint32_t) == sizeof(lp_save_t),
                "the checksum must be the last bytes of lp_save_t");
 
@@ -34,9 +34,9 @@ uint32_t lp_save_checksum(const lp_save_t *save)
 }
 
 bool lp_save_pack(lp_save_t *save, const lp_settings_t *settings, const lp_game_t *game, const lp_stats_t *stats,
-                  lp_format_t format, bool in_game)
+                  const lp_history_t *history, lp_format_t format, bool in_game)
 {
-    if (save == NULL || settings == NULL || game == NULL || stats == NULL) {
+    if (save == NULL || settings == NULL || game == NULL || stats == NULL || history == NULL) {
         return false;
     }
     /* memcpy rather than struct assignment: it copies the sources' padding too, which is then
@@ -48,6 +48,7 @@ bool lp_save_pack(lp_save_t *save, const lp_settings_t *settings, const lp_game_
     memcpy(&save->settings, settings, sizeof *settings);
     memcpy(&save->game, game, sizeof *game);
     memcpy(&save->stats, stats, sizeof *stats);
+    memcpy(&save->history, history, sizeof *history);
     save->format = format;
     save->in_game = in_game;
     save->checksum = lp_save_checksum(save);
@@ -55,9 +56,10 @@ bool lp_save_pack(lp_save_t *save, const lp_settings_t *settings, const lp_game_
 }
 
 bool lp_save_unpack(const lp_save_t *save, lp_settings_t *settings, lp_game_t *game, lp_stats_t *stats,
-                    lp_format_t *format, bool *in_game)
+                    lp_history_t *history, lp_format_t *format, bool *in_game)
 {
-    if (save == NULL || settings == NULL || game == NULL || stats == NULL || format == NULL || in_game == NULL) {
+    if (save == NULL || settings == NULL || game == NULL || stats == NULL || history == NULL || format == NULL ||
+        in_game == NULL) {
         return false;
     }
     /* Read the flag as a byte: a corrupted bool would be undefined behavior to use directly. */
@@ -69,16 +71,19 @@ bool lp_save_unpack(const lp_save_t *save, lp_settings_t *settings, lp_game_t *g
     }
     const bool playing = in_game_byte == 1;
     if (playing && (!lp_game_is_valid(&save->game) || !fits_format(&save->game, save->format) ||
-                    !lp_stats_is_valid(&save->stats, &save->game))) {
+                    !lp_stats_is_valid(&save->stats, &save->game) ||
+                    !lp_history_is_valid(&save->history, &save->game))) {
         return false;
     }
     memcpy(settings, &save->settings, sizeof *settings);
     if (playing) {
         memcpy(game, &save->game, sizeof *game);
         memcpy(stats, &save->stats, sizeof *stats);
+        memcpy(history, &save->history, sizeof *history);
     } else {
         memset(game, 0, sizeof *game);
         memset(stats, 0, sizeof *stats);
+        lp_history_clear(history);
     }
     *format = playing ? save->format : LP_FORMAT_COMMANDER;
     *in_game = playing;

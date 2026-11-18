@@ -211,12 +211,11 @@ static void show_life(uint8_t seat)
 static void change_life(uint8_t seat, int delta)
 {
     const int before = lp_game_life(game(), seat);
-    if (!lp_game_adjust(game(), seat, delta)) {
+    /* While the delta pill shows, the burst adds up in one log entry. */
+    if (!lp_history_life(lpui_state.history, game(), lpui_state.stats, seat, delta, s_tally[seat] != 0)) {
         return;
     }
-    const int applied = lp_game_life(game(), seat) - before;
-    s_tally[seat] += applied;
-    lp_stats_life_changed(lpui_state.stats, game(), seat, applied);
+    s_tally[seat] += lp_game_life(game(), seat) - before;
     lv_timer_reset(s_tally_timer[seat]);
     lv_timer_resume(s_tally_timer[seat]);
     show_life(seat);
@@ -775,6 +774,17 @@ void lpui_table_reset_tallies(void)
     lv_timer_pause(s_repeat_timer);
     s_repeat_zone = NULL;
     lpui_table_refresh();
+}
+
+void lpui_table_show_change(uint8_t seat, int delta)
+{
+    if (seat >= LP_MAX_PLAYERS || delta == 0) {
+        return;
+    }
+    s_tally[seat] += delta;
+    lv_timer_reset(s_tally_timer[seat]);
+    lv_timer_resume(s_tally_timer[seat]);
+    show_life(seat);
 }
 
 void lpui_table_restart_clock(void)

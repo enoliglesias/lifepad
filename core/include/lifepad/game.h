@@ -124,6 +124,14 @@ bool lp_game_is_out(const lp_game_t *game, uint8_t player);
  * out again. Returns false for an invalid player or one with no reason to be out. */
 bool lp_game_keep_in(lp_game_t *game, uint8_t player);
 
+/* The reasons to be out that lp_game_keep_in accepted for `player` and that still hold (LP_OUT_MASK bits);
+ * 0 for an invalid player. */
+uint8_t lp_game_kept_in(const lp_game_t *game, uint8_t player);
+
+/* Sets the accepted reasons back, for example when a change is undone; only the reasons `player` has now
+ * are kept. Returns false for an invalid player or bits outside LP_OUT_ALL. */
+bool lp_game_set_kept_in(lp_game_t *game, uint8_t player, uint8_t reasons);
+
 /* With 2 or more players, the only player who is not out; LP_NO_PLAYER otherwise or for NULL. */
 uint8_t lp_game_last_player(const lp_game_t *game);
 

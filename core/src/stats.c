@@ -92,6 +92,25 @@ bool lp_stats_life_changed(lp_stats_t *stats, const lp_game_t *game, uint8_t pla
     return true;
 }
 
+static uint32_t sub_saturating(uint32_t a, uint32_t b)
+{
+    return b > a ? 0 : a - b;
+}
+
+bool lp_stats_life_undone(lp_stats_t *stats, const lp_game_t *game, uint8_t player, int delta, int lowest)
+{
+    if (stats == NULL || !is_player(game, player) || is_ended(stats)) {
+        return false;
+    }
+    if (delta < 0) {
+        stats->life_lost[player] = sub_saturating(stats->life_lost[player], (uint32_t)(-(int64_t)delta));
+    } else {
+        stats->life_gained[player] = sub_saturating(stats->life_gained[player], (uint32_t)delta);
+    }
+    stats->lowest_life[player] = lowest;
+    return true;
+}
+
 void lp_stats_update_out(lp_stats_t *stats, const lp_game_t *game)
 {
     if (stats == NULL || game == NULL || is_ended(stats)) {

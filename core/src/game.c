@@ -253,6 +253,20 @@ bool lp_game_keep_in(lp_game_t *game, uint8_t player)
     return true;
 }
 
+uint8_t lp_game_kept_in(const lp_game_t *game, uint8_t player)
+{
+    return is_player(game, player) ? game->kept_reasons[player] : 0;
+}
+
+bool lp_game_set_kept_in(lp_game_t *game, uint8_t player, uint8_t reasons)
+{
+    if (!is_player(game, player) || (reasons & ~LP_OUT_ALL) != 0) {
+        return false;
+    }
+    game->kept_reasons[player] = reasons & out_reasons(game, player, NULL);
+    return true;
+}
+
 static bool is_seat_or_nobody(const lp_game_t *game, uint8_t seat)
 {
     return seat < game->players || seat == LP_NO_PLAYER;

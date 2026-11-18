@@ -106,6 +106,21 @@ def summary_icon(c):
         c.line([(x, 20), (x, top)], width=2)
 
 
+def drain_icon(c):
+    # Two blood drops, so it never reads as the single poison drop.
+    c.polygon([(9, 2), (4.6, 10), (13.4, 10)])
+    c.circle(9, 11.9, 4.9)
+    c.polygon([(17.5, 12), (15, 16.4), (20, 16.4)])
+    c.circle(17.5, 17.6, 2.9)
+
+
+def history_icon(c):
+    arc = [(12 + 8 * math.cos(math.radians(a)), 12 + 8 * math.sin(math.radians(a))) for a in range(225, 541, 15)]
+    c.line(arc, width=2)
+    c.line([(4, 4), (4, 8), (8, 8)], width=2)
+    c.line([(12, 8), (12, 12), (15, 14)], width=2)
+
+
 def die_d4(c):
     c.polygon([(50, 6), (95, 90), (5, 90)])
 
@@ -147,6 +162,8 @@ ICONS = [
     ("lp_icon_trophy_56", trophy, 56, 56, 24, 24),
     ("lp_icon_trophy_64", trophy, 64, 64, 24, 24),
     ("lp_icon_summary_24", summary_icon, 24, 24, 24, 24),
+    ("lp_icon_drain_24", drain_icon, 24, 24, 24, 24),
+    ("lp_icon_history_24", history_icon, 24, 24, 24, 24),
     ("lp_die_d4", die_d4, 110, 110, 100, 100),
     ("lp_die_d6", die_d6, 110, 110, 100, 100),
     ("lp_die_d8", die_d8, 110, 110, 100, 100),
