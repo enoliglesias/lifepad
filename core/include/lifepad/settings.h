@@ -33,6 +33,7 @@ typedef enum {
     LP_RULE_TURN_COUNTER,
     LP_RULE_MONARCH,
     LP_RULE_TURN_TIMER, /* per-turn clock on the hub */
+    LP_RULE_COMMANDER_TAX, /* the tax chip on Commander panels */
     LP_RULE_COUNT
 } lp_rule_t;
 

@@ -17,6 +17,7 @@ typedef enum {
     LP_CHANGE_LIFE,
     LP_CHANGE_POISON,
     LP_CHANGE_COMMANDER, /* commander damage, with the life it took when it lowers life */
+    LP_CHANGE_TAX,       /* commander casts (each one +2 tax) */
     LP_CHANGE_GROUP,     /* the head of a group action; changes nothing itself */
     LP_CHANGE_KIND_COUNT
 } lp_change_kind_t;
@@ -36,7 +37,7 @@ typedef struct {
     int16_t life;    /* life change applied; for LP_CHANGE_GROUP, the action's amount */
     int16_t lowest;  /* the player's lowest life (statistics) before the change */
     uint16_t turn;   /* lp_game_turn when it happened */
-    int8_t counter;  /* poison or commander damage change applied */
+    int8_t counter;  /* poison, commander damage or commander casts change applied */
     uint8_t player;  /* the player changed; for LP_CHANGE_GROUP, the one who did the action */
     uint8_t source;  /* the commander's seat for LP_CHANGE_COMMANDER, the lp_group_t for LP_CHANGE_GROUP */
     uint8_t kind;    /* lp_change_kind_t */
@@ -70,6 +71,10 @@ bool lp_history_life(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, 
 bool lp_history_poison(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player, int delta,
                        bool merge);
 
+/* Adds `delta` to the times `player` cast their commander (each one +2 tax). */
+bool lp_history_tax(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player, int delta,
+                    bool merge);
+
 /* Adds `delta` to the damage `victim` took from `source`'s commander and, with `lowers_life`, changes the
  * victim's life by the opposite of the damage applied (one entry for both). */
 bool lp_history_commander(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t victim,
@@ -95,10 +100,11 @@ const lp_change_t *lp_history_entry(const lp_history_t *history, size_t index);
 
 /* Whether a log loaded from storage fits `game`: count and ring position in range; every entry with a
  * known kind, a player of the game, a valid source (another player's commander, or a group action),
- * known flags and kept reasons, a turn in 1..LP_TURN_MAX, a lowest life in the life range, a life change
- * the life range allows (a group's amount in 1..LP_GROUP_AMOUNT_MAX) and a counter change within
- * LP_COUNTER_MAX; and an oldest entry that is not part of a group. Slots past the count are not checked.
- * False for NULL arguments. */
+ * known flags and kept reasons, a turn in 1..LP_TURN_MAX, a lowest life in the life range, a counter
+ * change within LP_COUNTER_MAX (LP_COMMANDER_CASTS_MAX for tax), no life change on poison and tax
+ * entries, a life change the life range allows (a group's amount in 1..LP_GROUP_AMOUNT_MAX); and an
+ * oldest entry that is not part of a group. Slots past the count are not checked. False for NULL
+ * arguments. */
 bool lp_history_is_valid(const lp_history_t *history, const lp_game_t *game);
 
 #endif

@@ -1,3 +1,4 @@
+#include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -454,6 +455,58 @@ static void more_bad_input_is_rejected(void)
     CHECK(lp_game_poison(&t.game, 0) == 0 && lp_game_commander_damage(&t.game, 0, 1) == 0);
 }
 
+static void commander_casts_are_logged_and_undone(void)
+{
+    table_t t;
+    start(&t, 2, 40);
+    CHECK(lp_history_tax(&t.history, &t.game, &t.stats, 0, 1, false));
+    CHECK(lp_history_tax(&t.history, &t.game, &t.stats, 0, 1, false));
+    CHECK(lp_game_commander_tax(&t.game, 0) == 4);
+    CHECK(lp_history_count(&t.history) == 2);
+    const lp_change_t *c = lp_history_entry(&t.history, 0);
+    CHECK(c->kind == LP_CHANGE_TAX && c->player == 0 && c->counter == 1 && c->life == 0 && c->source == 0);
+    lp_history_tax(&t.history, &t.game, &t.stats, 0, 1, true); /* merges, as a counters sheet row does */
+    CHECK(lp_history_count(&t.history) == 2);
+    CHECK(lp_history_entry(&t.history, 0)->counter == 2);
+    CHECK(lp_history_tax(&t.history, &t.game, &t.stats, 0, -3, false)); /* Reset */
+    CHECK(lp_game_commander_casts(&t.game, 0) == 0);
+    CHECK(lp_history_entry(&t.history, 0)->counter == -3);
+    CHECK(lp_history_tax(&t.history, &t.game, &t.stats, 0, -1, false)); /* already 0: not logged */
+    CHECK(lp_history_count(&t.history) == 3);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_commander_casts(&t.game, 0) == 3);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_commander_casts(&t.game, 0) == 1);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    CHECK(!lp_history_tax(&t.history, &t.game, &t.stats, 2, 1, false));
+    CHECK(!lp_history_tax(NULL, &t.game, &t.stats, 0, 1, false));
+    CHECK(lp_history_tax(&t.history, &t.game, &t.stats, 0, INT_MAX, false));
+    CHECK(lp_game_commander_casts(&t.game, 0) == LP_COMMANDER_CASTS_MAX);
+    CHECK(lp_history_entry(&t.history, 0)->counter == LP_COMMANDER_CASTS_MAX - 1);
+    lp_history_undo(&t.history, &t.game, &t.stats);
+
+    /* A cast never merges into poison for the same player. */
+    lp_history_poison(&t.history, &t.game, &t.stats, 0, 1, false);
+    lp_history_tax(&t.history, &t.game, &t.stats, 0, 1, true);
+    CHECK(lp_history_entry(&t.history, 0)->kind == LP_CHANGE_TAX);
+    CHECK(lp_history_entry(&t.history, 1)->kind == LP_CHANGE_POISON);
+
+    lp_history_t h = t.history;
+    h.changes[0].source = 1; /* a cast has no source */
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[0].life = 2; /* a cast changes no life */
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[0].counter = LP_COMMANDER_CASTS_MAX + 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    lp_settings_t settings;
+    lp_settings_defaults(&settings);
+    lp_stats_end(&t.stats, &t.game, &settings, 0);
+    CHECK(!lp_history_tax(&t.history, &t.game, &t.stats, 0, 1, false));
+}
+
 static void corrupted_logs_are_invalid(void)
 {
     table_t t;
@@ -493,6 +546,11 @@ static void corrupted_logs_are_invalid(void)
 
     h = t.history;
     h.changes[2].flags = LP_CHANGE_IN_GROUP; /* a head inside a group */
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[3].life = 1; /* entry 3 is a life change of the drain; a poison change with life: */
+    h.changes[3].kind = LP_CHANGE_POISON;
     CHECK(!lp_history_is_valid(&h, &t.game));
 
     h = t.history;
@@ -559,6 +617,7 @@ int main(void)
     a_drainer_at_the_limit_gains_nothing();
     merging_after_undo_and_after_a_group();
     more_bad_input_is_rejected();
+    commander_casts_are_logged_and_undone();
     corrupted_logs_are_invalid();
     puts("history tests passed");
     return 0;

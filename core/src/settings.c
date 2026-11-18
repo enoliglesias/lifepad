@@ -47,6 +47,7 @@ void lp_settings_defaults(lp_settings_t *settings)
             [LP_RULE_TURN_COUNTER] = true,
             [LP_RULE_MONARCH] = true,
             [LP_RULE_TURN_TIMER] = false,
+            [LP_RULE_COMMANDER_TAX] = true,
         },
         .crown = LP_CROWN_NAME,
         .hold_step = 5,

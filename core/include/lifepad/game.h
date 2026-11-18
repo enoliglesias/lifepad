@@ -16,6 +16,9 @@
 
 #define LP_TURN_MAX 999
 
+/* Casts of a commander from the command zone; each adds 2 to its tax, so the tax stays two digits. */
+#define LP_COMMANDER_CASTS_MAX 49
+
 /* A player with this much poison, or this much damage from one commander, has lost. */
 #define LP_POISON_LETHAL 10
 #define LP_COMMANDER_DAMAGE_LETHAL 21
@@ -28,6 +31,7 @@ typedef struct {
     uint8_t poison[LP_MAX_PLAYERS];
     /* Indexed [victim][source]: damage `victim` has taken from `source`'s commander. */
     uint8_t commander_damage[LP_MAX_PLAYERS][LP_MAX_PLAYERS];
+    uint8_t commander_casts[LP_MAX_PLAYERS]; /* commander tax: 2 per cast */
     uint8_t monarch;
     int starting_life;
     uint16_t turn;
@@ -108,6 +112,16 @@ bool lp_game_adjust_commander_damage(lp_game_t *game, uint8_t victim, uint8_t so
 
 /* Damage `victim` has taken from `source`'s commander, or 0 for invalid players. */
 uint8_t lp_game_commander_damage(const lp_game_t *game, uint8_t victim, uint8_t source);
+
+/* Adds `delta` to the times `player` cast their commander, clamped to 0..LP_COMMANDER_CASTS_MAX. Returns
+ * false for an invalid player. */
+bool lp_game_adjust_commander_casts(lp_game_t *game, uint8_t player, int delta);
+
+/* The times `player` cast their commander, or 0 for an invalid player. */
+uint8_t lp_game_commander_casts(const lp_game_t *game, uint8_t player);
+
+/* The extra mana `player` pays for their commander: 2 per cast; 0 for an invalid player. */
+unsigned lp_game_commander_tax(const lp_game_t *game, uint8_t player);
 
 /* Why `player` has lost: the first reason (in enum order) that lp_game_keep_in did not accept, or,
  * when every current reason was accepted, the first current one. LP_OUT_NONE when there is none or

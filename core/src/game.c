@@ -203,6 +203,28 @@ bool lp_game_adjust_commander_damage(lp_game_t *game, uint8_t victim, uint8_t so
     return true;
 }
 
+bool lp_game_adjust_commander_casts(lp_game_t *game, uint8_t player, int delta)
+{
+    if (!is_player(game, player)) {
+        return false;
+    }
+    /* Bounded first, so the sum cannot overflow. */
+    delta = clamp_int(delta, -LP_COMMANDER_CASTS_MAX, LP_COMMANDER_CASTS_MAX);
+    game->commander_casts[player] =
+        (uint8_t)clamp_int(game->commander_casts[player] + delta, 0, LP_COMMANDER_CASTS_MAX);
+    return true;
+}
+
+uint8_t lp_game_commander_casts(const lp_game_t *game, uint8_t player)
+{
+    return is_player(game, player) ? game->commander_casts[player] : 0;
+}
+
+unsigned lp_game_commander_tax(const lp_game_t *game, uint8_t player)
+{
+    return 2u * lp_game_commander_casts(game, player);
+}
+
 uint8_t lp_game_commander_damage(const lp_game_t *game, uint8_t victim, uint8_t source)
 {
     if (!is_player(game, victim) || !is_player(game, source)) {
@@ -282,7 +304,8 @@ bool lp_game_is_valid(const lp_game_t *game)
     for (uint8_t player = 0; player < LP_MAX_PLAYERS; player++) {
         if (game->life[player] < LP_LIFE_MIN || game->life[player] > LP_LIFE_MAX ||
             game->poison[player] > LP_COUNTER_MAX || game->commander_damage[player][player] != 0 ||
-            (game->kept_reasons[player] & ~LP_OUT_ALL) != 0) {
+            (game->kept_reasons[player] & ~LP_OUT_ALL) != 0 ||
+            game->commander_casts[player] > LP_COMMANDER_CASTS_MAX) {
             return false;
         }
         for (uint8_t source = 0; source < LP_MAX_PLAYERS; source++) {

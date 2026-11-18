@@ -213,6 +213,7 @@ static void new_defaults_match_the_design(void)
     lp_settings_defaults(&s);
     CHECK(s.hold_step == 5);
     CHECK(!lp_settings_rule(&s, LP_RULE_TURN_TIMER));
+    CHECK(lp_settings_rule(&s, LP_RULE_COMMANDER_TAX));
     for (uint8_t slot = 0; slot < LP_NAME_SLOTS; slot++) {
         CHECK(strcmp(lp_settings_name(&s, slot), "") == 0);
     }

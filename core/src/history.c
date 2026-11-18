@@ -136,6 +136,23 @@ bool lp_history_poison(lp_history_t *history, lp_game_t *game, lp_stats_t *stats
     return true;
 }
 
+bool lp_history_tax(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player, int delta,
+                    bool merge)
+{
+    if (!can_change(history, game, stats) || !is_player(game, player)) {
+        return false;
+    }
+    lp_change_t change = make_change(game, LP_CHANGE_TAX, player, 0);
+    change.lowest = (int16_t)stats->lowest_life[player];
+    const int before = lp_game_commander_casts(game, player);
+    lp_game_adjust_commander_casts(game, player, delta);
+    change.counter = (int8_t)(lp_game_commander_casts(game, player) - before);
+    if (change.counter != 0) {
+        record(history, &change, merge);
+    }
+    return true;
+}
+
 bool lp_history_commander(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t victim,
                           uint8_t source, int delta, bool lowers_life, bool merge)
 {
@@ -243,6 +260,9 @@ bool lp_history_undo(lp_history_t *history, lp_game_t *game, lp_stats_t *stats)
             lp_game_adjust_poison(game, change.player, -change.counter);
             lp_game_set_kept_in(game, change.player, change.kept);
             break;
+        case LP_CHANGE_TAX:
+            lp_game_adjust_commander_casts(game, change.player, -change.counter);
+            break;
         case LP_CHANGE_COMMANDER:
             lp_game_adjust_commander_damage(game, change.player, change.source, -change.counter, false);
             undo_life(game, stats, &change);
@@ -289,8 +309,12 @@ static bool is_valid_change(const lp_change_t *change, const lp_game_t *game)
     }
     switch ((lp_change_kind_t)change->kind) {
     case LP_CHANGE_LIFE:
-    case LP_CHANGE_POISON:
         return change->source == 0 && in_range(change->life, -life_span, life_span);
+    case LP_CHANGE_POISON:
+        return change->source == 0 && change->life == 0;
+    case LP_CHANGE_TAX:
+        return change->source == 0 && change->life == 0 &&
+               in_range(change->counter, -LP_COMMANDER_CASTS_MAX, LP_COMMANDER_CASTS_MAX);
     case LP_CHANGE_COMMANDER:
         return is_player(game, change->source) && change->source != change->player &&
                in_range(change->life, -life_span, life_span);

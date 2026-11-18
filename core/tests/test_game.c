@@ -667,8 +667,44 @@ static void kept_reasons_can_be_read_and_restored(void)
     CHECK(lp_game_kept_in(NULL, 0) == 0);
 }
 
+static void commander_casts_count_the_tax(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 40);
+    CHECK(lp_game_commander_casts(&g, 1) == 0);
+    CHECK(lp_game_commander_tax(&g, 1) == 0);
+    CHECK(lp_game_adjust_commander_casts(&g, 1, 1));
+    CHECK(lp_game_adjust_commander_casts(&g, 1, 2));
+    CHECK(lp_game_commander_casts(&g, 1) == 3);
+    CHECK(lp_game_commander_tax(&g, 1) == 6);
+    CHECK(lp_game_adjust_commander_casts(&g, 1, -5));
+    CHECK(lp_game_commander_casts(&g, 1) == 0);
+    CHECK(lp_game_adjust_commander_casts(&g, 2, 100));
+    CHECK(lp_game_commander_casts(&g, 2) == LP_COMMANDER_CASTS_MAX);
+    CHECK(lp_game_commander_tax(&g, 2) == 2 * LP_COMMANDER_CASTS_MAX);
+    CHECK(!lp_game_adjust_commander_casts(&g, 3, 1));
+    CHECK(!lp_game_adjust_commander_casts(NULL, 0, 1));
+    CHECK(lp_game_commander_casts(&g, 3) == 0);
+    CHECK(lp_game_commander_tax(NULL, 0) == 0);
+    /* Any delta: it is bounded before it is added. */
+    CHECK(lp_game_adjust_commander_casts(&g, 2, INT_MAX));
+    CHECK(lp_game_commander_casts(&g, 2) == LP_COMMANDER_CASTS_MAX);
+    CHECK(lp_game_adjust_commander_casts(&g, 2, INT_MIN));
+    CHECK(lp_game_commander_casts(&g, 2) == 0);
+    CHECK(lp_game_is_valid(&g));
+    g.commander_casts[0] = LP_COMMANDER_CASTS_MAX + 1;
+    CHECK(!lp_game_is_valid(&g));
+    g.commander_casts[0] = 0;
+    g.commander_casts[3] = LP_COMMANDER_CASTS_MAX + 1; /* an unused seat too */
+    CHECK(!lp_game_is_valid(&g));
+    g.commander_casts[3] = 0;
+    CHECK(lp_game_restart(&g));
+    CHECK(lp_game_commander_casts(&g, 2) == 0);
+}
+
 int main(void)
 {
+    commander_casts_count_the_tax();
     kept_reasons_can_be_read_and_restored();
     last_player_is_the_only_one_still_in();
     commander_damage_sums_by_source_and_victim();
