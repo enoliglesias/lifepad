@@ -239,11 +239,11 @@ static void hold_step_accepts_only_the_listed_options(void)
     CHECK(s.hold_step == 1);
 }
 
-static void crown_defaults_to_the_chip_and_accepts_only_placements(void)
+static void crown_defaults_to_the_name_pill_and_accepts_only_placements(void)
 {
     lp_settings_t s;
     lp_settings_defaults(&s);
-    CHECK(s.crown == LP_CROWN_CHIP);
+    CHECK(s.crown == LP_CROWN_NAME);
     CHECK(lp_settings_set_crown(&s, LP_CROWN_CORNER));
     CHECK(s.crown == LP_CROWN_CORNER);
     CHECK(lp_settings_set_crown(&s, LP_CROWN_NAME));
@@ -472,7 +472,7 @@ int main(void)
     seats_stay_unique_after_many_swaps();
     new_defaults_match_the_design();
     hold_step_accepts_only_the_listed_options();
-    crown_defaults_to_the_chip_and_accepts_only_placements();
+    crown_defaults_to_the_name_pill_and_accepts_only_placements();
     names_are_trimmed_and_stored();
     names_reject_bad_text();
     eight_characters_fit_even_with_long_letters();

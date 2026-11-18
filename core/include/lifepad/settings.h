@@ -73,7 +73,7 @@ typedef struct {
     uint8_t seat_name[LP_MAX_PLAYERS]; /* slot in `names`, or LP_NO_NAME */
 } lp_settings_t;
 
-/* Fills `settings` with the defaults (the crown as a chip). Does nothing if `settings` is NULL. */
+/* Fills `settings` with the defaults (the crown in the name pill). Does nothing if `settings` is NULL. */
 void lp_settings_defaults(lp_settings_t *settings);
 
 /* Whether every field holds an allowed value: colors in range and different per seat, layouts,

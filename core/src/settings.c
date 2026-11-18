@@ -48,7 +48,7 @@ void lp_settings_defaults(lp_settings_t *settings)
             [LP_RULE_MONARCH] = true,
             [LP_RULE_TURN_TIMER] = false,
         },
-        .crown = LP_CROWN_CHIP,
+        .crown = LP_CROWN_NAME,
         .hold_step = 5,
         .brightness = 70,
         .sleep_minutes = 15,
