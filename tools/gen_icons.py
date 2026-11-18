@@ -143,8 +143,6 @@ def die_d12(c):
 
 def die_d20(c):
     c.polygon([(50, 2), (93, 26), (93, 74), (50, 98), (7, 74), (7, 26)])
-    # Facet lines are drawn as partial transparency so they read as shading on any recolor.
-    c.line([(50, 20), (80, 70), (20, 70), (50, 20)], width=3, alpha=150)
 
 
 # C name, drawing function, pixel width, pixel height, view box width, view box height
