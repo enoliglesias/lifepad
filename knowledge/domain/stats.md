@@ -19,6 +19,7 @@ status: active
 | `lowest_life[p]` | The lowest total each player reached. |
 | `out_round[p]`, `out_reason[p]`, `out_source[p]` | When each player went out (the turn number, 0 while in), why (`lp_out_reason_t`) and, for commander damage, whose commander. |
 | `ended`, `winner` | Whether the game is finished, and its winner (`LP_NO_PLAYER` for none). |
+| `names[p]` | Each seat's saved name when the game ended (`""` for the default "Player N"), so a finished game keeps the names it was played with even if the settings change later. |
 
 ## Events
 
@@ -28,14 +29,15 @@ status: active
 - `lp_stats_restart_turn(stats)`: drops the time of the turn in progress, for example when the first player is picked. Turns already played stay, so picking the first player mid-game can show fewer rounds than turns played.
 - `lp_stats_life_changed(stats, game, player, delta)`: records a life change already applied to the game (saturating) and lowers `lowest_life` when the new total is lower. Ignored once the game has ended.
 - `lp_stats_update_out(stats, game)`: records, for every player who has just gone out (`lp_game_is_out`), the current turn number and the reason; a player who comes back is cleared. Ignored once the game has ended.
-- `lp_stats_end(stats, game, winner)`: closes the turn in progress as a played turn, then marks the game ended with `winner` (a player or `LP_NO_PLAYER`; the UI always passes a player). False for an invalid winner or if it had already ended.
+- `lp_stats_end(stats, game, settings, winner)`: closes the turn in progress as a played turn, copies the name of each seat in the game from `settings` (other seats stay empty), then marks the game ended with `winner` (a player or `LP_NO_PLAYER`; the UI always passes a player). False for `NULL` arguments (`settings` included), a game that was never started, an invalid winner, or a game that had already ended.
 
 ## Reading
 
 - `lp_stats_turns`, `lp_stats_turn_ms`, `lp_stats_longest_turn_ms`: include the turn in progress for the active player while the game runs.
 - `lp_stats_average_turn_ms`: total time divided by turns, 0 with no turns.
 - `lp_stats_slowest_player(stats, game)`: the player with the longest single turn (the summary shows their time in gold), `LP_NO_PLAYER` when no time was counted. On a tie the first in seat order wins.
+- `lp_stats_name(stats, seat)`: the name a finished game kept for `seat`, `""` for the default, while running or for an invalid seat.
 - `lp_stats_clear_clocks(stats)`: zeroes every time field, so the UI can tell a real change from time passing before deciding to save.
-- `lp_stats_is_valid(stats, game)`: checks data loaded from storage (winner, reasons, sources and the `ended` byte).
+- `lp_stats_is_valid(stats, game)`: checks data loaded from storage (winner, reasons, sources, the kept names with `lp_settings_is_stored_name`, and the `ended` byte).
 
 The game adds two helpers the summary uses: `lp_game_last_player(game)` (the only player not out, or `LP_NO_PLAYER`) and `lp_game_commander_damage_dealt(game, source)` / `lp_game_commander_damage_taken(game, victim)` (sums over the matrix).

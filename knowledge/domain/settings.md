@@ -27,6 +27,7 @@ The eight colors (`lp_color_t`) are names only; their RGB values belong to the U
 
 - A name is UTF-8 of up to `LP_NAME_MAX_CHARS` (10) characters from `A`-`Z`, `Ñ`, `-` and space, stored NUL-terminated in `LP_NAME_SIZE` bytes (Ñ takes 2). The generated text fonts (Bold 14/16/18, ExtraBold 28) include `Ñ`, so every name renders.
 - `lp_settings_set_name(s, slot, text)` trims leading and trailing spaces and stores the rest. An empty result frees the slot and resets every seat that used it to `LP_NO_NAME`. It returns false (nothing changed) for a bad slot, `NULL` text, a character outside the set or more than 10 characters.
+- `lp_settings_is_stored_name(name)` checks a stored name (NUL within `LP_NAME_SIZE`, trimmed, the name set, at most 10 characters; `""` is valid). Statistics use it for the names they keep.
 - `lp_settings_name(s, slot)` returns the slot's text, `""` when empty or invalid.
 - `lp_settings_set_seat_name(s, seat, slot)` gives a seat a saved name or `LP_NO_NAME`. A seat that already had that slot goes back to `LP_NO_NAME`, so two seats never show the same name. False for a bad seat, a bad slot or an empty slot.
 - `lp_settings_seat_name(s, seat)` returns the seat's name, or `""` for the default; the UI then shows "Player N".
