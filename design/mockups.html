@@ -190,6 +190,30 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .token { width: 112px; border-radius: 12px; overflow: hidden; background: var(--surface); font-size: 12px; }
 .token div { height: 56px; display: grid; place-items: center; font-weight: 800; font-size: 15px; }
 .token p { margin: 0 !important; padding: 6px 8px; }
+/* Game summary */
+.tiles.three { grid-template-columns: repeat(3, 1fr); }
+.tile.gold { color: var(--accent); }
+.sumhead { font-size: 13px; font-weight: 700; color: var(--text-2); margin-top: -6px; display: flex; align-items: center; gap: 6px; }
+.sumhead b { color: var(--accent); display: inline-flex; align-items: center; gap: 4px; }
+.srows { display: flex; flex-direction: column; gap: 6px; }
+.srow { height: 58px; border-radius: 12px; background: var(--surface-2); display: flex; align-items: center; gap: 10px; padding: 0 12px; cursor: pointer; }
+.srow .grow { flex: 1; min-width: 0; font-size: 15px; font-weight: 800; }
+.srow .grow small, .srow .num small { display: block; font-size: 11px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.srow .num { text-align: right; font-size: 17px; font-weight: 800; }
+.srow .num.gold b { color: var(--accent); }
+.srow .tag { font-size: 10px; font-weight: 800; letter-spacing: 1px; border-radius: 6px; padding: 2px 5px; margin-left: 6px; vertical-align: 2px; }
+.srow .tag.gone { background: var(--line); color: var(--text-2); }
+.srow .tag.win { background: var(--accent); color: var(--on-accent); }
+.srow .chev { font-size: 18px; }
+.drows { display: flex; flex-direction: column; }
+.drow { display: flex; justify-content: space-between; align-items: center; height: 30px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 700; color: var(--text-2); }
+.drow b { color: var(--text); font-weight: 800; } .drow b.gold { color: var(--accent); }
+.wincard { position: absolute; left: 60px; top: 120px; width: 360px; height: 240px; z-index: 7; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px 20px; }
+.wincard svg { color: var(--accent); }
+.wincard b { font-size: 26px; font-weight: 800; }
+.wincard span { font-size: 13px; font-weight: 700; color: var(--text-2); }
+.wincard .btnrow { width: 100%; margin-top: 12px; }
+.hub .trophy { color: var(--accent); display: grid; place-items: center; }
 .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .slot { height: 56px; border-radius: 14px; background: var(--surface); border: 2px solid var(--line); display: flex; align-items: center; padding: 0 14px; font-size: 16px; font-weight: 700; cursor: pointer; }
 .slot.sel { border-color: var(--accent); background: var(--surface-2); color: var(--accent); }
@@ -226,11 +250,14 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A large gold crown appears above their life total (in the outer top corner on the wide 2- and 3-player halves). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel.</td></tr>
     <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
     <tr><td>See who is out</td><td>A player at 0 life or less, with 10 or more poison, or with 21 or more commander damage from one commander fades out behind <b>OUT</b> and the reason. End turn skips them. If a card keeps them alive, tap the panel: it lights up again and stays in until that reason clears and comes back, or a different one appears. First player never picks someone who is out. Gaining life above 0 or lowering the counter also brings them back.</td></tr>
-    <tr><td>Time turns</td><td>Off by default. Settings &rarr; Table &rarr; <b>Turn timer</b> adds a gold clock under the turn number on the hub. It restarts at every End turn, First player, restart or new game, and counts while the table is shown.</td></tr>
+    <tr><td>Time turns</td><td>Off by default. Settings &rarr; Table &rarr; <b>Turn timer</b> adds a gold clock under the turn number on the hub. It restarts at every End turn, First player, restart, rematch or new game, and counts while the table is shown and the screen is awake.</td></tr>
     <tr><td>Name the players</td><td>Settings &rarr; <b>Players</b> &rarr; pick a seat &rarr; <b>Name</b>. Choose one of up to 8 saved names (your playgroup) or keep "Player N". Add or change a saved name with the on-screen keyboard (up to 10 letters). Names replace "Player N" on the panels and in the sheets.</td></tr>
-    <tr><td>Turn it off</td><td>Just switch it off. The game and the settings are saved a few seconds after every change, so after power returns <b>Resume game</b> is still on the Play page. The turn timer starts again from 0:00.</td></tr>
+    <tr><td>Turn it off</td><td>Just switch it off. The game and the settings are saved a few seconds after every change, so after power returns <b>Resume game</b> is still on the Play page. The turn timer and the summary statistics are kept too (their times to within about 30 s).</td></tr>
     <tr><td>Track poison</td><td>Off by default. Settings &rarr; Game rules &rarr; <b>Poison counters</b> adds a poison chip to each panel and a Poison row to the counters sheet.</td></tr>
     <tr><td>Leave the game</td><td>Game menu &rarr; <b>Main menu</b>. One tap is enough because the game is kept: the Play page shows <b>Resume game</b> until you start a new one.</td></tr>
+    <tr><td>See how the game is going</td><td>Game menu &rarr; <b>Summary</b>: game time, rounds, and per player the turns played, time spent in their turns (with the average), life lost and gained, commander damage dealt, and who is out since which round. The player with the longest single turn shows their time in gold. Tap a player for the detail: longest turn, lowest life, commander damage dealt and taken, time as Monarch and how they went out.</td></tr>
+    <tr><td>Finish a game</td><td>When only one player is left, a card announces the winner: <b>End game</b> finishes it, <b>Keep playing</b> goes back to the table (for example if someone is kept in). To finish earlier, for example when a player concedes, open Summary &rarr; <b>End game</b> and tap the winner's panel. The finished game shows its final summary; the hub turns into a trophy that opens it again.</td></tr>
+    <tr><td>Play again</td><td>Final summary &rarr; <b>Rematch</b>: same format, players, names and colors, everything reset, and a new random first player. <b>Main menu</b> keeps the summary: the Play page shows <b>Last game</b> until a new game starts.</td></tr>
     <tr><td>Restart</td><td>Game menu &rarr; <b>Restart</b>, then tap it again within 3 s. Life, counters, the Monarch and turns reset; format and players stay.</td></tr>
     <tr><td>Dice or coin mid-game</td><td>Game menu &rarr; <b>Dice</b> or <b>Coin</b>. The tool opens with a Back button that returns to the table.</td></tr>
     <tr><td>Read the game menu from your seat</td><td>It opens facing the bottom edge; the &#8635; button turns it 90&deg; per tap.</td></tr>
@@ -290,11 +317,17 @@ const ICON = {
   restart: '<svg class="ico" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>',
 };
 ICON.crownBig = ICON.crown.replace('class="ico"', 'class="ico" style="width:24px;height:24px"');
+ICON.trophy = '<svg class="ico" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 8.4 12H8a4 4 0 0 1-4-4V5h3zM6 7v1a2 2 0 0 0 1.1 1.8L7 7zm12 0-.1 2.8A2 2 0 0 0 19 8V7z"/></svg>';
+ICON.trophyBig = ICON.trophy.replace('class="ico"', 'class="ico" style="width:24px;height:24px"');
+ICON.summary = '<svg class="ico" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 20V10m7 10V4m7 16v-7"/></svg>';
+ICON.summaryBig = ICON.summary.replace('class="ico"', 'class="ico" style="width:24px;height:24px"');
 /* Large badges drawn over a player's panel. */
 const BADGE = {
   crown: '<svg viewBox="0 0 48 32" width="48" height="32"><path fill="currentColor" d="M4 9l10 9 10-14 10 14 10-9-4 15H8z"/><circle cx="4" cy="8" r="3" fill="currentColor"/><circle cx="24" cy="4" r="3" fill="currentColor"/><circle cx="44" cy="8" r="3" fill="currentColor"/><rect x="8" y="26" width="32" height="4" rx="1.5" fill="currentColor"/></svg>',
 };
 BADGE.crownPick = BADGE.crown.replace('width="48" height="32"', 'width="72" height="48"');
+BADGE.trophyPick = ICON.trophy.replace('class="ico"', 'width="56" height="56"');
+BADGE.trophyCard = ICON.trophy.replace('class="ico"', 'width="64" height="64"');
 
 function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 function figure(rowId, title, notes, screen, live) {
@@ -328,7 +361,20 @@ function makeTable(o) {
     poisonOn: !!o.poisonOn, lowers: true, sheet: o.sheet ?? null, pick: o.pick ?? null, rot: 0, armed: false,
     pending: Array(n).fill(0), timers: [], flash: -1,
     step: o.step ?? 5, names: o.names ?? [], keptIn: Array(n).fill(false), timer: !!o.timer, turnStart: Date.now() - (o.elapsed ?? 0),
+    ended: !!o.ended, winner: o.winner ?? -1, decided: false, detail: o.detail ?? -1, srot: 0,
   };
+  /* Game statistics, as lp_stats_t will keep them: times in ms, life totals, eliminations. */
+  const S = o.stats ?? {};
+  const fill = v => Array(n).fill(v);
+  const stats = {
+    start: Date.now() - (S.gameMs ?? 0),
+    turns: S.turns ? [...S.turns] : fill(0), time: S.time ? [...S.time] : fill(0), longest: S.longest ? [...S.longest] : fill(0),
+    lost: S.lost ? [...S.lost] : fill(0), gained: S.gained ? [...S.gained] : fill(0),
+    lowest: S.lowest ? [...S.lowest] : [...st.life], monarch: S.monarch ? [...S.monarch] : fill(0), monarchSince: Date.now(),
+    outRound: S.outRound ? [...S.outRound] : fill(null), outWhy: S.outWhy ? [...S.outWhy] : fill(''),
+    gameMs: S.gameMs ?? 0,
+  };
+  st.decided = st.sheet === 'winner';
   const root = el('<div style="position:absolute;inset:0"></div>');
   let toastTimer;
   let stopHold = () => {};
@@ -343,7 +389,32 @@ function makeTable(o) {
   const isOut = p => outReason(p) !== '' && !st.keptIn[p];
   /* "Keep playing" lasts until the reason clears, so the next lethal hit fades the panel again. */
   function refreshKept(p) { if (!outReason(p)) st.keptIn[p] = false; }
-  const clock = () => { const s = Math.floor((Date.now() - st.turnStart) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const mmss = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const clock = () => mmss(Date.now() - st.turnStart);
+  /* Time in the current player's turn counts for them while the game runs. */
+  const timeOf = p => stats.time[p] + (!st.ended && p === st.active ? Date.now() - st.turnStart : 0);
+  const turnsOf = p => stats.turns[p] + (!st.ended && p === st.active ? 1 : 0);
+  const monarchOf = p => stats.monarch[p] + (!st.ended && p === st.monarch ? Date.now() - stats.monarchSince : 0);
+  const gameMs = () => st.ended ? stats.gameMs : Date.now() - stats.start;
+  /* Records when a player goes out (round and reason) and forgets it if they come back. */
+  function trackOut(p) {
+    if (isOut(p) && stats.outRound[p] === null) { stats.outRound[p] = st.turn; stats.outWhy[p] = outReason(p); }
+    if (!isOut(p)) { stats.outRound[p] = null; stats.outWhy[p] = ''; }
+  }
+  /* With one player left the game is decided: the winner card shows once, until someone comes back. */
+  function checkDecided() {
+    const alive = [...Array(n).keys()].filter(p => !isOut(p));
+    if (st.ended) return;
+    if (alive.length === 1 && !st.decided) { st.decided = true; st.winner = alive[0]; st.sheet = 'winner'; }
+    if (alive.length > 1) { st.decided = false; st.winner = -1; }
+  }
+  function endGame(winner) {
+    const el = Date.now() - st.turnStart;
+    stats.time[st.active] += el; stats.turns[st.active]++; stats.longest[st.active] = Math.max(stats.longest[st.active], el);
+    if (st.monarch >= 0) stats.monarch[st.monarch] += Date.now() - stats.monarchSince;
+    stats.gameMs = Date.now() - stats.start;
+    st.ended = true; st.winner = winner; st.sheet = 'summary'; st.pick = null;
+  }
   if (st.timer) setInterval(() => { const c = root.querySelector('[data-clock]'); if (c) c.textContent = clock(); }, 1000);
 
   function toast(msg) {
@@ -371,7 +442,8 @@ function makeTable(o) {
         <div class="life" data-life="${p}">${st.life[p]}</div>
         <div class="delta" data-delta="${p}"></div>
         <div class="chips">${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${cmdChip(p)}</div>
-        ${st.pick ? `<div class="pick" data-pick="${p}">${BADGE.crownPick}${pickHolder ? 'Remove' : 'Give'}</div>`
+        ${st.pick === 'winner' ? `<div class="pick" data-pick="${p}">${BADGE.trophyPick}Winner</div>`
+          : st.pick ? `<div class="pick" data-pick="${p}">${BADGE.crownPick}${pickHolder ? 'Remove' : 'Give'}</div>`
           : isOut(p) ? `<div class="out" data-keep="${p}"><b>OUT</b><span>${outReason(p)}</span><small>Tap to keep playing</small></div>` : ''}
       </div></div>`;
   }
@@ -385,8 +457,9 @@ function makeTable(o) {
           <div class="tile" data-act="coin">${ICON.coin}Coin</div>
           <div class="tile" data-act="first">${ICON.first}First player</div>
         </div>
-        <div class="tiles two">
+        <div class="tiles three">
           <div class="tile" data-act="monarch">${ICON.crownBig}Monarch</div>
+          <div class="tile" data-act="summary">${ICON.summaryBig}Summary</div>
           <div class="tile${st.armed ? ' armed' : ''}" data-act="restart">${ICON.restart}${st.armed ? 'Tap again' : 'Restart'}</div>
         </div>
         <div class="btnrow"><div class="secondary" data-act="menu">Main menu</div><div class="primary" data-close>Resume</div></div>
@@ -404,13 +477,70 @@ function makeTable(o) {
         <h4><span class="sw" style="background:${SEAT_COLORS[p]}"></span>${name(p)} &middot; counters</h4>
         ${rows}<div class="primary" data-close style="margin-top:auto">Done</div></div>`;
   }
+  function summarySheet() {
+    const longest = Math.max(...stats.longest), slowest = longest > 0 ? stats.longest.indexOf(longest) : -1;
+    const rows = [...Array(n).keys()].map(p => {
+      const tag = st.ended && st.winner === p ? '<span class="tag win">WINNER</span>'
+        : stats.outRound[p] !== null ? `<span class="tag gone">OUT R${stats.outRound[p]}</span>` : '';
+      const turns = turnsOf(p), time = timeOf(p);
+      const cmd = o.commander ? ` &middot; cmd ${[...Array(n).keys()].reduce((a, v) => a + st.cmd[v][p], 0)} dealt` : '';
+      return `<div class="srow" data-detail="${p}"><span class="dot" style="background:${SEAT_COLORS[p]}"></span>
+        <div class="grow">${name(p)}${tag}<small>&minus;${stats.lost[p]} / +${stats.gained[p]} life${cmd}</small></div>
+        <div class="num${p === slowest ? ' gold' : ''}"><b>${mmss(time)}</b><small>${turns} ${turns === 1 ? 'turn' : 'turns'} &middot; ${mmss(turns ? time / turns : 0)} avg</small></div>
+        <span class="chev">&rsaquo;</span></div>`;
+    }).join('');
+    const head = `${mmss(gameMs())} &middot; ${st.turn} ${st.turn === 1 ? 'round' : 'rounds'}${st.ended ? (st.winner >= 0 ? ` &middot; <b>${name(st.winner)} wins</b>` : ' &middot; no winner') : ' &middot; in progress'}`;
+    const buttons = st.ended
+      ? '<div class="btnrow"><div class="secondary" data-act="menu">Main menu</div><div class="primary" data-act="rematch">Rematch</div></div>'
+      : '<div class="btnrow"><div class="secondary" data-act="endgame">End game</div><div class="primary" data-act="game">Back</div></div>';
+    return `<div class="scrim"${st.ended ? '' : ' data-close'}></div>
+      <div class="sheet" style="left:12px;top:12px;width:456px;height:456px;padding:16px;gap:8px;transform:rotate(${st.srot}deg)">
+        <h4 style="min-height:44px"><span class="grow">Summary</span><span class="back" data-act="srot" style="width:44px;height:44px;font-size:20px;background:var(--surface-2)">&#8635;</span></h4>
+        <div class="sumhead">${head}</div>
+        <div class="srows">${rows}</div>${buttons}</div>`;
+  }
+  /* The detail names the reason the way the device does. */
+  function resultWhy(p) {
+    const why = stats.outWhy[p];
+    if (why.endsWith('life')) return 'no life left';
+    if (why.endsWith('poison')) return 'poison';
+    const from = why.split(' from ')[1];
+    return from ? `${from}'s commander` : why;
+  }
+  function detailSheet(p) {
+    const longestAll = Math.max(...stats.longest), turns = turnsOf(p), time = timeOf(p);
+    const row = (k, v, gold) => `<div class="drow">${k}<b${gold ? ' class="gold"' : ''}>${v}</b></div>`;
+    const out = st.ended && st.winner === p ? 'Winner' : stats.outRound[p] !== null ? `Round ${stats.outRound[p]} &middot; ${resultWhy(p)}` : 'Still in';
+    let rows = row('Turns', turns) + row('Time in turns', mmss(time)) + row('Average turn', mmss(turns ? time / turns : 0))
+      + row('Longest turn', mmss(stats.longest[p]), longestAll > 0 && stats.longest.indexOf(longestAll) === p)
+      + row('Life lost / gained', `&minus;${stats.lost[p]} / +${stats.gained[p]}`) + row('Lowest life', stats.lowest[p]);
+    if (o.commander) {
+      const dealt = [...Array(n).keys()].reduce((a, v) => a + st.cmd[v][p], 0), taken = st.cmd[p].reduce((a, v) => a + v, 0);
+      rows += row('Commander damage dealt / taken', `${dealt} / ${taken}`);
+    }
+    rows += row('Time as Monarch', mmss(monarchOf(p))) + row('Result', out);
+    return `<div class="scrim"${st.ended ? '' : ' data-close'}></div>
+      <div class="sheet" style="left:12px;top:12px;width:456px;height:456px;padding:16px;gap:8px;transform:rotate(${st.srot}deg)">
+        <h4 style="min-height:44px"><span class="sw" style="background:${SEAT_COLORS[p]}"></span><span class="grow">${name(p)}</span></h4>
+        <div class="drows">${rows}</div>
+        <div class="primary" data-act="sumback" style="margin-top:auto;height:56px">Back</div></div>`;
+  }
+  function winnerCard() {
+    return `<div class="scrim"></div>
+      <div class="wincard">${BADGE.trophyCard}<b>${name(st.winner)} wins</b><span>Round ${st.turn} &middot; ${mmss(gameMs())}</span>
+        <div class="btnrow"><div class="secondary" data-act="keepgoing">Keep playing</div><div class="primary" data-act="endwin">End game</div></div></div>`;
+  }
   function hubHTML() {
     const clockHTML = st.timer ? `<div class="clock" data-clock>${clock()}</div>` : '';
-    return `<div class="hub${st.timer ? ' timed' : ''}" data-hub>${st.pick ? '<b style="font-size:24px">&#10005;</b>' : `<div><small>TURN</small><b>${st.turn}</b>${clockHTML}</div>`}</div>`;
+    const inner = st.pick ? '<b style="font-size:24px">&#10005;</b>'
+      : st.ended ? `<span class="trophy">${ICON.trophyBig}</span>`
+      : `<div><small>TURN</small><b>${st.turn}</b>${clockHTML}</div>`;
+    return `<div class="hub${st.timer && !st.ended && !st.pick ? ' timed' : ''}" data-hub>${inner}</div>`;
   }
   function render() {
     root.innerHTML = seats.map((_, p) => panelHTML(p)).join('') + hubHTML()
-      + (st.sheet === 'game' ? gameSheet() : st.sheet !== null ? countersSheet(st.sheet) : '');
+      + (st.sheet === 'game' ? gameSheet() : st.sheet === 'summary' ? summarySheet() : st.sheet === 'detail' ? detailSheet(st.detail)
+        : st.sheet === 'winner' ? winnerCard() : st.sheet !== null ? countersSheet(st.sheet) : '');
     wire();
   }
   function showLife(p) {
@@ -422,11 +552,14 @@ function makeTable(o) {
     st.timers[p] = setTimeout(() => { st.pending[p] = 0; d.className = 'delta'; }, 1500);
   }
   function changeLife(p, d) {
-    const wasOut = isOut(p);
+    if (st.ended) return;
+    const wasOut = isOut(p), before = st.life[p];
     st.life[p] = Math.max(-999, Math.min(999, st.life[p] + d)); st.pending[p] += d;
-    refreshKept(p);
+    if (st.life[p] < before) stats.lost[p] += before - st.life[p]; else stats.gained[p] += st.life[p] - before;
+    stats.lowest[p] = Math.min(stats.lowest[p], st.life[p]);
+    refreshKept(p); trackOut(p);
     /* Going out ends a held repeat: the scrim now covers the half that was held. */
-    if (isOut(p) !== wasOut) { if (isOut(p)) stopHold(); render(); }
+    if (isOut(p) !== wasOut) { if (isOut(p)) stopHold(); checkDecided(); render(); }
     showLife(p);
   }
 
@@ -445,15 +578,22 @@ function makeTable(o) {
     });
     /* End turn skips players who are out; with everyone out it simply moves on by one. */
     root.querySelector('[data-end]')?.addEventListener('click', () => {
+      const el = Date.now() - st.turnStart;
+      stats.time[st.active] += el; stats.turns[st.active]++; stats.longest[st.active] = Math.max(stats.longest[st.active], el);
       for (let k = 0; k < n; k++) { st.active = (st.active + 1) % n; if (st.active === 0) st.turn++; if (!isOut(st.active)) break; }
       st.turnStart = Date.now(); render();
     });
-    root.querySelectorAll('[data-keep]').forEach(c => c.onclick = () => { st.keptIn[+c.dataset.keep] = true; render(); });
+    root.querySelectorAll('[data-keep]').forEach(c => c.onclick = () => { const p = +c.dataset.keep; st.keptIn[p] = true; trackOut(p); checkDecided(); render(); });
+    root.querySelectorAll('[data-detail]').forEach(c => c.onclick = () => { st.detail = +c.dataset.detail; st.sheet = 'detail'; render(); });
     root.querySelectorAll('[data-counters]').forEach(c => c.onclick = () => { st.sheet = +c.dataset.counters; render(); });
-    root.querySelector('[data-hub]').onclick = () => { if (st.pick) st.pick = null; else { st.sheet = 'game'; st.armed = false; } render(); };
+    root.querySelector('[data-hub]').onclick = () => { if (st.pick) st.pick = null; else if (st.ended) st.sheet = 'summary'; else { st.sheet = 'game'; st.armed = false; } render(); };
     root.querySelectorAll('[data-close]').forEach(c => c.onclick = () => { st.sheet = null; render(); });
     root.querySelectorAll('[data-pick]').forEach(c => c.onclick = () => {
-      const p = +c.dataset.pick; st[st.pick] = st[st.pick] === p ? -1 : p; st.pick = null; render();
+      const p = +c.dataset.pick;
+      if (st.pick === 'winner') { endGame(p); render(); return; }
+      if (st.monarch >= 0) stats.monarch[st.monarch] += Date.now() - stats.monarchSince;
+      stats.monarchSince = Date.now();
+      st[st.pick] = st[st.pick] === p ? -1 : p; st.pick = null; render();
     });
     root.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
       const p = st.sheet, d = +b.dataset.d, key = b.dataset.c;
@@ -463,7 +603,7 @@ function makeTable(o) {
         st.cmd[p][j] = Math.max(0, before + d);
         if (st.lowers && st.cmd[p][j] !== before) { st.life[p] -= (st.cmd[p][j] - before); }
       }
-      refreshKept(p);
+      refreshKept(p); trackOut(p); checkDecided();
       render();
     });
     root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
@@ -478,10 +618,26 @@ function makeTable(o) {
         setTimeout(() => { st.flash = -1; }, 2000); return;
       }
       else if (a === 'monarch') { st.sheet = null; st.pick = a; }
+      else if (a === 'summary' || a === 'sumback') { st.sheet = 'summary'; }
+      else if (a === 'game') { st.sheet = 'game'; }
+      else if (a === 'srot') st.srot = (st.srot + 90) % 360;
+      else if (a === 'endgame') { st.sheet = null; st.pick = 'winner'; render(); toast('Tap the winner, or the hub to cancel'); return; }
+      else if (a === 'endwin') { endGame(st.winner); }
+      else if (a === 'keepgoing') { st.sheet = null; }
+      else if (a === 'rematch') {
+        Object.assign(st, { life: Array(n).fill(start), poison: Array(n).fill(0), cmd: Array.from({ length: n }, () => Array(n).fill(0)),
+          turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now(), ended: false, winner: -1, decided: false });
+        Object.assign(stats, { start: Date.now(), turns: fill(0), time: fill(0), longest: fill(0), lost: fill(0), gained: fill(0),
+          lowest: Array(n).fill(start), monarch: fill(0), outRound: fill(null), outWhy: fill('') });
+        st.active = Math.floor(Math.random() * n); st.flash = st.active; render();
+        setTimeout(() => { st.flash = -1; }, 2000); toast(`Rematch: ${name(st.active)} starts`); return;
+      }
       else if (a === 'restart') {
         if (!st.armed) { st.armed = true; render(); setTimeout(() => { if (st.armed) { st.armed = false; if (st.sheet === 'game') render(); } }, 3000); return; }
         Object.assign(st, { life: Array(n).fill(start), poison: Array(n).fill(0), cmd: Array.from({ length: n }, () => Array(n).fill(0)),
           active: 0, turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now() });
+        Object.assign(stats, { start: Date.now(), turns: fill(0), time: fill(0), longest: fill(0), lost: fill(0), gained: fill(0),
+          lowest: Array(n).fill(start), monarch: fill(0), outRound: fill(null), outWhy: fill('') });
         render(); toast('New game'); return;
       }
       render();
@@ -510,7 +666,8 @@ function thumb(kind) {
 const pages = [
   (resume) => `<div class="page" data-page="play">
     ${resume ? '' : '<div class="eyebrow">LIFEPAD</div>'}<div class="title"${resume ? ' style="margin:0"' : ''}>Play</div>
-    ${resume ? '<div class="resume"><span class="grow">Resume game<span>Commander &middot; 4 players &middot; turn 4</span></span><span class="go">Resume</span></div>' : ''}
+    ${resume === 'last' ? `<div class="resume"><span class="grow">Last game<span>ANA won &middot; Commander &middot; 42:15</span></span><span class="go">Summary</span></div>`
+      : resume ? '<div class="resume"><span class="grow">Resume game<span>Commander &middot; 4 players &middot; turn 4</span></span><span class="go">Resume</span></div>' : ''}
     <div class="label">Format</div>
     <div class="cards"><div class="card" data-fmt="std"><b>Standard</b><span>20 life &middot; 2 players</span></div>
       <div class="card sel" data-fmt="cmd"><b>Commander</b><span>40 life &middot; 2&ndash;4 players</span></div></div>
@@ -653,6 +810,11 @@ pages.forEach((p, i) => {
   page.insertAdjacentHTML('beforeend', `<div class="dots">${pages.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>`);
   wire(figure('menu-row', 'Page 1: Play, with a game in progress', ['Leaving a game keeps it. Resume returns to the table as it was; starting a new game replaces it.'], page).parentElement);
 }
+{
+  const page = el(pages[0]('last'));
+  page.insertAdjacentHTML('beforeend', `<div class="dots">${pages.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>`);
+  wire(figure('menu-row', 'Page 1: Play, after a finished game', ['The last finished game stays (also across a power loss): Summary opens its final summary, with Rematch and Main menu. Starting a new game replaces it.'], page).parentElement);
+}
 
 /* ================= Tables ================= */
 const DEMO4 = { layout: 'around4', commander: true, life: [27, 40, 33, 12], cmd: [[0, 0, 8, 0], [0, 0, 0, 0], [5, 0, 0, 0], [0, 15, 0, 0]], active: 0, turn: 4, monarch: 2 };
@@ -679,12 +841,35 @@ figure('table-row', '2 players with names', ['Saved names replace "Player N" on 
 
 /* ================= Sheets ================= */
 figure('sheet-row', 'Game menu (tap the hub)', [
-  'One tap opens it; nothing inside needs a long press. Restart arms on the first tap ("Tap again") and fires on the second within 3 s. Main menu is a single tap because the game is kept.',
+  'Second row: Monarch, <b>Summary</b> (statistics of the game so far) and Restart. One tap opens it; nothing inside needs a long press. Restart arms on the first tap ("Tap again") and fires on the second within 3 s. Main menu is a single tap because the game is kept.',
   '&#8635; turns the menu 90&deg; per tap so whoever opened it can read it.',
 ], makeTable({ ...DEMO4, sheet: 'game' }), true);
 figure('sheet-row', 'Giving the Monarch', [
   'After Game menu &rarr; Monarch, every panel shows a large crown and "Give", facing its player; the current holder shows "Remove". The hub turns into &#10005; to cancel.',
 ], makeTable({ ...DEMO4, pick: 'monarch' }), true);
+const STATS4 = {
+  gameMs: 23 * 60000 + 15000, turns: [3, 3, 3, 3], time: [400000, 552000, 245000, 330000], longest: [190000, 262000, 108000, 150000],
+  lost: [13, 0, 7, 28], gained: [0, 1, 0, 0], lowest: [27, 40, 33, 12], monarch: [0, 0, 480000, 0],
+};
+figure('sheet-row', 'Summary during a game', [
+  'Game menu &rarr; Summary. Live: the active player\'s current turn counts too. One compact row per player: turns, time in their turns and the average; life lost / gained and commander damage dealt. Player 2 had the longest single turn, so their time is gold.',
+  'Tap a row for the detail. <b>End game</b> asks for the winner; <b>Back</b> returns to the game menu. &#8635; turns it like the game menu.',
+], makeTable({ ...DEMO4, sheet: 'summary', stats: STATS4 }), true);
+figure('sheet-row', 'Player detail', ['Everything the summary keeps for one player. Gold marks the longest turn of the game.'],
+  makeTable({ ...DEMO4, sheet: 'detail', detail: 3, stats: STATS4 }), true);
+const ENDING = { ...DEMO4, life: [17, 0, -4, 0], cmd: [[0, 0, 8, 0], [0, 0, 0, 0], [5, 0, 0, 0], [21, 15, 0, 0]], turn: 9, active: 0, monarch: -1,
+  stats: { ...STATS4, gameMs: 42 * 60000 + 15000, turns: [8, 7, 6, 8], time: [760000, 980000, 512000, 820000], longest: [190000, 262000, 120000, 200000],
+    lost: [31, 52, 61, 40], gained: [8, 12, 17, 0], lowest: [12, 0, -4, 0], monarch: [600000, 0, 900000, 300000],
+    outRound: [null, 7, 8, 9], outWhy: ['', '0 life', '-4 life', '21 from Player 1'] } };
+figure('sheet-row', 'One player left', [
+  'When everyone else is out, a card names the winner. <b>End game</b> finishes the game and opens the final summary; <b>Keep playing</b> closes it (it shows again if the game is decided again later).',
+], makeTable({ ...ENDING, sheet: 'winner', winner: 0 }), true);
+figure('sheet-row', 'Ending a game by hand', [
+  'Summary &rarr; End game: every panel offers <b>Winner</b>, facing its player. Tap the winner (for example when the others concede); the hub (&#10005;) cancels.',
+], makeTable({ ...DEMO4, pick: 'winner', stats: STATS4 }), true);
+figure('sheet-row', 'Final summary', [
+  'The game is over: rows show WINNER or the round each player went out. <b>Rematch</b> starts the same game again with a new random first player; <b>Main menu</b> keeps this summary as the Last game. The table stays behind it with a trophy on the hub that reopens it.',
+], makeTable({ ...ENDING, ended: true, winner: 0, sheet: 'summary' }), true);
 figure('sheet-row', 'Counters sheet (Player 1)', [
   'Opened from the chip in a panel; faces that player (flipped for the top row). Full-size &minus; / + per opponent. With poison on, a Poison row comes first.',
   'With "Commander damage lowers life" on, each + here also takes 1 life from Player 1.',

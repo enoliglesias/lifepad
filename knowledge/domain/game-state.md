@@ -43,6 +43,11 @@ status: active
 - `lp_game_out_reason(game, player, &source)`: the first reason, in the order above, that was not accepted; if all were, the first current one; `LP_OUT_NONE` otherwise or for an invalid player. For `LP_OUT_COMMANDER`, `source` (may be `NULL`) gets the commander's seat; otherwise it is left as is.
 - Counters are checked whether or not their rule is on. Turning a rule off hides its counter but keeps the value, so a lethal count set earlier still puts the player out.
 
+## Helpers for the summary
+
+- `lp_game_last_player(game)`: with 2 or more players, the only one who is not out; `LP_NO_PLAYER` otherwise.
+- `lp_game_commander_damage_dealt(game, source)` and `lp_game_commander_damage_taken(game, victim)`: sums over the commander damage matrix; 0 for an invalid player.
+
 ## Validation
 
 `lp_game_is_valid(game)` checks a whole struct loaded from storage: 1..4 players, life within the clamp, counters within 0..99, no commander damage from oneself, active and first player in range, turn 1..999, a Monarch that is a player or `LP_NO_PLAYER`, and `kept_reasons` with only `LP_OUT_ALL` bits. `starting_life` is not checked (a restart clamps it).
@@ -58,4 +63,4 @@ status: active
 
 - `lp_format_starting_life`, `lp_format_min_players`, `lp_format_max_players` return those values, or 0 for a value that is not a format.
 - `lp_format_new_game(game, format, players)` starts a game through `lp_game_init`; false (game untouched) for an invalid format or player count.
-- The game does not store its format; the UI remembers it to show commander damage only in Commander and to describe the game on the Resume card.
+- The game does not store its format; the UI remembers it to show commander damage (chips, summary, player detail) only in Commander and to describe the game on the Resume / Last game card.
