@@ -6,6 +6,9 @@
 
 #include "lifepad/stats.h"
 
+/* Default settings: every seat shows "Player N". */
+static lp_settings_t k_settings;
+
 /* assert() is compiled out in Release builds, so tests use their own check. */
 #define CHECK(cond)                                                              \
     do {                                                                         \
@@ -155,7 +158,7 @@ static void ending_the_game_closes_the_turn_and_freezes(void)
     lp_stats_t s;
     start(&g, &s, 2, 20);
     lp_stats_tick(&s, &g, 4000);
-    CHECK(lp_stats_end(&s, &g, 1));
+    CHECK(lp_stats_end(&s, &g, &k_settings, 1));
     CHECK(s.ended);
     CHECK(s.winner == 1);
     CHECK(s.turns[0] == 1);
@@ -168,7 +171,7 @@ static void ending_the_game_closes_the_turn_and_freezes(void)
     CHECK(!lp_stats_end_turn(&s, &g));
     lp_game_adjust(&g, 0, -1);
     CHECK(!lp_stats_life_changed(&s, &g, 0, -1));
-    CHECK(!lp_stats_end(&s, &g, 0));
+    CHECK(!lp_stats_end(&s, &g, &k_settings, 0));
     CHECK(s.winner == 1);
 }
 
@@ -177,9 +180,9 @@ static void a_game_can_end_without_a_winner(void)
     lp_game_t g;
     lp_stats_t s;
     start(&g, &s, 2, 20);
-    CHECK(lp_stats_end(&s, &g, LP_NO_PLAYER));
+    CHECK(lp_stats_end(&s, &g, &k_settings, LP_NO_PLAYER));
     CHECK(s.winner == LP_NO_PLAYER);
-    CHECK(!lp_stats_end(&s, &g, 5));
+    CHECK(!lp_stats_end(&s, &g, &k_settings, 5));
 }
 
 static void bad_winner_is_rejected(void)
@@ -187,7 +190,7 @@ static void bad_winner_is_rejected(void)
     lp_game_t g;
     lp_stats_t s;
     start(&g, &s, 2, 20);
-    CHECK(!lp_stats_end(&s, &g, 2));
+    CHECK(!lp_stats_end(&s, &g, &k_settings, 2));
     CHECK(!s.ended);
 }
 
@@ -257,7 +260,7 @@ static void null_arguments_are_rejected(void)
     CHECK(!lp_stats_tick(NULL, &g, 1));
     CHECK(!lp_stats_tick(&s, NULL, 1));
     CHECK(!lp_stats_end_turn(NULL, &g));
-    CHECK(!lp_stats_end(&s, NULL, 0));
+    CHECK(!lp_stats_end(&s, NULL, &k_settings, 0));
     CHECK(lp_stats_turns(NULL, &g, 0) == 0);
     CHECK(lp_stats_turn_ms(&s, NULL, 0) == 0);
     CHECK(lp_stats_turns(&s, &g, 4) == 0);
@@ -286,7 +289,7 @@ static void nothing_is_recorded_after_the_end(void)
     lp_game_t g;
     lp_stats_t s;
     start(&g, &s, 2, 20);
-    lp_stats_end(&s, &g, 1);
+    lp_stats_end(&s, &g, &k_settings, 1);
     lp_game_adjust(&g, 0, -20);
     lp_stats_update_out(&s, &g);
     CHECK(s.out_round[0] == 0);
@@ -341,11 +344,89 @@ static void end_turn_needs_a_started_game(void)
     CHECK(!lp_stats_end_turn(&s, NULL));
     lp_game_t never = {0};
     CHECK(!lp_stats_end_turn(&s, &never));
-    CHECK(!lp_stats_end(&s, &never, LP_NO_PLAYER));
+    CHECK(!lp_stats_end(&s, &never, &k_settings, LP_NO_PLAYER));
+}
+
+static void ending_keeps_the_seat_names(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    lp_settings_t settings;
+    lp_settings_defaults(&settings);
+    lp_settings_set_name(&settings, 0, "ANA");
+    lp_settings_set_name(&settings, 1, "LUIS");
+    lp_settings_set_seat_name(&settings, 2, 0);
+    lp_settings_set_seat_name(&settings, 0, 1);
+    start(&g, &s, 3, 20);
+    CHECK(strcmp(lp_stats_name(&s, 0), "") == 0);
+    CHECK(lp_stats_end(&s, &g, &settings, 2));
+    CHECK(strcmp(lp_stats_name(&s, 0), "LUIS") == 0);
+    CHECK(strcmp(lp_stats_name(&s, 1), "") == 0);
+    CHECK(strcmp(lp_stats_name(&s, 2), "ANA") == 0);
+
+    /* Renaming afterwards does not rewrite the finished game. */
+    lp_settings_set_name(&settings, 0, "ANABEL");
+    lp_settings_set_seat_name(&settings, 1, 0);
+    CHECK(strcmp(lp_stats_name(&s, 2), "ANA") == 0);
+    CHECK(strcmp(lp_stats_name(&s, 1), "") == 0);
+    CHECK(lp_stats_is_valid(&s, &g));
+
+    CHECK(strcmp(lp_stats_name(&s, 3), "") == 0);
+    CHECK(strcmp(lp_stats_name(NULL, 0), "") == 0);
+
+    lp_stats_reset(&s, &g);
+    CHECK(strcmp(lp_stats_name(&s, 0), "") == 0);
+}
+
+static void ending_needs_settings(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    start(&g, &s, 2, 20);
+    CHECK(!lp_stats_end(&s, &g, NULL, 0));
+    CHECK(!s.ended);
+
+    /* A rejected end keeps no names either. */
+    lp_settings_t named;
+    lp_settings_defaults(&named);
+    lp_settings_set_name(&named, 0, "ANA");
+    lp_settings_set_seat_name(&named, 0, 0);
+    CHECK(!lp_stats_end(&s, &g, &named, 2));
+    CHECK(s.names[0][0] == '\0');
+}
+
+static void only_seats_in_the_game_keep_names(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    lp_settings_t settings;
+    lp_settings_defaults(&settings);
+    lp_settings_set_name(&settings, 0, "ANA");
+    lp_settings_set_seat_name(&settings, 3, 0);
+    start(&g, &s, 2, 20);
+    CHECK(lp_stats_end(&s, &g, &settings, 0));
+    CHECK(s.names[3][0] == '\0');
+}
+
+static void corrupted_kept_names_are_invalid(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    start(&g, &s, 2, 20);
+    memcpy(s.names[1], "bad", 4);
+    CHECK(!lp_stats_is_valid(&s, &g));
+    start(&g, &s, 2, 20);
+    memset(s.names[0], 'A', LP_NAME_SIZE);
+    CHECK(!lp_stats_is_valid(&s, &g));
 }
 
 int main(void)
 {
+    lp_settings_defaults(&k_settings);
+    ending_keeps_the_seat_names();
+    ending_needs_settings();
+    only_seats_in_the_game_keep_names();
+    corrupted_kept_names_are_invalid();
     life_and_poison_reasons_have_no_source();
     nothing_is_recorded_after_the_end();
     life_totals_saturate_and_take_any_delta();

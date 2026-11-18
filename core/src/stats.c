@@ -111,13 +111,22 @@ void lp_stats_update_out(lp_stats_t *stats, const lp_game_t *game)
     }
 }
 
-bool lp_stats_end(lp_stats_t *stats, const lp_game_t *game, uint8_t winner)
+bool lp_stats_end(lp_stats_t *stats, const lp_game_t *game, const lp_settings_t *settings, uint8_t winner)
 {
-    if (stats == NULL || lp_game_players(game) == 0 || is_ended(stats) ||
+    if (stats == NULL || settings == NULL || lp_game_players(game) == 0 || is_ended(stats) ||
         (winner != LP_NO_PLAYER && !is_player(game, winner))) {
         return false;
     }
     close_turn(stats, lp_game_active(game));
+    /* Only the seats in the game keep a name; the others stay empty. */
+    memset(stats->names, 0, sizeof stats->names);
+    for (uint8_t seat = 0; seat < lp_game_players(game); seat++) {
+        /* lp_settings_seat_name returns at most LP_NAME_SIZE - 1 bytes from a valid slot. */
+        const char *name = lp_settings_seat_name(settings, seat);
+        if (lp_settings_is_stored_name(name)) {
+            memcpy(stats->names[seat], name, strlen(name));
+        }
+    }
     stats->winner = winner;
     stats->ended = true;
     return true;
@@ -182,6 +191,14 @@ uint8_t lp_stats_slowest_player(const lp_stats_t *stats, const lp_game_t *game)
     return slowest;
 }
 
+const char *lp_stats_name(const lp_stats_t *stats, uint8_t seat)
+{
+    if (stats == NULL || seat >= LP_MAX_PLAYERS || !is_ended(stats)) {
+        return "";
+    }
+    return stats->names[seat];
+}
+
 void lp_stats_clear_clocks(lp_stats_t *stats)
 {
     if (stats == NULL) {
@@ -205,6 +222,9 @@ bool lp_stats_is_valid(const lp_stats_t *stats, const lp_game_t *game)
         return false;
     }
     for (uint8_t player = 0; player < LP_MAX_PLAYERS; player++) {
+        if (!lp_settings_is_stored_name(stats->names[player])) {
+            return false;
+        }
         if (stats->out_reason[player] > LP_OUT_COMMANDER ||
             (stats->out_source[player] != 0 && !is_player(game, stats->out_source[player]))) {
             return false;

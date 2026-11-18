@@ -412,8 +412,25 @@ static void bytes_after_a_name_are_ignored(void)
     CHECK(lp_settings_is_valid(&s));
 }
 
+static void stored_names_are_checked(void)
+{
+    CHECK(lp_settings_is_stored_name(""));
+    CHECK(lp_settings_is_stored_name("ANA"));
+    CHECK(lp_settings_is_stored_name("MARIA JOSE"));
+    CHECK(lp_settings_is_stored_name("I\xC3\x91IGO"));
+    CHECK(!lp_settings_is_stored_name(" ANA"));
+    CHECK(!lp_settings_is_stored_name("ANA "));
+    CHECK(!lp_settings_is_stored_name("ana"));
+    CHECK(!lp_settings_is_stored_name("ABCDEFGHIJK"));
+    CHECK(!lp_settings_is_stored_name(NULL));
+    char full[LP_NAME_SIZE];
+    memset(full, 'A', sizeof full);
+    CHECK(!lp_settings_is_stored_name(full));
+}
+
 int main(void)
 {
+    stored_names_are_checked();
     defaults_match_the_design();
     picking_a_used_color_swaps_seats();
     picking_a_free_color_changes_one_seat();

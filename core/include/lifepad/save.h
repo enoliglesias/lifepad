@@ -14,7 +14,7 @@
 #define LP_SAVE_MAGIC 0x5653504Cu
 /* Bump by hand whenever lp_save_t, lp_settings_t, lp_game_t or lp_stats_t change layout (save.c fails to build
  * until the expected size is updated): older blobs are then rejected, settings included. */
-#define LP_SAVE_VERSION 3u
+#define LP_SAVE_VERSION 4u
 
 /* Stored as raw bytes (sizeof(lp_save_t)) and read back only by the same build. */
 typedef struct {

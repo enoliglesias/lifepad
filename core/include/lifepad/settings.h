@@ -109,6 +109,10 @@ bool lp_settings_set_hold_step(lp_settings_t *settings, uint8_t step);
  * invalid slot, NULL text, a character outside the name set, or more than LP_NAME_MAX_CHARS. */
 bool lp_settings_set_name(lp_settings_t *settings, uint8_t slot, const char *text);
 
+/* Whether `name` is a stored name: NUL-terminated within LP_NAME_SIZE bytes, without leading or trailing
+ * spaces, from the name set and at most LP_NAME_MAX_CHARS characters. "" is valid; NULL is not. */
+bool lp_settings_is_stored_name(const char *name);
+
 /* A saved name, or "" for an empty or invalid slot. Never NULL. */
 const char *lp_settings_name(const lp_settings_t *settings, uint8_t slot);
 

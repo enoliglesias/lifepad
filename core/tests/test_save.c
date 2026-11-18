@@ -206,6 +206,33 @@ static void invalid_stats_are_rejected(void)
     expect_rejected(&save);
 }
 
+static void a_finished_game_keeps_its_names(void)
+{
+    state_t in;
+    sample(&in);
+    CHECK(lp_stats_end(&in.stats, &in.game, &in.settings, 2));
+    lp_save_t save;
+    lp_save_pack(&save, &in.settings, &in.game, &in.stats, in.format, in.in_game);
+
+    state_t out;
+    memset(&out, 0, sizeof out);
+    CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.stats, &out.format, &out.in_game));
+    CHECK(out.stats.ended);
+    CHECK(strcmp(lp_stats_name(&out.stats, 2), "ANA") == 0);
+    CHECK(strcmp(lp_stats_name(&out.stats, 0), "") == 0);
+}
+
+static void a_bad_kept_name_is_rejected(void)
+{
+    state_t in;
+    sample(&in);
+    lp_stats_end(&in.stats, &in.game, &in.settings, 2);
+    memcpy(in.stats.names[0], "bad", 4);
+    lp_save_t save;
+    lp_save_pack(&save, &in.settings, &in.game, &in.stats, in.format, in.in_game);
+    expect_rejected(&save);
+}
+
 static void wrong_version_is_rejected(void)
 {
     state_t in;
@@ -246,6 +273,8 @@ int main(void)
     invalid_contents_are_rejected_even_with_a_good_checksum();
     wrong_version_is_rejected();
     invalid_stats_are_rejected();
+    a_finished_game_keeps_its_names();
+    a_bad_kept_name_is_rejected();
     bad_bool_bytes_are_rejected();
     a_game_that_does_not_fit_its_format_is_rejected();
     null_arguments_are_rejected();

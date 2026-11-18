@@ -112,9 +112,11 @@ static size_t bounded_len(const char *text, size_t max)
     return len;
 }
 
-/* A stored name: NUL-terminated within LP_NAME_SIZE, already trimmed, and within the limits. */
-static bool is_stored_name(const char *name)
+bool lp_settings_is_stored_name(const char *name)
 {
+    if (name == NULL) {
+        return false;
+    }
     const size_t len = bounded_len(name, LP_NAME_SIZE);
     if (len == LP_NAME_SIZE) {
         return false;
@@ -173,7 +175,7 @@ bool lp_settings_is_valid(const lp_settings_t *settings)
         return false;
     }
     for (uint8_t slot = 0; slot < LP_NAME_SLOTS; slot++) {
-        if (!is_stored_name(settings->names[slot])) {
+        if (!lp_settings_is_stored_name(settings->names[slot])) {
             return false;
         }
     }
