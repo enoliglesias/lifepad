@@ -34,6 +34,7 @@ typedef enum {
     ACT_SUM_LEFT,  /* End game while playing, Main menu after the end */
     ACT_SUM_RIGHT, /* Back while playing, Rematch after the end */
     ACT_DETAIL_BACK,
+    ACT_DETAIL_LEAVE,
     ACT_CARD_KEEP,
     ACT_CARD_END,
     ACT_COUNT
@@ -93,6 +94,8 @@ static lv_obj_t *s_detail_sheet;
 static lv_obj_t *s_detail_dot;
 static lv_obj_t *s_detail_title;
 static detail_row_t s_detail_rows[DETAIL_ROWS];
+static lv_obj_t *s_detail_back;
+static lv_obj_t *s_detail_leave;
 static uint8_t s_detail_count;
 static uint8_t s_detail_seat;
 
@@ -155,6 +158,7 @@ void lpui_sheets_close(void)
     lv_obj_add_flag(s_card, LV_OBJ_FLAG_HIDDEN);
     s_scrim_locked = false;
     set_restart_armed(false);
+    lpui_leave_sheet_disarm();
 }
 
 static void on_scrim(lv_event_t *e)
@@ -587,6 +591,12 @@ static const char *out_text(const lp_stats_t *s, uint8_t seat, char *buf, size_t
         lv_snprintf(buf, size, "Round %u \xC2\xB7 %s's commander", (unsigned)s->out_round[seat],
                     lpui_seat_label(s->out_source[seat], name));
         break;
+    case LP_OUT_CONCEDED:
+        lv_snprintf(buf, size, "Round %u \xC2\xB7 conceded", (unsigned)s->out_round[seat]);
+        break;
+    case LP_OUT_LOST:
+        lv_snprintf(buf, size, "Round %u \xC2\xB7 lost", (unsigned)s->out_round[seat]);
+        break;
     default:
         lv_snprintf(buf, size, "Round %u", (unsigned)s->out_round[seat]);
         break;
@@ -711,6 +721,11 @@ static void refresh_detail(void)
     for (uint8_t i = s_detail_count; i < DETAIL_ROWS; i++) {
         lv_obj_add_flag(s_detail_rows[i].row, LV_OBJ_FLAG_HIDDEN);
     }
+    /* Leave game while the game runs and the player is still in; Back takes the whole row otherwise. */
+    const bool can_leave = !s->ended && !lp_game_is_out(g, seat);
+    lpui_set_flag(s_detail_leave, LV_OBJ_FLAG_HIDDEN, !can_leave);
+    lv_obj_set_x(s_detail_back, can_leave ? 234 : 20);
+    lv_obj_set_width(s_detail_back, can_leave ? 202 : COUNTERS_SHEET - 40);
 }
 
 void lpui_sheet_open_summary(void)
@@ -720,7 +735,7 @@ void lpui_sheet_open_summary(void)
     lpui_sheet_show(s_summary_sheet, lpui_state.stats->ended);
 }
 
-static void open_detail(uint8_t seat)
+void lpui_sheet_open_detail(uint8_t seat)
 {
     if (seat >= lp_game_players(lpui_state.game)) {
         return;
@@ -780,7 +795,7 @@ static void rematch(void)
     lpui_table_flash(lp_game_active(g));
 }
 
-static void end_game(uint8_t winner)
+void lpui_sheets_end_game(uint8_t winner)
 {
     lp_stats_end(lpui_state.stats, lpui_state.game, lpui_state.settings, winner);
     lpui_table_reset_tallies();
@@ -813,11 +828,14 @@ static void on_summary_action(lv_event_t *e)
     case ACT_DETAIL_BACK:
         lpui_sheet_open_summary();
         break;
+    case ACT_DETAIL_LEAVE:
+        lpui_sheet_open_leave(s_detail_seat, s_sum_rotation, true);
+        break;
     case ACT_CARD_KEEP:
         lpui_sheets_close();
         break;
     case ACT_CARD_END:
-        end_game(s_card_winner);
+        lpui_sheets_end_game(s_card_winner);
         break;
     default:
         break;
@@ -826,7 +844,7 @@ static void on_summary_action(lv_event_t *e)
 
 static void on_summary_row(lv_event_t *e)
 {
-    open_detail(*(const uint8_t *)lv_event_get_user_data(e));
+    lpui_sheet_open_detail(*(const uint8_t *)lv_event_get_user_data(e));
 }
 
 static lv_obj_t *add_sheet_button(lv_obj_t *parent, lpui_btn_kind_t kind, int32_t x, int32_t y, int32_t w,
@@ -922,10 +940,13 @@ static void build_detail_sheet(void)
         lv_obj_align(row->value, LV_ALIGN_RIGHT_MID, 0, 0);
     }
 
-    lv_obj_t *back_label = NULL;
-    add_sheet_button(s_detail_sheet, UI_BTN_PRIMARY, 20, COUNTERS_SHEET - 76, COUNTERS_SHEET - 40, ACT_DETAIL_BACK,
-                     &back_label);
-    lv_label_set_text(back_label, "Back");
+    lv_obj_t *label = NULL;
+    s_detail_leave = add_sheet_button(s_detail_sheet, UI_BTN_SECONDARY, 20, COUNTERS_SHEET - 76, 202, ACT_DETAIL_LEAVE,
+                                      &label);
+    lv_label_set_text(label, "Leave game");
+    s_detail_back = add_sheet_button(s_detail_sheet, UI_BTN_PRIMARY, 20, COUNTERS_SHEET - 76, COUNTERS_SHEET - 40,
+                                     ACT_DETAIL_BACK, &label);
+    lv_label_set_text(label, "Back");
 }
 
 static void build_winner_card(void)
@@ -967,4 +988,5 @@ void lpui_sheets_create(void)
     build_detail_sheet();
     build_winner_card();
     lpui_history_sheets_create();
+    lpui_leave_sheet_create();
 }

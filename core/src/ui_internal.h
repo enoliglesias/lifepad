@@ -149,6 +149,10 @@ void lpui_sheets_create(void);
 void lpui_sheet_open_game(void);
 void lpui_sheet_open_counters(uint8_t seat);
 void lpui_sheet_open_summary(void);
+/* The detail of one player, as from a summary row. */
+void lpui_sheet_open_detail(uint8_t seat);
+/* Ends the game with `winner` and opens the final summary. */
+void lpui_sheets_end_game(uint8_t winner);
 void lpui_sheets_check_decided(void);
 void lpui_sheets_reset_game(void);
 void lpui_sheets_close(void);
@@ -165,6 +169,13 @@ void lpui_sheet_back_to_game(void);
 void lpui_history_sheets_create(void);
 void lpui_sheet_open_history(int32_t rotation);
 void lpui_sheet_open_group(int32_t rotation);
+
+/* lpui_leave.c: the Leave sheet, for a player still in while the game runs, turned by `rotation` (0.1 degree
+ * units); `from_detail` gives it a Back to the player detail instead of Cancel. */
+void lpui_leave_sheet_create(void);
+void lpui_sheet_open_leave(uint8_t seat, int32_t rotation, bool from_detail);
+/* Takes back a first tap on Won the game; lpui_sheets_close calls it. */
+void lpui_leave_sheet_disarm(void);
 
 /* lpui_settings.c */
 void lpui_settings_create(void);

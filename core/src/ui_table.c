@@ -66,6 +66,7 @@ typedef struct {
     lv_obj_t *damage_label[LP_MAX_PLAYERS - 1];
     lv_obj_t *out;
     lv_obj_t *out_reason;
+    lv_obj_t *out_hint;
     lv_obj_t *pick;
     lv_obj_t *pick_crown;
     lv_obj_t *pick_trophy;
@@ -165,7 +166,16 @@ static void refresh_out(uint8_t seat)
     }
     char reason[OUT_REASON_SIZE];
     uint8_t source = 0;
-    switch (lp_game_out_reason(game(), seat, &source)) {
+    const lp_out_reason_t why = lp_game_out_reason(game(), seat, &source);
+    lv_label_set_text(p->out_hint, why == LP_OUT_CONCEDED || why == LP_OUT_LOST ? "Hold to bring back"
+                                                                                 : "Tap to keep playing");
+    switch (why) {
+    case LP_OUT_CONCEDED:
+        lv_snprintf(reason, sizeof reason, "Conceded");
+        break;
+    case LP_OUT_LOST:
+        lv_snprintf(reason, sizeof reason, "Lost");
+        break;
     case LP_OUT_LIFE:
         lv_snprintf(reason, sizeof reason, "%d life", lp_game_life(game(), seat));
         break;
@@ -289,6 +299,23 @@ static void on_zone(lv_event_t *e)
 }
 
 /* ---------- Other panel events ---------- */
+
+/* Holding a name pill opens the Leave sheet for that player, facing them. */
+static void on_name_hold(lv_event_t *e)
+{
+    const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
+    lpui_sheet_open_leave(seat, lpui_table_seat_flipped(seat) ? 1800 : 0, false);
+}
+
+/* A player who left comes back only with a hold, so a stray touch never undoes a concession. */
+static void on_bring_back(lv_event_t *e)
+{
+    const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
+    if (!ended() && lp_history_leave(lpui_state.history, game(), lpui_state.stats, seat, LP_LEAVE_NONE)) {
+        lpui_table_refresh();
+        lpui_after_change();
+    }
+}
 
 static void on_end_turn(lv_event_t *e)
 {
@@ -502,21 +529,25 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     lv_obj_set_flex_flow(p->out, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(p->out, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(p->out, 4, 0);
-    lv_obj_add_event_cb(p->out, on_keep_in, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
+    /* Short click only: the release of a hold that brings a player back must not also keep them in. */
+    lv_obj_add_event_cb(p->out, on_keep_in, LV_EVENT_SHORT_CLICKED, &s_seat_ctx[seat]);
+    lv_obj_add_event_cb(p->out, on_bring_back, LV_EVENT_LONG_PRESSED, &s_seat_ctx[seat]);
     lv_obj_t *out_title = lpui_label(p->out, &lp_font_value_28, UI_TEXT_2, "OUT");
     lv_obj_set_style_text_letter_space(out_title, 4, 0);
     p->out_reason = lpui_label(p->out, &lp_font_bold_14, UI_LOSS, "");
     lv_obj_set_width(p->out_reason, w - 32);
     lv_obj_set_style_text_align(p->out_reason, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(p->out_reason, LV_LABEL_LONG_WRAP);
-    lv_obj_t *out_hint = lpui_label(p->out, &lv_font_montserrat_12, UI_TEXT_2, "Tap to keep playing");
-    lv_obj_set_style_margin_top(out_hint, 6, 0);
+    p->out_hint = lpui_label(p->out, &lv_font_montserrat_12, UI_TEXT_2, "");
+    lv_obj_set_style_margin_top(p->out_hint, 6, 0);
 
     /* Centered names would sit under the hub in wide halves, so those go to the outer corner. */
     p->name = add_pill(panel, 36, 51);
     lv_obj_set_style_pad_hor(p->name, 14, 0);
     lv_obj_set_ext_click_area(p->name, 10);
-    lv_obj_add_event_cb(p->name, on_end_turn, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
+    /* Short click only, so the release of a hold that opens the Leave sheet does not end the turn. */
+    lv_obj_add_event_cb(p->name, on_end_turn, LV_EVENT_SHORT_CLICKED, &s_seat_ctx[seat]);
+    lv_obj_add_event_cb(p->name, on_name_hold, LV_EVENT_LONG_PRESSED, &s_seat_ctx[seat]);
     lv_obj_set_style_pad_column(p->name, 6, 0);
     p->name_crown = lpui_image(p->name, &lp_icon_crown_14, UI_ACCENT);
     p->name_label = lpui_label(p->name, &lp_font_bold_14, UI_TEXT, "");
@@ -710,7 +741,7 @@ static void refresh_panel(table_t *t, uint8_t seat)
     lv_obj_set_style_bg_opa(p->name, active ? LV_OPA_COVER : 51, 0);
     lv_obj_set_style_text_color(p->name_label, lv_color_hex(active ? UI_ON_ACCENT : UI_TEXT), 0);
     lv_obj_set_style_image_recolor(p->name_crown, lv_color_hex(active ? UI_ON_ACCENT : UI_ACCENT), 0);
-    lpui_set_flag(p->name, LV_OBJ_FLAG_CLICKABLE, active && !ended());
+    lpui_set_flag(p->name, LV_OBJ_FLAG_CLICKABLE, !ended());
 
     /* After the end the table is read-only, so the final summary cannot change behind it. */
     for (int i = 0; i < 2; i++) {
