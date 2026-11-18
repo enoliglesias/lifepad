@@ -1,15 +1,21 @@
 #include "ui_internal.h"
 
+#include <string.h>
+
 #define IDLE_CHECK_MS 1000
 #define DIM_AFTER_MS 60000u
 #define LONG_PRESS_MS 500
 #define MS_PER_MINUTE 60000u
+#define SAVE_CHECK_MS 3000
 
 lpui_state_t lpui_state;
 
 static lv_obj_t *s_sleep_overlay;
 static bool s_sleeping;
 static bool s_dimmed;
+
+/* The last state stored or loaded; a save happens only when the packed state differs from it. */
+static lp_save_t s_saved;
 
 static void set_backlight(uint8_t percent)
 {
@@ -22,6 +28,21 @@ void lpui_apply_brightness(void)
 {
     s_dimmed = false;
     set_backlight(lpui_state.settings->brightness);
+}
+
+const char *lpui_seat_label(uint8_t seat, char buf[UI_SEAT_LABEL_SIZE])
+{
+    const char *name = lp_settings_seat_name(lpui_state.settings, seat);
+    if (name[0] != '\0') {
+        return name;
+    }
+    lv_snprintf(buf, UI_SEAT_LABEL_SIZE, "Player %u", (unsigned)seat + 1);
+    return buf;
+}
+
+bool lpui_is_sleeping(void)
+{
+    return s_sleeping;
 }
 
 void lpui_show_menu(void)
@@ -40,6 +61,7 @@ void lpui_start_game(lp_format_t format, uint8_t players)
     lpui_state.format = format;
     lpui_state.in_game = true;
     lpui_table_reset_tallies();
+    lpui_table_restart_clock();
     lpui_resume_game();
 }
 
@@ -98,6 +120,43 @@ static void on_idle_check(lv_timer_t *timer)
     }
 }
 
+static void on_save_check(lv_timer_t *timer)
+{
+    (void)timer;
+    static lp_save_t s_current;
+    if (!lp_save_pack(&s_current, lpui_state.settings, lpui_state.game, lpui_state.format, lpui_state.in_game) ||
+        memcmp(&s_current, &s_saved, sizeof s_current) == 0) {
+        return;
+    }
+    /* Remembered only once stored, so a failed save is retried on the next check. */
+    if (lpui_state.platform->save(&s_current)) {
+        s_saved = s_current;
+    }
+}
+
+/* Restores the stored state, if any. Unpacks into copies first so a rejected blob changes nothing. */
+static void load_saved_state(void)
+{
+    const lp_ui_platform_t *platform = lpui_state.platform;
+    if (platform == NULL || platform->load == NULL || !platform->load(&s_saved)) {
+        return;
+    }
+    static lp_settings_t s_settings;
+    static lp_game_t s_game;
+    lp_format_t format;
+    bool in_game;
+    if (!lp_save_unpack(&s_saved, &s_settings, &s_game, &format, &in_game)) {
+        return;
+    }
+    *lpui_state.settings = s_settings;
+    *lpui_state.game = s_game;
+    lpui_state.format = format;
+    lpui_state.in_game = in_game;
+    /* Compare later saves with the state as restored (a finished game's bytes are dropped on load),
+     * so an unchanged state is not written again at every boot. */
+    lp_save_pack(&s_saved, lpui_state.settings, lpui_state.game, lpui_state.format, lpui_state.in_game);
+}
+
 bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform_t *platform, uint32_t seed)
 {
     static bool s_created;
@@ -105,10 +164,6 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
         return false;
     }
     s_created = true;
-    /* Settings may come from storage; out-of-range values would index past the UI's tables. */
-    if (!lp_settings_is_valid(settings)) {
-        lp_settings_defaults(settings);
-    }
     lpui_state = (lpui_state_t){
         .game = game,
         .settings = settings,
@@ -116,9 +171,14 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
         .format = LP_FORMAT_COMMANDER,
         .in_game = false,
     };
+    load_saved_state();
+    /* Settings may come from the host's own storage; out-of-range values would index past the UI's tables. */
+    if (!lp_settings_is_valid(settings)) {
+        lp_settings_defaults(settings);
+    }
     lp_rng_seed(&lpui_state.rng, seed);
 
-    /* Holding a life zone repeats in steps of 10 after half a second, as the user guide says. */
+    /* Holding a life zone starts repeating after half a second, as the user guide says. */
     for (lv_indev_t *indev = lv_indev_get_next(NULL); indev != NULL; indev = lv_indev_get_next(indev)) {
         lv_indev_set_long_press_time(indev, LONG_PRESS_MS);
     }
@@ -135,6 +195,9 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
     lv_obj_add_flag(s_sleep_overlay, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(s_sleep_overlay, on_wake, LV_EVENT_CLICKED, NULL);
     lv_timer_create(on_idle_check, IDLE_CHECK_MS, NULL);
+    if (platform != NULL && platform->save != NULL) {
+        lv_timer_create(on_save_check, SAVE_CHECK_MS, NULL);
+    }
 
     lpui_apply_brightness();
     lpui_show_menu();

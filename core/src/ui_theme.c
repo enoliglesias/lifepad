@@ -224,5 +224,5 @@ lv_obj_t *lpui_sub_header(lv_obj_t *screen, const char *title, lv_event_cb_t bac
     lpui_button_text(back, &lv_font_montserrat_28, LV_SYMBOL_LEFT);
     lv_obj_t *head = lpui_label(screen, &lp_font_title_34, UI_TEXT, title);
     lv_obj_set_pos(head, 110, 31);
-    return back;
+    return head;
 }

@@ -124,12 +124,25 @@ static void on_action(lv_event_t *e)
         lpui_open_tool(UI_TOOL_COIN);
         break;
     case ACT_FIRST: {
-        const uint8_t players = lp_game_players(g);
-        if (players == 0) {
+        /* Pick among the players still in; if everyone is out, among all of them. */
+        uint8_t candidates[LP_MAX_PLAYERS];
+        uint8_t count = 0;
+        for (uint8_t seat = 0; seat < lp_game_players(g); seat++) {
+            if (!lp_game_is_out(g, seat)) {
+                candidates[count++] = seat;
+            }
+        }
+        if (count == 0) {
+            for (uint8_t seat = 0; seat < lp_game_players(g); seat++) {
+                candidates[count++] = seat;
+            }
+        }
+        if (count == 0) {
             break;
         }
-        const uint8_t seat = (uint8_t)lp_rng_below(&lpui_state.rng, players);
+        const uint8_t seat = candidates[lp_rng_below(&lpui_state.rng, count)];
         lp_game_set_first_player(g, seat);
+        lpui_table_restart_clock();
         lpui_sheets_close();
         lpui_table_refresh();
         lpui_table_flash(seat);
@@ -147,6 +160,7 @@ static void on_action(lv_event_t *e)
         lp_game_restart(g);
         lpui_sheets_close();
         lpui_table_reset_tallies();
+        lpui_table_restart_clock();
         break;
     case ACT_MENU:
         lpui_show_menu();
@@ -264,7 +278,7 @@ static void refresh_counters(void)
         const uint8_t taken = lp_game_commander_damage(g, seat, row->source);
         lv_label_set_text_fmt(row->value, "%u", (unsigned)taken);
         lv_obj_set_style_text_color(row->value,
-                                    lv_color_hex(taken >= UI_LETHAL_COMMANDER_DAMAGE ? UI_LOSS : UI_TEXT), 0);
+                                    lv_color_hex(taken >= LP_COMMANDER_DAMAGE_LETHAL ? UI_LOSS : UI_TEXT), 0);
     }
 }
 
@@ -345,7 +359,8 @@ void lpui_sheet_open_counters(uint8_t seat)
     }
     s_counter_seat = seat;
     lv_obj_set_style_bg_color(s_counters_dot, lpui_seat_color(seat), 0);
-    lv_label_set_text_fmt(s_counters_title, "Player %u \xC2\xB7 counters", (unsigned)seat + 1);
+    char name[UI_SEAT_LABEL_SIZE];
+    lv_label_set_text_fmt(s_counters_title, "%s \xC2\xB7 counters", lpui_seat_label(seat, name));
 
     int32_t y = 76;
     const bool poison = lp_settings_rule(lpui_state.settings, LP_RULE_POISON);
@@ -368,7 +383,7 @@ void lpui_sheet_open_counters(uint8_t seat)
         counter_row_t *r = &s_damage_rows[row++];
         r->source = source;
         lv_obj_set_style_bg_color(r->dot, lpui_seat_color(source), 0);
-        lv_label_set_text_fmt(r->name, "From Player %u", (unsigned)source + 1);
+        lv_label_set_text_fmt(r->name, "From %s", lpui_seat_label(source, name));
         lv_obj_set_y(r->row, y);
         lv_obj_remove_flag(r->row, LV_OBJ_FLAG_HIDDEN);
         y += 64;

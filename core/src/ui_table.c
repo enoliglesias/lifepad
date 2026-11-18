@@ -4,8 +4,14 @@
 #define PANEL_RADIUS 18
 #define DELTA_SHOW_MS 1500
 #define REPEAT_MS 400
-#define HOLD_STEP 10
 #define HUB_SIZE 72
+#define HUB_SIZE_TIMED 84
+#define CLOCK_TICK_MS 1000
+#define MS_PER_SECOND 1000u
+#define SECONDS_PER_MINUTE 60u
+/* Longest out reason: "99 from " plus a 10-letter name in UTF-8. */
+#define OUT_REASON_SIZE (8 + LP_NAME_SIZE)
+_Static_assert(LP_COUNTER_MAX <= 99, "OUT_REASON_SIZE leaves room for two-digit counters only");
 
 typedef enum {
     KIND_QUAD, /* 237x237 */
@@ -43,6 +49,8 @@ typedef struct {
     lv_obj_t *damage_pair[LP_MAX_PLAYERS - 1];
     lv_obj_t *damage_dot[LP_MAX_PLAYERS - 1];
     lv_obj_t *damage_label[LP_MAX_PLAYERS - 1];
+    lv_obj_t *out;
+    lv_obj_t *out_reason;
     lv_obj_t *pick;
     lv_obj_t *pick_label;
     lv_obj_t *flash;
@@ -56,6 +64,7 @@ typedef struct {
     lv_obj_t *screen;
     lv_obj_t *hub_caption;
     lv_obj_t *hub_value;
+    lv_obj_t *hub_clock;
     panel_t panels[LP_MAX_PLAYERS];
     uint8_t players;
 } table_t;
@@ -98,6 +107,10 @@ static const zone_ctx_t *s_repeat_zone;
 
 static bool s_picking;
 
+/* Time the current turn has been shown on a table: the total so far, plus the tick it was last updated. */
+static uint32_t s_turn_ms;
+static uint32_t s_clock_tick;
+
 static lp_game_t *game(void)
 {
     return lpui_state.game;
@@ -106,6 +119,45 @@ static lp_game_t *game(void)
 static bool rule(lp_rule_t r)
 {
     return lp_settings_rule(lpui_state.settings, r);
+}
+
+/* Shows or hides the "OUT" scrim; a player who just went out also stops a hold in progress on their
+ * panel, since the scrim now covers the half being held. */
+static void refresh_out(uint8_t seat)
+{
+    if (s_active == NULL || seat >= s_active->players) {
+        return;
+    }
+    panel_t *p = &s_active->panels[seat];
+    const bool out = !s_picking && lp_game_is_out(game(), seat);
+    lpui_set_flag(p->out, LV_OBJ_FLAG_HIDDEN, !out);
+    if (!out) {
+        return;
+    }
+    if (s_repeat_zone != NULL && s_repeat_zone->seat == seat) {
+        lv_timer_pause(s_repeat_timer);
+        s_repeat_zone = NULL;
+    }
+    char reason[OUT_REASON_SIZE];
+    uint8_t source = 0;
+    switch (lp_game_out_reason(game(), seat, &source)) {
+    case LP_OUT_LIFE:
+        lv_snprintf(reason, sizeof reason, "%d life", lp_game_life(game(), seat));
+        break;
+    case LP_OUT_POISON:
+        lv_snprintf(reason, sizeof reason, "%u poison", (unsigned)lp_game_poison(game(), seat));
+        break;
+    case LP_OUT_COMMANDER: {
+        char name[UI_SEAT_LABEL_SIZE];
+        lv_snprintf(reason, sizeof reason, "%u from %s", (unsigned)lp_game_commander_damage(game(), seat, source),
+                    lpui_seat_label(source, name));
+        break;
+    }
+    default:
+        reason[0] = '\0';
+        break;
+    }
+    lv_label_set_text(p->out_reason, reason);
 }
 
 /* ---------- Life changes ---------- */
@@ -151,6 +203,12 @@ static void change_life(uint8_t seat, int delta)
     lv_timer_reset(s_tally_timer[seat]);
     lv_timer_resume(s_tally_timer[seat]);
     show_life(seat);
+    refresh_out(seat);
+}
+
+static uint8_t hold_step(void)
+{
+    return lpui_state.settings->hold_step;
 }
 
 static void on_tally_timeout(lv_timer_t *timer)
@@ -165,7 +223,7 @@ static void on_repeat(lv_timer_t *timer)
 {
     (void)timer;
     if (s_repeat_zone != NULL) {
-        change_life(s_repeat_zone->seat, s_repeat_zone->sign * HOLD_STEP);
+        change_life(s_repeat_zone->seat, s_repeat_zone->sign * hold_step());
     }
 }
 
@@ -184,10 +242,11 @@ static void on_zone(lv_event_t *e)
         change_life(zone->seat, zone->sign);
         break;
     case LV_EVENT_LONG_PRESSED:
-        change_life(zone->seat, zone->sign * HOLD_STEP);
         s_repeat_zone = zone;
         lv_timer_reset(s_repeat_timer);
         lv_timer_resume(s_repeat_timer);
+        /* After arming: if this change puts the player out, refresh_out stops the repeat. */
+        change_life(zone->seat, zone->sign * hold_step());
         break;
     case LV_EVENT_RELEASED:
     case LV_EVENT_PRESS_LOST:
@@ -206,7 +265,16 @@ static void on_end_turn(lv_event_t *e)
 {
     const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
     if (seat == lp_game_active(game()) && lp_game_end_turn(game())) {
+        lpui_table_restart_clock();
         lpui_table_refresh();
+    }
+}
+
+static void on_keep_in(lv_event_t *e)
+{
+    const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
+    if (lp_game_keep_in(game(), seat)) {
+        refresh_out(seat);
     }
 }
 
@@ -358,6 +426,24 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     lv_obj_set_style_outline_opa(p->frame, 77, 0);
     lv_obj_set_style_outline_pad(p->frame, -5, 0);
 
+    /* Out scrim: over the life zones and the total, under the name pill and the chips, so an out
+     * player can still end their turn and fix their counters. The Monarch picker hides it. */
+    p->out = lpui_box(panel, w, h);
+    lpui_fill(p->out, 0x050608, 189, PANEL_RADIUS);
+    lv_obj_add_flag(p->out, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_flex_flow(p->out, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(p->out, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(p->out, 4, 0);
+    lv_obj_add_event_cb(p->out, on_keep_in, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
+    lv_obj_t *out_title = lpui_label(p->out, &lp_font_value_28, UI_TEXT_2, "OUT");
+    lv_obj_set_style_text_letter_space(out_title, 4, 0);
+    p->out_reason = lpui_label(p->out, &lp_font_bold_14, UI_LOSS, "");
+    lv_obj_set_width(p->out_reason, w - 32);
+    lv_obj_set_style_text_align(p->out_reason, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(p->out_reason, LV_LABEL_LONG_WRAP);
+    lv_obj_t *out_hint = lpui_label(p->out, &lv_font_montserrat_12, UI_TEXT_2, "Tap to keep playing");
+    lv_obj_set_style_margin_top(out_hint, 6, 0);
+
     /* Centered names would sit under the hub in wide halves, so those go to the outer corner. */
     p->name = add_pill(panel, 36, 51);
     lv_obj_set_style_pad_hor(p->name, 14, 0);
@@ -450,6 +536,7 @@ static void build_table(table_t *t, uint8_t players, lp_layout_t layout)
     t->hub_caption = lpui_label(hub, &lv_font_montserrat_12, UI_TEXT_2, "TURN");
     lv_obj_set_style_text_letter_space(t->hub_caption, 1, 0);
     t->hub_value = lpui_label(hub, &lp_font_value_28, UI_TEXT, "");
+    t->hub_clock = lpui_label(hub, &lp_font_bold_14, UI_ACCENT, "");
 }
 
 /* ---------- Refresh ---------- */
@@ -477,10 +564,11 @@ static void refresh_panel(table_t *t, uint8_t seat)
     show_life(seat);
     lpui_set_flag(p->frame, LV_OBJ_FLAG_HIDDEN, !active);
 
+    char name[UI_SEAT_LABEL_SIZE];
     if (active) {
-        lv_label_set_text_fmt(p->name_label, "Player %u \xC2\xB7 End turn " LV_SYMBOL_RIGHT, (unsigned)seat + 1);
+        lv_label_set_text_fmt(p->name_label, "%s \xC2\xB7 End turn " LV_SYMBOL_RIGHT, lpui_seat_label(seat, name));
     } else {
-        lv_label_set_text_fmt(p->name_label, "Player %u", (unsigned)seat + 1);
+        lv_label_set_text(p->name_label, lpui_seat_label(seat, name));
     }
     lv_obj_set_style_bg_color(p->name, lv_color_hex(active ? UI_ACCENT : 0x000000), 0);
     lv_obj_set_style_bg_opa(p->name, active ? LV_OPA_COVER : 51, 0);
@@ -503,7 +591,7 @@ static void refresh_panel(table_t *t, uint8_t seat)
         lv_obj_set_style_bg_color(p->damage_dot[pair], lpui_seat_color(source), 0);
         lv_label_set_text_fmt(p->damage_label[pair], "%u", (unsigned)taken);
         lv_obj_set_style_text_color(p->damage_label[pair],
-                                    lv_color_hex(taken >= UI_LETHAL_COMMANDER_DAMAGE ? UI_LOSS : UI_TEXT), 0);
+                                    lv_color_hex(taken >= LP_COMMANDER_DAMAGE_LETHAL ? UI_LOSS : UI_TEXT), 0);
         lv_obj_remove_flag(p->damage_pair[pair], LV_OBJ_FLAG_HIDDEN);
         pair++;
     }
@@ -514,6 +602,44 @@ static void refresh_panel(table_t *t, uint8_t seat)
     lpui_set_flag(p->pick, LV_OBJ_FLAG_HIDDEN, !s_picking);
     if (s_picking) {
         lv_label_set_text(p->pick_label, lp_game_monarch(g) == seat ? "Remove" : "Give");
+    }
+    refresh_out(seat);
+}
+
+static void show_clock(void)
+{
+    if (s_active == NULL) {
+        return;
+    }
+    const bool shown = !s_picking && rule(LP_RULE_TURN_TIMER);
+    lpui_set_flag(s_active->hub_clock, LV_OBJ_FLAG_HIDDEN, !shown);
+    /* A third line does not fit the 72 px circle with room to spare, so the hub grows with the clock. */
+    const int32_t size = shown ? HUB_SIZE_TIMED : HUB_SIZE;
+    lv_obj_t *hub = lv_obj_get_parent(s_active->hub_clock);
+    if (lv_obj_get_width(hub) != size) {
+        lv_obj_set_size(hub, size, size);
+    }
+    if (shown) {
+        const uint32_t seconds = s_turn_ms / MS_PER_SECOND;
+        lv_label_set_text_fmt(s_active->hub_clock, "%u:%02u", (unsigned)(seconds / SECONDS_PER_MINUTE),
+                              (unsigned)(seconds % SECONDS_PER_MINUTE));
+    }
+}
+
+/* The clock counts only while a table is on screen, as the user guide says. It adds the real time
+ * since the last tick, so late timer runs do not make it drift, and it skips redrawing while the
+ * screen sleeps. */
+static void on_clock_tick(lv_timer_t *timer)
+{
+    (void)timer;
+    const uint32_t elapsed = lv_tick_elaps(s_clock_tick);
+    s_clock_tick = lv_tick_get();
+    if (!lpui_table_is_screen(lv_screen_active())) {
+        return;
+    }
+    s_turn_ms = elapsed > UINT32_MAX - s_turn_ms ? UINT32_MAX : s_turn_ms + elapsed;
+    if (!lpui_is_sleeping()) {
+        show_clock();
     }
 }
 
@@ -535,6 +661,7 @@ void lpui_table_refresh(void)
         lv_obj_add_flag(s_active->hub_caption, LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text(s_active->hub_value, LV_SYMBOL_LIST);
     }
+    show_clock();
 }
 
 /* ---------- Public ---------- */
@@ -564,6 +691,13 @@ void lpui_table_reset_tallies(void)
     lv_timer_pause(s_repeat_timer);
     s_repeat_zone = NULL;
     lpui_table_refresh();
+}
+
+void lpui_table_restart_clock(void)
+{
+    s_turn_ms = 0;
+    s_clock_tick = lv_tick_get();
+    show_clock();
 }
 
 void lpui_table_start_pick(void)
@@ -613,6 +747,7 @@ void lpui_tables_create(void)
     }
     s_repeat_timer = lv_timer_create(on_repeat, REPEAT_MS, NULL);
     lv_timer_pause(s_repeat_timer);
+    lv_timer_create(on_clock_tick, CLOCK_TICK_MS, NULL);
 
     for (uint8_t size = 0; size < TABLE_SIZES; size++) {
         for (int layout = 0; layout < LP_LAYOUT_COUNT; layout++) {

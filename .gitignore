@@ -2,3 +2,5 @@ build/
 .vs/
 .vscode/
 *.log
+# Simulator save file (scripts/sim.ps1 runs it from the repository root).
+lifepad.sav*

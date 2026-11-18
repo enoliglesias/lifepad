@@ -1,12 +1,18 @@
 #include "ui_internal.h"
 
+#include <string.h>
+
 #define CONTENT_W 400
+#define SLOT_W 195
+#define SLOT_H 56
+#define KEYBOARD_Y 214
 
 typedef enum {
     TOGGLE_POISON,
     TOGGLE_COMMANDER_DAMAGE,
     TOGGLE_DAMAGE_LOWERS_LIFE,
     TOGGLE_TURN_COUNTER,
+    TOGGLE_TURN_TIMER,
     TOGGLE_MONARCH,
     TOGGLE_DIM,
     TOGGLE_AWAKE,
@@ -15,12 +21,31 @@ typedef enum {
 
 static lv_obj_t *s_screens[UI_SETTINGS_COUNT];
 
+/* Players */
 static lv_obj_t *s_tabs[LP_MAX_PLAYERS];
+static lv_obj_t *s_tab_labels[LP_MAX_PLAYERS];
+static lv_obj_t *s_name_value;
 static lv_obj_t *s_swatches[LP_COLOR_COUNT];
 static lv_obj_t *s_swatch_checks[LP_COLOR_COUNT];
-static lv_obj_t *s_color_label;
-static uint8_t s_color_seat;
+static uint8_t s_seat;
 
+/* Saved names */
+static lv_obj_t *s_default_name;
+static lv_obj_t *s_default_label;
+static lv_obj_t *s_slots[LP_NAME_SLOTS];
+static lv_obj_t *s_slot_labels[LP_NAME_SLOTS];
+static lv_obj_t *s_edit_label;
+static bool s_editing;
+
+/* Name keyboard */
+static lv_obj_t *s_keyboard_title;
+static lv_obj_t *s_field_text;
+static lv_obj_t *s_letters_left;
+static char s_text[LP_NAME_SIZE];
+static uint8_t s_edit_slot;
+
+/* Table and Display */
+static lv_obj_t *s_hold_options[LP_HOLD_STEP_OPTION_COUNT];
 static lv_obj_t *s_brightness;
 static lv_obj_t *s_sleep_options[LP_SLEEP_OPTION_COUNT];
 static lv_obj_t *s_switches[TOGGLE_COUNT];
@@ -28,6 +53,8 @@ static lv_obj_t *s_switches[TOGGLE_COUNT];
 /* LVGL keeps user_data pointers, so every context is static. */
 static uint8_t s_tab_ctx[LP_MAX_PLAYERS] = {0, 1, 2, 3};
 static lp_color_t s_swatch_ctx[LP_COLOR_COUNT];
+static uint8_t s_slot_ctx[LP_NAME_SLOTS];
+static uint8_t s_hold_ctx[LP_HOLD_STEP_OPTION_COUNT];
 static uint8_t s_sleep_ctx[LP_SLEEP_OPTION_COUNT];
 static toggle_t s_toggle_ctx[TOGGLE_COUNT];
 
@@ -43,6 +70,8 @@ static bool toggle_value(toggle_t toggle)
         return lp_settings_rule(s, LP_RULE_DAMAGE_LOWERS_LIFE);
     case TOGGLE_TURN_COUNTER:
         return lp_settings_rule(s, LP_RULE_TURN_COUNTER);
+    case TOGGLE_TURN_TIMER:
+        return lp_settings_rule(s, LP_RULE_TURN_TIMER);
     case TOGGLE_MONARCH:
         return lp_settings_rule(s, LP_RULE_MONARCH);
     case TOGGLE_DIM:
@@ -69,6 +98,9 @@ static void set_toggle(toggle_t toggle, bool on)
         break;
     case TOGGLE_TURN_COUNTER:
         lp_settings_set_rule(s, LP_RULE_TURN_COUNTER, on);
+        break;
+    case TOGGLE_TURN_TIMER:
+        lp_settings_set_rule(s, LP_RULE_TURN_TIMER, on);
         break;
     case TOGGLE_MONARCH:
         lp_settings_set_rule(s, LP_RULE_MONARCH, on);
@@ -121,38 +153,16 @@ static lv_obj_t *add_caption(lv_obj_t *screen, const char *text, int32_t y)
     return label;
 }
 
-/* ---------- Player colors ---------- */
-
-static void refresh_colors(void)
+/* A row of equal options on a surface-2 track, like the mockups' segmented controls. */
+static lv_obj_t *add_segments(lv_obj_t *screen, int32_t y)
 {
-    const lp_settings_t *s = lpui_state.settings;
-    for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
-        lv_obj_set_style_bg_color(s_tabs[seat], lpui_seat_color(seat), 0);
-        lv_obj_set_style_outline_width(s_tabs[seat], seat == s_color_seat ? 2 : 0, 0);
-    }
-    lv_label_set_text_fmt(s_color_label, "Color for Player %u", (unsigned)s_color_seat + 1);
-    for (int c = 0; c < LP_COLOR_COUNT; c++) {
-        bool taken = false;
-        for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
-            taken |= seat != s_color_seat && s->seat_color[seat] == (lp_color_t)c;
-        }
-        const bool selected = s->seat_color[s_color_seat] == (lp_color_t)c;
-        lv_obj_set_style_outline_width(s_swatches[c], selected ? 2 : 0, 0);
-        lv_obj_set_style_bg_opa(s_swatches[c], taken ? 115 : LV_OPA_COVER, 0);
-        lpui_set_flag(s_swatch_checks[c], LV_OBJ_FLAG_HIDDEN, !selected);
-    }
-}
-
-static void on_tab(lv_event_t *e)
-{
-    s_color_seat = *(const uint8_t *)lv_event_get_user_data(e);
-    refresh_colors();
-}
-
-static void on_swatch(lv_event_t *e)
-{
-    lp_settings_set_seat_color(lpui_state.settings, s_color_seat, *(const lp_color_t *)lv_event_get_user_data(e));
-    refresh_colors();
+    lv_obj_t *segments = lpui_box(screen, CONTENT_W, 56);
+    lv_obj_set_pos(segments, 40, y);
+    lpui_fill(segments, UI_SURFACE_2, LV_OPA_COVER, 14);
+    lv_obj_set_style_pad_all(segments, 4, 0);
+    lv_obj_set_style_pad_column(segments, 4, 0);
+    lv_obj_set_flex_flow(segments, LV_FLEX_FLOW_ROW);
+    return segments;
 }
 
 static void style_selectable(lv_obj_t *obj)
@@ -162,33 +172,340 @@ static void style_selectable(lv_obj_t *obj)
     lv_obj_set_style_outline_width(obj, 0, 0);
 }
 
-static void build_colors(lv_obj_t *screen)
+/* ---------- Players ---------- */
+
+static void refresh_players(void)
 {
-    lpui_sub_header(screen, "Player colors", on_back);
+    const lp_settings_t *s = lpui_state.settings;
+    for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
+        lv_obj_set_style_bg_color(s_tabs[seat], lpui_seat_color(seat), 0);
+        lv_obj_set_style_outline_width(s_tabs[seat], seat == s_seat ? 2 : 0, 0);
+        const char *name = lp_settings_seat_name(s, seat);
+        if (name[0] != '\0') {
+            lv_label_set_text(s_tab_labels[seat], name);
+        } else {
+            lv_label_set_text_fmt(s_tab_labels[seat], "P%u", (unsigned)seat + 1);
+        }
+    }
+    char label[UI_SEAT_LABEL_SIZE];
+    lv_label_set_text(s_name_value, lpui_seat_label(s_seat, label));
+    for (int c = 0; c < LP_COLOR_COUNT; c++) {
+        bool taken = false;
+        for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
+            taken |= seat != s_seat && s->seat_color[seat] == (lp_color_t)c;
+        }
+        const bool selected = s->seat_color[s_seat] == (lp_color_t)c;
+        lv_obj_set_style_outline_width(s_swatches[c], selected ? 2 : 0, 0);
+        lv_obj_set_style_bg_opa(s_swatches[c], taken ? 115 : LV_OPA_COVER, 0);
+        lpui_set_flag(s_swatch_checks[c], LV_OBJ_FLAG_HIDDEN, !selected);
+    }
+}
+
+static void on_tab(lv_event_t *e)
+{
+    s_seat = *(const uint8_t *)lv_event_get_user_data(e);
+    refresh_players();
+}
+
+static void on_swatch(lv_event_t *e)
+{
+    lp_settings_set_seat_color(lpui_state.settings, s_seat, *(const lp_color_t *)lv_event_get_user_data(e));
+    refresh_players();
+}
+
+static void on_name_row(lv_event_t *e)
+{
+    (void)e;
+    s_editing = false;
+    lpui_show_settings(UI_SETTINGS_NAMES);
+}
+
+static void build_players(lv_obj_t *screen)
+{
+    lpui_sub_header(screen, "Players", on_back);
     for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
         lv_obj_t *tab = lpui_button(screen, UI_BTN_SECONDARY, 94, 56, on_tab, &s_tab_ctx[seat]);
         lv_obj_set_pos(tab, 40 + seat * 102, 100);
         style_selectable(tab);
-        lv_label_set_text_fmt(lpui_button_text(tab, &lp_font_bold_14, ""), "P%u", (unsigned)seat + 1);
+        s_tab_labels[seat] = lpui_button_text(tab, &lp_font_bold_14, "");
+        lv_obj_set_width(s_tab_labels[seat], 86);
+        lv_label_set_long_mode(s_tab_labels[seat], LV_LABEL_LONG_DOT);
         s_tabs[seat] = tab;
     }
-    s_color_label = add_caption(screen, "", 172);
+
+    add_caption(screen, "Name", 170);
+    lv_obj_t *name_row = lpui_button(screen, UI_BTN_ROW, CONTENT_W, 58, on_name_row, NULL);
+    lv_obj_set_pos(name_row, 40, 192);
+    s_name_value = lpui_label(name_row, &lp_font_bold_16, UI_TEXT, "");
+    lv_obj_align(s_name_value, LV_ALIGN_LEFT_MID, 16, 0);
+    lv_obj_t *chevron = lpui_label(name_row, &lv_font_montserrat_16, UI_TEXT_2, LV_SYMBOL_RIGHT);
+    lv_obj_align(chevron, LV_ALIGN_RIGHT_MID, -16, 0);
+
+    add_caption(screen, "Color", 262);
     for (int c = 0; c < LP_COLOR_COUNT; c++) {
         s_swatch_ctx[c] = (lp_color_t)c;
-        lv_obj_t *swatch = lpui_button(screen, UI_BTN_SECONDARY, 92, 70, on_swatch, &s_swatch_ctx[c]);
-        lv_obj_set_pos(swatch, 40 + (c % 4) * 102, 196 + (c / 4) * 80);
+        lv_obj_t *swatch = lpui_button(screen, UI_BTN_SECONDARY, 92, 58, on_swatch, &s_swatch_ctx[c]);
+        lv_obj_set_pos(swatch, 40 + (c % 4) * 102, 286 + (c / 4) * 68);
         lv_obj_set_style_bg_color(swatch, lpui_palette_color((lp_color_t)c), 0);
         style_selectable(swatch);
         lpui_button_text(swatch, &lv_font_montserrat_12, lpui_palette_name((lp_color_t)c));
         s_swatch_checks[c] = lpui_label(swatch, &lv_font_montserrat_16, UI_TEXT, LV_SYMBOL_OK);
-        lv_obj_align(s_swatch_checks[c], LV_ALIGN_TOP_RIGHT, -8, 6);
+        lv_obj_align(s_swatch_checks[c], LV_ALIGN_TOP_RIGHT, -8, 4);
         s_swatches[c] = swatch;
     }
-    lv_obj_t *note = lpui_label(screen, &lv_font_montserrat_12, UI_TEXT_2,
-                              "Dimmed colors belong to another seat; picking one swaps the two.");
-    lv_obj_set_width(note, CONTENT_W);
-    lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
-    lv_obj_set_pos(note, 40, 364);
+}
+
+/* ---------- Saved names ---------- */
+
+static void refresh_names(void)
+{
+    const lp_settings_t *s = lpui_state.settings;
+    lv_label_set_text_fmt(s_default_label, "Player %u", (unsigned)s_seat + 1);
+    lv_obj_set_state(s_default_name, LV_STATE_CHECKED, s->seat_name[s_seat] == LP_NO_NAME);
+    lpui_set_flag(s_default_name, LV_OBJ_FLAG_CLICKABLE, !s_editing);
+    lv_obj_set_state(s_default_name, LV_STATE_DISABLED, s_editing);
+    for (uint8_t slot = 0; slot < LP_NAME_SLOTS; slot++) {
+        const char *name = lp_settings_name(s, slot);
+        const bool empty = name[0] == '\0';
+        if (empty) {
+            lv_label_set_text(s_slot_labels[slot], "+ Add name");
+        } else if (s_editing) {
+            lv_label_set_text_fmt(s_slot_labels[slot], "%s " LV_SYMBOL_EDIT, name);
+        } else {
+            lv_label_set_text(s_slot_labels[slot], name);
+        }
+        lv_obj_set_style_text_color(s_slot_labels[slot], lv_color_hex(empty ? UI_TEXT_2 : UI_TEXT), 0);
+        lv_obj_set_state(s_slots[slot], LV_STATE_CHECKED, !s_editing && s->seat_name[s_seat] == slot);
+    }
+    lv_label_set_text(s_edit_label, s_editing ? "Done" : "Edit");
+}
+
+static void on_names_back(lv_event_t *e)
+{
+    (void)e;
+    lpui_show_settings(UI_SETTINGS_PLAYERS);
+}
+
+static void on_edit(lv_event_t *e)
+{
+    (void)e;
+    s_editing = !s_editing;
+    refresh_names();
+}
+
+static void on_default_name(lv_event_t *e)
+{
+    (void)e;
+    lp_settings_set_seat_name(lpui_state.settings, s_seat, LP_NO_NAME);
+    lpui_show_settings(UI_SETTINGS_PLAYERS);
+}
+
+static void on_slot(lv_event_t *e)
+{
+    const uint8_t slot = *(const uint8_t *)lv_event_get_user_data(e);
+    const bool empty = lp_settings_name(lpui_state.settings, slot)[0] == '\0';
+    if (s_editing || empty) {
+        s_edit_slot = slot;
+        lpui_show_settings(UI_SETTINGS_KEYBOARD);
+        return;
+    }
+    lp_settings_set_seat_name(lpui_state.settings, s_seat, slot);
+    lpui_show_settings(UI_SETTINGS_PLAYERS);
+}
+
+static void build_names(lv_obj_t *screen)
+{
+    lpui_sub_header(screen, "Name", on_names_back);
+    lv_obj_t *edit = lpui_button(screen, UI_BTN_ROW, 88, 56, on_edit, NULL);
+    lv_obj_set_pos(edit, 352, 24);
+    s_edit_label = lpui_button_text(edit, &lp_font_bold_14, "Edit");
+
+    s_default_name = lpui_button(screen, UI_BTN_CARD, CONTENT_W, SLOT_H, on_default_name, NULL);
+    lv_obj_set_pos(s_default_name, 40, 100);
+    s_default_label = lpui_label(s_default_name, &lp_font_bold_16, UI_TEXT, "");
+    lv_obj_align(s_default_label, LV_ALIGN_LEFT_MID, 14, 0);
+
+    add_caption(screen, "Saved names", 170);
+    for (uint8_t slot = 0; slot < LP_NAME_SLOTS; slot++) {
+        s_slot_ctx[slot] = slot;
+        lv_obj_t *button = lpui_button(screen, UI_BTN_CARD, SLOT_W, SLOT_H, on_slot, &s_slot_ctx[slot]);
+        lv_obj_set_pos(button, 40 + (slot % 2) * (SLOT_W + 10), 194 + (slot / 2) * (SLOT_H + 10));
+        s_slot_labels[slot] = lpui_label(button, &lp_font_bold_16, UI_TEXT, "");
+        lv_obj_align(s_slot_labels[slot], LV_ALIGN_LEFT_MID, 14, 0);
+        s_slots[slot] = button;
+    }
+}
+
+/* ---------- Name keyboard ---------- */
+
+#define KEY_CLEAR "Clear"
+#define KEY_SPACE "space"
+#define KEY_SAVE "Save"
+
+static const char *const k_keys[] = {
+    "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",
+    "A", "S", "D", "F", "G", "H", "J", "K", "L", "\xC3\x91", "\n",
+    "-", "Z", "X", "C", "V", "B", "N", "M", LV_SYMBOL_BACKSPACE, "\n",
+    KEY_CLEAR, KEY_SPACE, KEY_SAVE, "",
+};
+
+/* Clear and Save act on release and never repeat; letters, space and backspace repeat while held. */
+#define KEY_ONCE (LV_BUTTONMATRIX_CTRL_CLICK_TRIG | LV_BUTTONMATRIX_CTRL_NO_REPEAT)
+
+/* Relative widths: the backspace is two keys wide, the bottom row is Clear 2, space 4, Save 2. */
+static const lv_buttonmatrix_ctrl_t k_key_ctrl[] = {
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 2,
+    2 | KEY_ONCE, 4, 2 | KEY_ONCE | LV_BUTTONMATRIX_CTRL_CHECKED,
+};
+
+/* The text is limited to the name set, where only Ñ takes two bytes (0xC3 0x91). */
+static int text_chars(void)
+{
+    int chars = 0;
+    for (const char *c = s_text; *c != '\0'; c++) {
+        chars += (unsigned char)*c != 0x91;
+    }
+    return chars;
+}
+
+static void refresh_keyboard(void)
+{
+    lv_label_set_text(s_field_text, s_text);
+    const int left = LP_NAME_MAX_CHARS - text_chars();
+    lv_label_set_text_fmt(s_letters_left, left == 1 ? "%d letter left" : "%d letters left", left);
+}
+
+static void on_keyboard_back(lv_event_t *e)
+{
+    (void)e;
+    lpui_show_settings(UI_SETTINGS_NAMES);
+}
+
+static void save_name(void)
+{
+    lp_settings_t *s = lpui_state.settings;
+    const bool was_empty = lp_settings_name(s, s_edit_slot)[0] == '\0';
+    if (!lp_settings_set_name(s, s_edit_slot, s_text)) {
+        return;
+    }
+    /* A brand-new name is meant for the seat being edited. */
+    if (was_empty && !s_editing && lp_settings_name(s, s_edit_slot)[0] != '\0') {
+        lp_settings_set_seat_name(s, s_seat, s_edit_slot);
+    }
+    lpui_show_settings(UI_SETTINGS_NAMES);
+}
+
+static void on_key(lv_event_t *e)
+{
+    lv_obj_t *matrix = lv_event_get_target(e);
+    const uint32_t id = lv_buttonmatrix_get_selected_button(matrix);
+    const char *key = lv_buttonmatrix_get_button_text(matrix, id);
+    if (key == NULL) {
+        return;
+    }
+    size_t len = strlen(s_text);
+    if (strcmp(key, KEY_SAVE) == 0) {
+        save_name();
+        return;
+    }
+    if (strcmp(key, KEY_CLEAR) == 0) {
+        s_text[0] = '\0';
+    } else if (strcmp(key, LV_SYMBOL_BACKSPACE) == 0) {
+        if (len > 0) {
+            len -= (len >= 2 && (unsigned char)s_text[len - 1] == 0x91) ? 2 : 1;
+            s_text[len] = '\0';
+        }
+    } else {
+        const char *add = strcmp(key, KEY_SPACE) == 0 ? " " : key;
+        const size_t add_len = strlen(add);
+        if (text_chars() < LP_NAME_MAX_CHARS && len + add_len < sizeof s_text) {
+            memcpy(s_text + len, add, add_len + 1);
+        }
+    }
+    refresh_keyboard();
+}
+
+static void build_keyboard(lv_obj_t *screen)
+{
+    s_keyboard_title = lpui_sub_header(screen, "", on_keyboard_back);
+
+    lv_obj_t *field = lpui_box(screen, CONTENT_W, 56);
+    lv_obj_set_pos(field, 40, 100);
+    lpui_fill(field, UI_SURFACE, LV_OPA_COVER, 14);
+    lv_obj_set_style_border_width(field, 2, 0);
+    lv_obj_set_style_border_color(field, lv_color_hex(UI_ACCENT), 0);
+    lv_obj_set_style_pad_hor(field, 16, 0);
+    lv_obj_set_flex_flow(field, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(field, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(field, 2, 0);
+    s_field_text = lpui_label(field, &lp_font_value_28, UI_TEXT, "");
+    lv_obj_t *cursor = lpui_box(field, 2, 26);
+    lpui_fill(cursor, UI_ACCENT, LV_OPA_COVER, 1);
+
+    s_letters_left = lpui_label(screen, &lv_font_montserrat_12, UI_TEXT_2, "");
+    lv_obj_set_pos(s_letters_left, 40, 166);
+
+    lv_obj_t *keys = lv_buttonmatrix_create(screen);
+    lv_obj_remove_style_all(keys);
+    lv_obj_set_size(keys, LP_SCREEN_W, LP_SCREEN_H - KEYBOARD_Y);
+    lv_obj_set_pos(keys, 0, KEYBOARD_Y);
+    lv_buttonmatrix_set_map(keys, k_keys);
+    lv_buttonmatrix_set_ctrl_map(keys, k_key_ctrl);
+    lpui_fill(keys, UI_SURFACE, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(keys, 8, 0);
+    lv_obj_set_style_pad_hor(keys, 4, 0);
+    lv_obj_set_style_pad_row(keys, 6, 0);
+    lv_obj_set_style_pad_column(keys, 4, 0);
+    lv_obj_set_style_bg_color(keys, lv_color_hex(UI_SURFACE_2), LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(keys, LV_OPA_COVER, LV_PART_ITEMS);
+    lv_obj_set_style_radius(keys, 10, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(keys, &lp_font_bold_18, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(keys, lv_color_hex(UI_TEXT), LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(keys, lv_color_hex(UI_LINE),
+                              (lv_style_selector_t)LV_PART_ITEMS | (lv_style_selector_t)LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(keys, lv_color_hex(UI_ACCENT),
+                              (lv_style_selector_t)LV_PART_ITEMS | (lv_style_selector_t)LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(keys, lv_color_hex(UI_ON_ACCENT),
+                                (lv_style_selector_t)LV_PART_ITEMS | (lv_style_selector_t)LV_STATE_CHECKED);
+    lv_obj_add_event_cb(keys, on_key, LV_EVENT_VALUE_CHANGED, NULL);
+}
+
+static void open_keyboard(void)
+{
+    const char *name = lp_settings_name(lpui_state.settings, s_edit_slot);
+    lv_label_set_text(s_keyboard_title, name[0] == '\0' ? "Add name" : "Edit name");
+    lv_snprintf(s_text, sizeof s_text, "%s", name);
+    refresh_keyboard();
+}
+
+/* ---------- Table ---------- */
+
+static void on_hold_step(lv_event_t *e)
+{
+    const uint8_t index = *(const uint8_t *)lv_event_get_user_data(e);
+    lp_settings_set_hold_step(lpui_state.settings, lp_settings_hold_step_option(index));
+    for (uint8_t i = 0; i < LP_HOLD_STEP_OPTION_COUNT; i++) {
+        lv_obj_set_state(s_hold_options[i], LV_STATE_CHECKED, i == index);
+    }
+}
+
+static void build_table(lv_obj_t *screen)
+{
+    lpui_sub_header(screen, "Table", on_back);
+    add_caption(screen, "Hold a half to change life by", 100);
+    lv_obj_t *segments = add_segments(screen, 124);
+    for (uint8_t i = 0; i < LP_HOLD_STEP_OPTION_COUNT; i++) {
+        s_hold_ctx[i] = i;
+        lv_obj_t *option = lpui_button(segments, UI_BTN_SEGMENT, 0, 48, on_hold_step, &s_hold_ctx[i]);
+        lv_obj_set_flex_grow(option, 1);
+        lv_label_set_text_fmt(lpui_button_text(option, &lp_font_bold_14, ""), "%u",
+                              (unsigned)lp_settings_hold_step_option(i));
+        s_hold_options[i] = option;
+    }
+    add_switch_row(screen, 196, TOGGLE_TURN_COUNTER, "Turn counter on the hub", "Off: the hub shows a menu icon");
+    add_switch_row(screen, 262, TOGGLE_TURN_TIMER, "Turn timer", "Clock under the turn, restarts at End turn");
 }
 
 /* ---------- Display ---------- */
@@ -227,12 +544,7 @@ static void build_display(lv_obj_t *screen)
     lv_obj_add_event_cb(s_brightness, on_brightness, LV_EVENT_VALUE_CHANGED, NULL);
 
     add_caption(screen, "Sleep after", 194);
-    lv_obj_t *segments = lpui_box(screen, CONTENT_W, 56);
-    lv_obj_set_pos(segments, 40, 218);
-    lpui_fill(segments, UI_SURFACE_2, LV_OPA_COVER, 14);
-    lv_obj_set_style_pad_all(segments, 4, 0);
-    lv_obj_set_style_pad_column(segments, 4, 0);
-    lv_obj_set_flex_flow(segments, LV_FLEX_FLOW_ROW);
+    lv_obj_t *segments = add_segments(screen, 218);
     for (uint8_t i = 0; i < LP_SLEEP_OPTION_COUNT; i++) {
         s_sleep_ctx[i] = i;
         lv_obj_t *option = lpui_button(segments, UI_BTN_SEGMENT, 0, 48, on_sleep, &s_sleep_ctx[i]);
@@ -257,8 +569,7 @@ static void build_rules(lv_obj_t *screen)
     add_switch_row(screen, 100, TOGGLE_POISON, "Poison counters", "Off by default");
     add_switch_row(screen, 166, TOGGLE_COMMANDER_DAMAGE, "Commander damage", "Commander games only");
     add_switch_row(screen, 232, TOGGLE_DAMAGE_LOWERS_LIFE, "Commander damage lowers life", NULL);
-    add_switch_row(screen, 298, TOGGLE_TURN_COUNTER, "Turn counter on the hub", "Off: the hub shows a menu icon");
-    add_switch_row(screen, 364, TOGGLE_MONARCH, "Monarch", NULL);
+    add_switch_row(screen, 298, TOGGLE_MONARCH, "Monarch", NULL);
 }
 
 /* ---------- About ---------- */
@@ -292,8 +603,19 @@ void lpui_settings_refresh(lpui_settings_screen_t screen)
 {
     const lp_settings_t *s = lpui_state.settings;
     switch (screen) {
-    case UI_SETTINGS_COLORS:
-        refresh_colors();
+    case UI_SETTINGS_PLAYERS:
+        refresh_players();
+        break;
+    case UI_SETTINGS_NAMES:
+        refresh_names();
+        break;
+    case UI_SETTINGS_KEYBOARD:
+        open_keyboard();
+        break;
+    case UI_SETTINGS_TABLE:
+        for (uint8_t i = 0; i < LP_HOLD_STEP_OPTION_COUNT; i++) {
+            lv_obj_set_state(s_hold_options[i], LV_STATE_CHECKED, lp_settings_hold_step_option(i) == s->hold_step);
+        }
         break;
     case UI_SETTINGS_DISPLAY:
         lv_slider_set_value(s_brightness, s->brightness, LV_ANIM_OFF);
@@ -322,8 +644,11 @@ void lpui_settings_create(void)
     for (int i = 0; i < UI_SETTINGS_COUNT; i++) {
         s_screens[i] = lpui_screen_create();
     }
-    build_colors(s_screens[UI_SETTINGS_COLORS]);
-    build_display(s_screens[UI_SETTINGS_DISPLAY]);
+    build_players(s_screens[UI_SETTINGS_PLAYERS]);
+    build_table(s_screens[UI_SETTINGS_TABLE]);
     build_rules(s_screens[UI_SETTINGS_RULES]);
+    build_display(s_screens[UI_SETTINGS_DISPLAY]);
     build_about(s_screens[UI_SETTINGS_ABOUT]);
+    build_names(s_screens[UI_SETTINGS_NAMES]);
+    build_keyboard(s_screens[UI_SETTINGS_KEYBOARD]);
 }

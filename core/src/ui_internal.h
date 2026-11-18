@@ -34,8 +34,8 @@
 #define UI_GAP 6
 #define UI_HALF ((LP_SCREEN_W - UI_GAP) / 2)
 
-/* Commander damage from one commander that loses the game. */
-#define UI_LETHAL_COMMANDER_DAMAGE 21
+/* "Player N" or a saved name: room for either, plus the NUL. */
+#define UI_SEAT_LABEL_SIZE LP_NAME_SIZE
 
 typedef enum {
     UI_TOOL_DICE,
@@ -43,10 +43,13 @@ typedef enum {
 } lpui_tool_t;
 
 typedef enum {
-    UI_SETTINGS_COLORS,
-    UI_SETTINGS_DISPLAY,
+    UI_SETTINGS_PLAYERS,
+    UI_SETTINGS_TABLE,
     UI_SETTINGS_RULES,
+    UI_SETTINGS_DISPLAY,
     UI_SETTINGS_ABOUT,
+    UI_SETTINGS_NAMES,    /* saved names, opened from Players */
+    UI_SETTINGS_KEYBOARD, /* name keyboard, opened from the saved names */
     UI_SETTINGS_COUNT
 } lpui_settings_screen_t;
 
@@ -92,12 +95,14 @@ lv_obj_t *lpui_bar(lv_obj_t *parent, int32_t w, int32_t h);
 void lpui_set_flag(lv_obj_t *obj, lv_obj_flag_t flag, bool on);
 
 /* ui.c: navigation */
+const char *lpui_seat_label(uint8_t seat, char buf[UI_SEAT_LABEL_SIZE]);
 void lpui_show_menu(void);
 void lpui_start_game(lp_format_t format, uint8_t players);
 void lpui_resume_game(void);
 void lpui_open_tool(lpui_tool_t tool);
 void lpui_show_settings(lpui_settings_screen_t screen);
 void lpui_apply_brightness(void);
+bool lpui_is_sleeping(void);
 
 /* lpui_menu.c */
 void lpui_menu_create(void);
@@ -116,6 +121,7 @@ lv_obj_t *lpui_table_show(void);
 bool lpui_table_is_screen(const lv_obj_t *screen);
 void lpui_table_refresh(void);
 void lpui_table_reset_tallies(void);
+void lpui_table_restart_clock(void);
 void lpui_table_start_pick(void);
 void lpui_table_cancel_pick(void);
 void lpui_table_flash(uint8_t seat);

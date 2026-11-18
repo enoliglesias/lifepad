@@ -44,6 +44,7 @@ static lv_obj_t *s_layout_cards[2][LP_LAYOUT_COUNT];
 static thumb_t s_thumbs[2][LP_LAYOUT_COUNT];
 static lv_obj_t *s_color_swatches[LP_MAX_PLAYERS];
 static lv_obj_t *s_display_sub;
+static lv_obj_t *s_table_sub;
 
 /* LVGL keeps user_data pointers, so the values they point to are static. */
 static lp_format_t s_format_ctx[2] = {LP_FORMAT_STANDARD, LP_FORMAT_COMMANDER};
@@ -54,7 +55,7 @@ static layout_choice_t s_layout_ctx[2][LP_LAYOUT_COUNT] = {
     {{4, LP_LAYOUT_FACING}, {4, LP_LAYOUT_SAME_SIDE}},
 };
 static lpui_settings_screen_t s_settings_ctx[UI_SETTINGS_COUNT] = {
-    UI_SETTINGS_COLORS, UI_SETTINGS_DISPLAY, UI_SETTINGS_RULES, UI_SETTINGS_ABOUT,
+    UI_SETTINGS_PLAYERS, UI_SETTINGS_TABLE, UI_SETTINGS_RULES, UI_SETTINGS_DISPLAY, UI_SETTINGS_ABOUT,
 };
 
 static lp_format_t s_choice_format = LP_FORMAT_COMMANDER;
@@ -321,8 +322,8 @@ static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_scree
 static void build_settings(lv_obj_t *page)
 {
     lpui_page_header(page, "LIFEPAD", "Settings");
-    lv_obj_t *colors_sub = add_settings_row(page, 114, &s_settings_ctx[UI_SETTINGS_COLORS], "Player colors",
-                                            "One color per seat");
+    lv_obj_t *colors_sub = add_settings_row(page, 114, &s_settings_ctx[UI_SETTINGS_PLAYERS], "Players",
+                                            "Names and colors per seat");
     lv_obj_t *colors_row = lv_obj_get_parent(colors_sub);
     for (int i = 0; i < LP_MAX_PLAYERS; i++) {
         lv_obj_t *swatch = lpui_box(colors_row, 18, 18);
@@ -331,10 +332,10 @@ static void build_settings(lv_obj_t *page)
         lv_obj_align(swatch, LV_ALIGN_RIGHT_MID, -40 - (LP_MAX_PLAYERS - 1 - i) * 26, 0);
         s_color_swatches[i] = swatch;
     }
-    s_display_sub = add_settings_row(page, 182, &s_settings_ctx[UI_SETTINGS_DISPLAY], "Display", "");
-    add_settings_row(page, 250, &s_settings_ctx[UI_SETTINGS_RULES], "Game rules",
-                     "Poison, commander damage, turns, Monarch");
-    add_settings_row(page, 318, &s_settings_ctx[UI_SETTINGS_ABOUT], "About", "Version, license, credits");
+    s_table_sub = add_settings_row(page, 182, &s_settings_ctx[UI_SETTINGS_TABLE], "Table", "");
+    add_settings_row(page, 250, &s_settings_ctx[UI_SETTINGS_RULES], "Game rules", "Poison, commander damage, Monarch");
+    s_display_sub = add_settings_row(page, 318, &s_settings_ctx[UI_SETTINGS_DISPLAY], "Display", "");
+    add_settings_row(page, 386, &s_settings_ctx[UI_SETTINGS_ABOUT], "About", "Version, license, credits");
 }
 
 /* ---------- Public ---------- */
@@ -359,6 +360,9 @@ void lpui_menu_refresh(void)
         lv_obj_set_style_bg_color(s_color_swatches[i], lpui_seat_color(i), 0);
     }
     const lp_settings_t *settings = lpui_state.settings;
+    lv_label_set_text_fmt(s_table_sub, "Hold step %u, turn counter %s, timer %s", (unsigned)settings->hold_step,
+                          lp_settings_rule(settings, LP_RULE_TURN_COUNTER) ? "on" : "off",
+                          lp_settings_rule(settings, LP_RULE_TURN_TIMER) ? "on" : "off");
     if (settings->sleep_minutes == 0) {
         lv_label_set_text_fmt(s_display_sub, "Brightness %u %%, never sleeps", (unsigned)settings->brightness);
     } else {

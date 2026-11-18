@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "lifepad/game.h"
+#include "lifepad/save.h"
 #include "lifepad/settings.h"
 
 /* Native resolution of the Waveshare ESP32-S3-Touch-LCD-4. */
@@ -18,13 +19,23 @@ typedef struct {
      * Called from LVGL context, possibly many times per second while the slider moves: it must not
      * block or take the LVGL lock. */
     void (*set_backlight)(uint8_t percent);
+    /* Reads the last blob passed to `save` into `save`; returns false when there is none. Called once,
+     * from lp_ui_create. May be NULL. */
+    bool (*load)(lp_save_t *save);
+    /* Stores `save` (sizeof(lp_save_t) raw bytes) and returns whether it did, or queued it for a task
+     * that will. Called from LVGL context at most every 3 s and only after the state changed; it must
+     * not block (on the board, hand the bytes to another task), and `save` is valid only during the
+     * call, so copy it. On false the UI tries again 3 s later. May be NULL. */
+    bool (*save)(const lp_save_t *save);
 } lp_ui_platform_t;
 
 /* Builds every screen once on the active LVGL display and shows the main menu. Call it once, after
  * the display and input devices exist (it sets their long-press time), holding the LVGL lock; the UI
  * then runs in LVGL context only, so other tasks must take that lock before touching `game` or
  * `settings`. `game`, `settings` and `platform` must outlive the UI; `platform` may be NULL.
- * Settings that fail lp_settings_is_valid are reset to the defaults. `seed` seeds the dice, the coin
+ * A blob from `platform->load` that lp_save_unpack accepts replaces `settings` and `game` and restores
+ * the game in progress; otherwise settings that fail lp_settings_is_valid are reset to the defaults.
+ * `seed` seeds the dice, the coin
  * and the first-player pick. Returns false (building nothing) if `game` or `settings` is NULL or the
  * UI was already created. */
 bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform_t *platform, uint32_t seed);

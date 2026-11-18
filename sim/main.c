@@ -1,10 +1,21 @@
 /* Desktop simulator: runs the same UI as the firmware in an SDL window, mouse acting as touch. */
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
+#include <stdio.h>
 #include <time.h>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 #include "lifepad/ui.h"
 #include "lvgl.h"
+
+/* The saved game and settings, in the working directory: the repository root when launched with
+ * scripts/sim.ps1 (ignored by git). Delete the file to start from the defaults. */
+#define SAVE_FILE "lifepad.sav"
+#define SAVE_TEMP "lifepad.sav.tmp"
 
 static lv_obj_t *s_backlight;
 
@@ -13,6 +24,50 @@ static void set_backlight(uint8_t percent)
 {
     const uint32_t clamped = percent > 100 ? 100 : percent;
     lv_obj_set_style_bg_opa(s_backlight, (lv_opa_t)((100 - clamped) * 230 / 100), 0);
+}
+
+static bool load_state(lp_save_t *save)
+{
+    SDL_RWops *file = SDL_RWFromFile(SAVE_FILE, "rb");
+    if (file == NULL) {
+        return false;
+    }
+    /* A file of another size comes from a build with a different layout. */
+    const Sint64 size = SDL_RWsize(file);
+    const size_t read = size == (Sint64)sizeof *save ? SDL_RWread(file, save, sizeof *save, 1) : 0;
+    SDL_RWclose(file);
+    return read == 1;
+}
+
+/* Replaces `to` with `from` in one step, so the old save stays until the new one is complete. */
+static bool replace_file(const char *from, const char *to)
+{
+#ifdef _WIN32
+    return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    return rename(from, to) == 0;
+#endif
+}
+
+/* Written to a temporary file first, so a crash mid-write never leaves a half-written save. */
+static bool save_state(const lp_save_t *save)
+{
+    SDL_RWops *file = SDL_RWFromFile(SAVE_TEMP, "wb");
+    if (file == NULL) {
+        SDL_Log("Could not write %s: %s", SAVE_TEMP, SDL_GetError());
+        return false;
+    }
+    const size_t written = SDL_RWwrite(file, save, sizeof *save, 1);
+    if (SDL_RWclose(file) != 0 || written != 1) {
+        SDL_Log("Could not write %s", SAVE_TEMP);
+        remove(SAVE_TEMP);
+        return false;
+    }
+    if (!replace_file(SAVE_TEMP, SAVE_FILE)) {
+        SDL_Log("Could not replace %s", SAVE_FILE);
+        return false;
+    }
+    return true;
 }
 
 int main(void)
@@ -35,7 +90,11 @@ int main(void)
 
     static lp_game_t game;
     static lp_settings_t settings;
-    static const lp_ui_platform_t platform = {.set_backlight = set_backlight};
+    static const lp_ui_platform_t platform = {
+        .set_backlight = set_backlight,
+        .load = load_state,
+        .save = save_state,
+    };
     lp_settings_defaults(&settings);
     if (!lp_ui_create(&game, &settings, &platform, (uint32_t)time(NULL) ^ SDL_GetTicks())) {
         SDL_Log("Could not build the UI");
