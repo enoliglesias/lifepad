@@ -12,6 +12,7 @@ Built with C and [LVGL](https://lvgl.io/). The UI can be developed on a PC with 
 - Tap the darker or brighter half of a panel to lose or gain life; hold for steps of 5 (or 1 or 10, in Settings). A pill shows the running change.
 - Turns that pass clockwise, a random first player, the Monarch, commander damage, commander tax (a tap per cast) and optional poison.
 - Players at 0 life, 10 poison or 21 commander damage fade out and are skipped, with a tap to keep them in.
+- Hold a player's name to concede, lose another way, or win with an alternate win; the Monarch passes on when its holder leaves.
 - Optional turn timer on the center hub.
 - A history of the last life and counter changes (32 entries; a group change takes one per player) with Undo, and group life changes in one step: drain, each opponent loses, everyone loses or gains.
 - A game summary (time per player and turn, life lost and gained, commander damage, eliminations), a winner card when one player is left, End game, and Rematch with a new random first player.

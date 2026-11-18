@@ -30,10 +30,9 @@ Built as the Drain sheet in the game menu: drain, each opponent loses, everyone 
 - **Partners** (to do; Partner, Friends forever, Doctor's companion; Background has only one commander that deals damage): commander damage is tracked **per commander**, not per player (21 from one commander), and each commander has its own tax. Today Lifepad tracks one source per player. A per-player "two commanders" toggle at game start would split that opponent's dot into two in every damage chip.
 - Core: `lp_game_t` grows a commander index in the damage matrix; save format bump.
 
-### 5. Concede and other ways to leave (S)
+### 5. Concede and other ways to leave (S) — done
 Players leave a multiplayer game for reasons Lifepad cannot see: conceding, decking out, Thassa's Oracle, Approach of the Second Sun.
-- A **Remove from game** action in the player's counters sheet with reasons "Conceded", "Lost (other)", and **Won** to end the game for everyone.
-- Feeds the summary ("Round 7 · conceded") and the winner card.
+- Built: holding a name pill (or Summary → player → Leave game) opens a sheet with **Concede**, **Lost another way** and **Won the game** (ends the game for everyone). Leaving is in the History, a hold on the OUT scrim brings the player back, the summary reads "Round 7 · conceded", and a Monarch who leaves passes the crown on (CR 724.4).
 
 ### 6. Danger hints (S)
 A quiet warning before a player is out, so nobody is surprised by lethal:
@@ -167,7 +166,7 @@ Deal secret roles (Leader, Guardian, Assassin, Traitor) and let each player peek
 ## A suggested order
 
 1. The keypad (3): with history, undo and group changes already built, it removes the last slow input.
-2. Format presets (8) and concede (5): small, and they make the summary truthful.
+2. Format presets (8): small, and it covers most real tables.
 3. "This turn" figures (9) and reminders (11): cheap, and unique to Lifepad.
 4. Partner commanders (4), Initiative (10).
 5. Match play (16) and the round timer (17) for 1v1 players; playgroup records (19) for Commander groups.

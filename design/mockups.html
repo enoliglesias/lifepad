@@ -211,6 +211,14 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .gprev { font-size: 13px; font-weight: 600; color: var(--text-2); min-height: 36px; }
 .gprev b { color: var(--text); }
 .tile.gold { color: var(--accent); }
+/* Leave sheet */
+.lrow { min-height: 72px; border-radius: 14px; background: var(--surface-2); display: flex; align-items: center; gap: 14px; padding: 0 16px; cursor: pointer; }
+.lrow .ico { width: 28px; height: 28px; flex: none; color: var(--text-2); display: grid; place-items: center; } .lrow .ico svg { width: 26px; height: 26px; }
+.lrow b { display: block; font-size: 17px; font-weight: 800; }
+.lrow small { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-top: 2px; }
+.lrow.won b, .lrow.won .ico { color: var(--accent); }
+.lrow.armed { background: var(--accent); } .lrow.armed b, .lrow.armed small, .lrow.armed .ico { color: var(--on-accent); }
+.out.left small { color: var(--text-2); }
 .sumhead { font-size: 13px; font-weight: 700; color: var(--text-2); margin-top: -6px; display: flex; align-items: center; gap: 6px; }
 .sumhead b { color: var(--accent); display: inline-flex; align-items: center; gap: 4px; }
 .srows { display: flex; flex-direction: column; gap: 6px; }
@@ -285,6 +293,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A gold crown appears on their panel: in the name pill by default, or as a chip next to the counters or in the outer top corner (Settings &rarr; Table &rarr; <b>Monarch crown</b>). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel.</td></tr>
     <tr><td>Pay commander tax</td><td>Tap the <b>TAX</b> chip at the bottom of your panel each time you cast your commander from the command zone: the tax to pay goes up by 2. A mistake? Hold the chip for the counters sheet (&minus;2 / +2 and Reset) or use History &rarr; Undo. Settings &rarr; Game rules &rarr; <b>Commander tax</b> hides it.</td></tr>
     <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
+    <tr><td>Concede or win another way</td><td>Hold the player's name (or Summary &rarr; the player &rarr; <b>Leave game</b>): <b>Concede</b>, <b>Lost another way</b> (an empty library, a card that says so) or <b>Won the game</b> (Thassa's Oracle, Approach of the Second Sun), which takes a second tap and ends the game. A player who left stays out whatever their life; hold their panel to bring them back, or use History &rarr; Undo. If they were the Monarch, the crown goes to the player whose turn it is, or to the next player still in after them.</td></tr>
     <tr><td>See who is out</td><td>A player at 0 life or less, with 10 or more poison, or with 21 or more commander damage from one commander fades out behind <b>OUT</b> and the reason. End turn skips them. If a card keeps them alive, tap the panel: it lights up again and stays in until that reason clears and comes back, or a different one appears. First player never picks someone who is out. Gaining life above 0 or lowering the counter also brings them back.</td></tr>
     <tr><td>Time turns</td><td>Off by default. Settings &rarr; Table &rarr; <b>Turn timer</b> adds a gold clock under the turn number on the hub. It restarts at every End turn, First player, restart, rematch or new game, and counts while the table is shown and the screen is awake.</td></tr>
     <tr><td>Name the players</td><td>Settings &rarr; <b>Players</b> &rarr; pick a seat &rarr; <b>Name</b>. Choose one of up to 8 saved names (your playgroup) or keep "Player N". Add or change a saved name with the on-screen keyboard (up to 8 letters). Names replace "Player N" on the panels and in the sheets.</td></tr>
@@ -323,6 +332,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 <section>
   <h2>3. In-game menus and sheets</h2>
   <div class="row" id="sheet-row"></div>
+</section>
+
+<section>
+  <h2>Leaving the game</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">A player can leave the game for a reason Lifepad cannot see: they <b>concede</b>, they <b>lose another way</b> (decking, a card that says so), or they <b>win</b> with an alternate win (Thassa's Oracle, Approach of the Second Sun), which ends the game for everyone. Two ways in, which can coexist: <b>A</b> hold any player's name pill, <b>B</b> Summary &rarr; tap the player &rarr; Leave game. Both open the same sheet.</p>
+  <div class="row" id="leave-row"></div>
 </section>
 
 <section>
@@ -409,6 +424,8 @@ function makeTable(o) {
     log: o.log ? o.log.map(e => ({ ...e })) : [], counterKey: null, hrot: 0,
     tax: o.taxes ? [...o.taxes] : Array(n).fill(0),
     group: { actor: o.active ?? 0, action: 'drain', amount: 1 },
+    /* '' while in, 'conceded' or 'lost' once the player left; the leave sheet's player and its armed Won. */
+    left: o.left ? [...o.left] : Array(n).fill(''), leave: o.leave ?? -1, wonArmed: false, leaveFrom: null,
   };
   /* Game statistics, as lp_stats_t will keep them: times in ms, life totals, eliminations. */
   const S = o.stats ?? {};
@@ -428,12 +445,13 @@ function makeTable(o) {
   const name = p => st.names[p] ?? `Player ${p + 1}`;
   /* Why a player is out, or '' while they are in. */
   function outReason(p) {
+    if (st.left[p]) return st.left[p] === 'conceded' ? 'Conceded' : 'Lost';
     if (st.life[p] <= 0) return `${st.life[p]} life`;
     if (st.poison[p] >= 10) return `${st.poison[p]} poison`;
     for (let j = 0; j < n; j++) if (st.cmd[p][j] >= 21) return `${st.cmd[p][j]} from ${name(j)}`;
     return '';
   }
-  const isOut = p => outReason(p) !== '' && !st.keptIn[p];
+  const isOut = p => !!st.left[p] || (outReason(p) !== '' && !st.keptIn[p]);
   /* "Keep playing" lasts until the reason clears, so the next lethal hit fades the panel again. */
   function refreshKept(p) { if (!outReason(p)) st.keptIn[p] = false; }
   const mmss = ms => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -489,13 +507,14 @@ function makeTable(o) {
       <div class="in">
         <div class="half minus" data-p="${p}" data-d="-1"></div><div class="half plus" data-p="${p}" data-d="1"></div>
         <span class="sym s-minus">&minus;</span><span class="sym s-plus">+</span>
-        <div class="name${active ? ' active' : ''}" ${active ? 'data-end' : ''}>${monarch && style === 'pill' ? `<span class="pillcrown">${CROWN(21, 14)}</span>` : ''}${name(p)}${active ? ' &#9656;' : ''}</div>
+        <div class="name${active ? ' active' : ''}" ${active ? 'data-end' : ''} data-namehold="${p}">${monarch && style === 'pill' ? `<span class="pillcrown">${CROWN(21, 14)}</span>` : ''}${name(p)}${active ? ' &#9656;' : ''}</div>
         ${monarch && style === 'corner' ? `<div class="cornercrown ${cornerSide}">${CROWN(36, 24)}</div>` : ''}
         <div class="life" data-life="${p}"><span class="num">${st.life[p]}</span></div>
         <div class="delta" data-delta="${p}"></div>
         <div class="chips">${o.tax && o.commander ? `<span class="chip taxchip" data-tax="${p}"><small>TAX</small>${st.tax[p]}</span>` : ''}${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${crownBreak ? '<span class="brk"></span>' : ''}${monarch && style === 'chip' ? `<span class="chip crownchip">${CROWN(24, 16)}</span>` : ''}${cmdChip(p)}</div>
         ${st.pick === 'winner' ? `<div class="pick" data-pick="${p}">${BADGE.trophyPick}Winner</div>`
           : st.pick ? `<div class="pick" data-pick="${p}">${BADGE.crownPick}${pickHolder ? 'Remove' : 'Give'}</div>`
+          : st.left[p] ? `<div class="out left" data-rejoin="${p}"><b>OUT</b><span>${outReason(p)}</span><small>Hold to bring back</small></div>`
           : isOut(p) ? `<div class="out" data-keep="${p}"><b>OUT</b><span>${outReason(p)}</span><small>Tap to keep playing</small></div>` : ''}
       </div></div>`;
   }
@@ -534,6 +553,16 @@ function makeTable(o) {
         <h4><span class="sw" style="background:${SEAT_COLORS[p]}"></span><span class="grow">${name(p)} &middot; counters</span><div class="primary" data-close style="width:104px;height:56px;font-size:16px">Done</div></h4>
         ${rows}</div>`;
   }
+  function leaveSheet(p) {
+    const r = (key, title, note, icon) => `<div class="lrow${key === 'won' ? ' won' : ''}${key === 'won' && st.wonArmed ? ' armed' : ''}" data-leave="${key}"><span class="ico">${icon}</span><div>${title}<small>${note}</small></div></div>`;
+    return `<div class="scrim" data-close></div>
+      <div class="sheet" style="left:12px;top:12px;width:456px;height:456px;transform:rotate(${st.leaveFrom === 'detail' ? st.srot : seats[p].flip ? 180 : 0}deg)">
+        <h4><span class="sw" style="background:${SEAT_COLORS[p]}"></span><span class="grow">${name(p)} leaves the game</span></h4>
+        ${r('conceded', '<b>Concede</b>', 'Out now; life and counters stay.', ICON.first)}
+        ${r('lost', '<b>Lost another way</b>', 'Empty library, or a card says so.', '<svg class="ico" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>')}
+        ${r('won', `<b>${st.wonArmed ? 'Tap again to end the game' : 'Won the game'}</b>`, st.wonArmed ? 'Opens the final summary.' : 'An alternate win ends the game.', ICON.trophy)}
+        <div class="btnrow"><div class="secondary" data-act="${st.leaveFrom === 'detail' ? 'leaveback' : 'leavecancel'}">${st.leaveFrom === 'detail' ? 'Back' : 'Cancel'}</div></div></div>`;
+  }
   const signed = v => v >= 0 ? `+${v}` : `&minus;${-v}`;
   const dot = p => `<span class="dot" style="background:${SEAT_COLORS[p]}"></span>`;
   const GROUP_TEXT = {
@@ -554,6 +583,9 @@ function makeTable(o) {
     } else if (e.kind === 'poison') {
       who = `${dot(e.p)}${name(e.p)}`;
       chg = `<span>${signed(e.c)}</span><small>poison</small>`;
+    } else if (e.kind === 'leave') {
+      who = `${dot(e.p)}<span>${name(e.p)}<small>${e.how === 'conceded' ? 'Conceded' : e.how === 'lost' ? 'Lost another way' : 'Back in the game'}</small></span>`;
+      chg = '';
     } else if (e.kind === 'tax') {
       who = `${dot(e.p)}${name(e.p)}`;
       chg = `<span>${signed(2 * e.c)}</span><small>tax</small>`;
@@ -628,6 +660,8 @@ function makeTable(o) {
   /* The detail names the reason the way the device does. */
   function resultWhy(p) {
     const why = stats.outWhy[p];
+    if (why === 'Conceded') return 'conceded';
+    if (why === 'Lost') return 'lost';
     if (why.endsWith('life')) return 'no life left';
     if (why.endsWith('poison')) return 'poison';
     const from = why.split(' from ')[1];
@@ -649,7 +683,8 @@ function makeTable(o) {
       <div class="sheet" style="left:12px;top:12px;width:456px;height:456px;padding:16px;gap:8px;transform:rotate(${st.srot}deg)">
         <h4 style="min-height:44px"><span class="sw" style="background:${SEAT_COLORS[p]}"></span><span class="grow">${name(p)}</span></h4>
         <div class="drows">${rows}</div>
-        <div class="primary" data-act="sumback" style="margin-top:auto;height:56px">Back</div></div>`;
+        ${st.ended || isOut(p) ? '<div class="primary" data-act="sumback" style="margin-top:auto;height:56px">Back</div>'
+          : `<div class="btnrow"><div class="secondary" data-act="leavefromdetail">Leave game</div><div class="primary" data-act="sumback">Back</div></div>`}</div>`;
   }
   function winnerCard() {
     return `<div class="scrim"></div>
@@ -667,7 +702,7 @@ function makeTable(o) {
     root.innerHTML = seats.map((_, p) => panelHTML(p)).join('') + hubHTML()
       + (st.sheet === 'game' ? gameSheet() : st.sheet === 'summary' ? summarySheet() : st.sheet === 'detail' ? detailSheet(st.detail)
         : st.sheet === 'history' ? historySheet() : st.sheet === 'group' ? groupSheet()
-        : st.sheet === 'winner' ? winnerCard() : st.sheet !== null ? countersSheet(st.sheet) : '');
+        : st.sheet === 'winner' ? winnerCard() : st.sheet === 'leave' ? leaveSheet(st.leave) : st.sheet !== null ? countersSheet(st.sheet) : '');
     wire();
   }
   function showLife(p) {
@@ -706,6 +741,7 @@ function makeTable(o) {
     else if (e.kind === 'life') back(e.p, e.d);
     else if (e.kind === 'poison') st.poison[e.p] -= e.c;
     else if (e.kind === 'tax') st.tax[e.p] -= 2 * e.c;
+    else if (e.kind === 'leave') { st.left[e.p] = e.before; if (e.how && e.monarch === e.p) st.monarch = e.p; }
     else { st.cmd[e.p][e.src] -= e.c; if (e.d) back(e.p, e.d); }
     [...Array(n).keys()].forEach(p => { refreshKept(p); trackOut(p); });
   }
@@ -727,6 +763,28 @@ function makeTable(o) {
     }
     if (members.length) { st.log.push({ kind: 'group', action: g.action, p: g.actor, amount: g.amount, members, turn: st.turn }); trimLog(); }
     [...Array(n).keys()].forEach(p => { refreshKept(p); trackOut(p); });
+    checkDecided();
+  }
+  let nameHeld = false;
+  function passTurn() {
+    const el = Date.now() - st.turnStart;
+    stats.time[st.active] += el; stats.turns[st.active]++; stats.longest[st.active] = Math.max(stats.longest[st.active], el);
+    for (let k = 0; k < n; k++) { st.active = (st.active + 1) % n; if (st.active === 0) st.turn++; if (!isOut(st.active)) break; }
+    st.turnStart = Date.now();
+  }
+  function openLeave(p, from) { if (isOut(p)) return; st.leave = p; st.leaveFrom = from; st.wonArmed = false; st.sheet = 'leave'; render(); }
+  /* Concede, lose another way, or come back (how = ''): one history entry. A Monarch who leaves passes the
+   * crown to the active player, or to the next player still in when the Monarch is the active one (CR 724.4). */
+  function leaveGame(p, how) {
+    st.log.push({ kind: 'leave', p, how, before: st.left[p], turn: st.turn }); trimLog();
+    const monarchBefore = st.monarch;
+    st.left[p] = how;
+    if (how && st.monarch === p) {
+      if (st.active !== p && !isOut(st.active)) st.monarch = st.active;
+      else { st.monarch = -1; for (let k = 1; k < n; k++) { const q = (st.active + k) % n; if (!isOut(q)) { st.monarch = q; break; } } }
+    }
+    st.log[st.log.length - 1].monarch = monarchBefore;
+    trackOut(p);
     checkDecided();
   }
   function changeLife(p, d) {
@@ -756,11 +814,28 @@ function makeTable(o) {
       h.onpointerleave = stop;
     });
     /* End turn skips players who are out; with everyone out it simply moves on by one. */
-    root.querySelector('[data-end]')?.addEventListener('click', () => {
-      const el = Date.now() - st.turnStart;
-      stats.time[st.active] += el; stats.turns[st.active]++; stats.longest[st.active] = Math.max(stats.longest[st.active], el);
-      for (let k = 0; k < n; k++) { st.active = (st.active + 1) % n; if (st.active === 0) st.turn++; if (!isOut(st.active)) break; }
-      st.turnStart = Date.now(); render();
+    root.querySelector('[data-end]')?.addEventListener('click', () => { if (nameHeld) { nameHeld = false; return; } passTurn(); render(); });
+    /* Holding any name pill opens the leave sheet for that player. */
+    root.querySelectorAll('[data-namehold]').forEach(c => {
+      const p = +c.dataset.namehold;
+      let hold;
+      c.onpointerdown = e => { e.stopPropagation(); nameHeld = false; if (st.ended) return; hold = setTimeout(() => { nameHeld = true; openLeave(p, null); }, 500); };
+      c.onpointerup = c.onpointerleave = () => clearTimeout(hold);
+    });
+    /* A player who left comes back only with a hold, so a stray touch never undoes a concession. */
+    root.querySelectorAll('[data-rejoin]').forEach(c => {
+      const p = +c.dataset.rejoin;
+      let hold;
+      c.onpointerdown = () => { if (st.ended) return; hold = setTimeout(() => { leaveGame(p, ''); render(); }, 500); };
+      c.onpointerup = c.onpointerleave = () => clearTimeout(hold);
+    });
+    root.querySelectorAll('[data-leave]').forEach(b => b.onclick = () => {
+      const p = st.leave, how = b.dataset.leave;
+      if (how === 'won') {
+        if (!st.wonArmed) { st.wonArmed = true; render(); setTimeout(() => { if (st.wonArmed) { st.wonArmed = false; if (st.sheet === 'leave') render(); } }, 3000); return; }
+        endGame(p); render(); return;
+      }
+      st.sheet = null; leaveGame(p, how); render();
     });
     root.querySelectorAll('[data-keep]').forEach(c => c.onclick = () => { const p = +c.dataset.keep; st.keptIn[p] = true; trackOut(p); checkDecided(); render(); });
     root.querySelectorAll('[data-detail]').forEach(c => c.onclick = () => { st.detail = +c.dataset.detail; st.sheet = 'detail'; render(); });
@@ -824,7 +899,10 @@ function makeTable(o) {
         const actor = isOut(st.active) ? Math.max(0, [...Array(n).keys()].find(p => !isOut(p)) ?? 0) : st.active;
         st.group = { actor, action: st.group.action, amount: 1 }; st.hrot = st.rot; st.sheet = 'group'; render(); return;
       }
-      if (a === 'undo') { undo(); render(); return; }
+      if (a === 'undo') { undo(); checkDecided(); render(); return; }
+      if (a === 'leavefromdetail') { openLeave(st.detail, 'detail'); return; }
+      if (a === 'leaveback') { st.sheet = 'detail'; render(); return; }
+      if (a === 'leavecancel') { st.sheet = null; render(); return; }
       if (a === 'gapply') { if (!groupTargets(st.group).length || !canAct(st.group)) return; applyGroup(); st.sheet = null; render(); [...Array(n).keys()].forEach(p => { if (st.pending[p]) showLife(p); }); return; }
       if (a === 'rot') st.rot = (st.rot + 90) % 360;
       else if (a === 'turn-') st.turn = Math.max(1, st.turn - 1);
@@ -844,7 +922,7 @@ function makeTable(o) {
       else if (a === 'keepgoing') { st.sheet = null; }
       else if (a === 'rematch') {
         Object.assign(st, { life: Array(n).fill(start), poison: Array(n).fill(0), cmd: Array.from({ length: n }, () => Array(n).fill(0)),
-          turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now(), ended: false, winner: -1, decided: false, log: [] });
+          turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now(), ended: false, winner: -1, decided: false, log: [], left: Array(n).fill('') });
         Object.assign(stats, { start: Date.now(), turns: fill(0), time: fill(0), longest: fill(0), lost: fill(0), gained: fill(0),
           lowest: Array(n).fill(start), monarch: fill(0), outRound: fill(null), outWhy: fill('') });
         st.active = Math.floor(Math.random() * n); st.flash = st.active; render();
@@ -853,7 +931,7 @@ function makeTable(o) {
       else if (a === 'restart') {
         if (!st.armed) { st.armed = true; render(); setTimeout(() => { if (st.armed) { st.armed = false; if (st.sheet === 'game') render(); } }, 3000); return; }
         Object.assign(st, { life: Array(n).fill(start), poison: Array(n).fill(0), cmd: Array.from({ length: n }, () => Array(n).fill(0)),
-          active: 0, turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now(), log: [] });
+          active: 0, turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now(), log: [], left: Array(n).fill('') });
         Object.assign(stats, { start: Date.now(), turns: fill(0), time: fill(0), longest: fill(0), lost: fill(0), gained: fill(0),
           lowest: Array(n).fill(start), monarch: fill(0), outRound: fill(null), outWhy: fill('') });
         render(); toast('New game'); return;
@@ -1124,6 +1202,21 @@ figure('sheet-row', 'Counters sheet (Player 1)', [
   'Opened from the damage or poison chip, or by holding the TAX chip; faces that player (flipped for the top row). <b>Done</b> sits in the header so up to five rows fit. First the <b>Commander tax</b> row (&minus;2 / +2, <b>Reset</b> under the title), then poison if on, then full-size &minus; / + per opponent.',
   'With "Commander damage lowers life" on, each + on a commander damage row also takes 1 life from Player 1 (the tax row never touches life).',
 ], makeTable({ ...DEMO4, sheet: 0 }), true);
+
+/* ================= Leaving the game ================= */
+figure('leave-row', 'A · Hold a name pill', [
+  'Holding any player\'s name pill (0.5 s) opens this sheet, facing that player (flipped for the top row). A tap on the gold pill still ends the turn. Try the other names too.',
+  '<b>Concede</b> and <b>Lost another way</b> put the player out at once, one row in the History (Undo takes it back). <b>Won the game</b> arms first ("Tap again", 3 s) because it ends the game: it opens the final summary with that player as the winner.',
+], makeTable({ ...DEMO4, sheet: 'leave', leave: 3 }), true);
+figure('leave-row', 'After a concession', [
+  'Player 2 conceded: the OUT scrim names the reason, and unlike a lethal total it does not offer "Tap to keep playing". A <b>hold</b> brings them back (also a History row), so a stray touch never undoes it. End turn skips them. If it was their turn, the turn runs to its end without them (CR 800.4j): the gold pill stays above the scrim to end it.',
+  'If they were the Monarch, the crown passes to the active player, or to the next player still in when the Monarch was the active one (CR 724.4); Undo gives it back.',
+  'Drain and the other group actions leave them out, as for any player who is out. When only one player is left, the winner card shows as usual. The summary row reads "OUT R4" and the detail "Round 4 · conceded" (or "· lost").',
+], makeTable({ ...DEMO4, active: 2, left: ['', 'conceded', '', ''], log: [{ kind: 'life', p: 3, d: -7, c: 0, turn: 4 }, { kind: 'leave', p: 1, how: 'conceded', before: '', monarch: 2, turn: 4 }],
+  stats: { ...STATS4, outRound: [null, 4, null, null], outWhy: ['', 'Conceded', '', ''] } }), true);
+figure('leave-row', 'B · From the player detail', [
+  'Game menu &rarr; Summary &rarr; tap a player: while the game runs and the player is still in, <b>Leave game</b> sits next to Back and opens the same sheet, turned like the detail (its Back returns here). Slower, but it is where someone looks when they do not know the gesture.',
+], makeTable({ ...DEMO4, sheet: 'detail', detail: 3, stats: STATS4 }), true);
 
 /* ================= Settings sub-screens ================= */
 function sub(title, body) {
