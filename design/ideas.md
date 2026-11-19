@@ -182,6 +182,8 @@ The board has a microSD slot. Everything that uses it is optional: with no card 
 
 ### 30. Bluetooth LE remote for End turn (M)
 A cheap BLE button or presentation clicker on the table acts as **End turn** for the active player, so nobody reaches across the table to the pad; a long press could open the game menu. The ESP32-S3 has Bluetooth LE 5 only (no Classic, so no audio or old gamepads) and would act as a BLE HID host (NimBLE), paired from Settings.
+- **One button per seat**: each paired button belongs to a seat. A press ends the turn only on its owner's turn, so nobody passes someone else's turn by mistake; off their turn, a long press could do something else (pause the clock).
+- Hardware, cheapest first: BLE camera shutter remotes ("AB Shutter3", a CR2032, a few euros, one per player) to try the idea; BLE page turners (not the 2.4 GHz USB-dongle presenters); 1-3 key BLE macro keypads; or our own big button: a 60 mm arcade button with an ESP32-C3 board and a small LiPo, talking BLE or ESP-NOW, which could also light up in the active player's color.
 - Also possible, less useful: a BLE keyboard for typing names (the Wi-Fi page, 24, is handier), or Web Bluetooth from Chrome instead of the Wi-Fi page (not in Safari on iPhone).
 
 ---
