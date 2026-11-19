@@ -184,6 +184,12 @@ The board has a microSD slot. Everything that uses it is optional: with no card 
 A cheap BLE button or presentation clicker on the table acts as **End turn** for the active player, so nobody reaches across the table to the pad; a long press could open the game menu. The ESP32-S3 has Bluetooth LE 5 only (no Classic, so no audio or old gamepads) and would act as a BLE HID host (NimBLE), paired from Settings.
 - **One button per seat**: each paired button belongs to a seat. A press ends the turn only on its owner's turn, so nobody passes someone else's turn by mistake; off their turn, a long press could do something else (pause the clock).
 - Hardware, cheapest first: BLE camera shutter remotes ("AB Shutter3", a CR2032, a few euros, one per player) to try the idea; BLE page turners (not the 2.4 GHz USB-dongle presenters); 1-3 key BLE macro keypads; or our own big button: a 60 mm arcade button with an ESP32-C3 board and a small LiPo, talking BLE or ESP-NOW, which could also light up in the active player's color.
+- **Chosen build: one big shared button.** Adafruit's Massive Arcade Button with LED, 100 mm (its microswitch is included and normally open; the LED has its own resistor, rated up to 12 V, wired apart from the switch). Parts:
+  - Seeed XIAO ESP32C3 (BLE 5, LiPo charging on board) and a 500-1000 mAh 3.7 V LiPo on its battery pads, through a small slide switch; the firmware sleeps when idle and wakes on a press.
+  - 4.8 mm (0.187") quick-connect terminals for the microswitch, 6.3 mm (0.25") for the LED, or soldered wires.
+  - For the LED (optional): an MT3608 boost converter set to about 9-12 V and a logic-level MOSFET (AO3400 or a trigger module) driven by a pin; 3.3 V will barely light it, if at all (to test first).
+  - An enclosure about 120 x 120 mm with weight and rubber feet, since it gets slammed; take the hole size from the button's drawing.
+  - Firmware: the XIAO acts as a BLE HID keyboard sending one key, so Lifepad treats it like any other remote; Lifepad can light or blink it through the keyboard's LED output report (as for Caps Lock), for example when the turn changes. A small separate project from the pad's firmware.
 - Also possible, less useful: a BLE keyboard for typing names (the Wi-Fi page, 24, is handier), or Web Bluetooth from Chrome instead of the Wi-Fi page (not in Safari on iPhone).
 
 ---
