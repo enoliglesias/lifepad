@@ -69,11 +69,10 @@ The Commander Legends: Battle for Baldur's Gate mechanic is a sibling of the Mon
 - Dungeon progress per player (room by room, with the branches), advanced from the counters sheet.
 - **Reminder at turn start**: when the holder's turn begins, flash "Venture into the Undercity".
 
-### 11. End-step and upkeep reminders (S)
+### 11. End-step and upkeep reminders (S) — Monarch done
 Turn-based triggers everybody forgets:
-- Monarch: when the Monarch taps End turn, a toast "Monarch: draw a card" (it triggers at the beginning of their end step, so the reminder lands at the right moment).
-- Initiative at upkeep (10), and the Ring or other optional trackers below.
-- One setting to turn reminders off.
+- Built for the Monarch: when the Monarch ends their turn, a gold "Draw a card" banner with the crown shows over their total for 4 s (the draw triggers at the beginning of their end step). It comes with the Monarch rule, with no setting of its own.
+- To do: Initiative at upkeep (10), and the Ring or other optional trackers below, each with the tracker that needs it.
 
 ### 12. Speed (Aetherdrift) (S)
 Speed goes from 1 to 4 and rises once per turn when an opponent loses life during your turn. Lifepad knows both facts, so it can **suggest the increase** automatically (or apply it, as a setting). A small gauge chip per player who has "started their engines".

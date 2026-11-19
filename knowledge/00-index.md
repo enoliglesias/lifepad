@@ -11,7 +11,7 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
 
 - **`architecture/`**
   - [`system-context.md`](architecture/system-context.md): C4 context and containers, repository layout, dependencies, build targets, tests.
-  - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager, the six tables, player panels (out overlay, names), hub and turn timer, sheets (game menu, counters, summary, player detail, leave, match, history, drain, winner card), tools, settings (saved names and keyboard), dim and sleep, loading and saving.
+  - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager, the six tables, player panels (out overlay, names, the Monarch's crown and draw reminder), hub and turn timer, sheets (game menu, counters, summary, player detail, leave, match, history, drain, winner card), tools, settings (saved names and keyboard), dim and sleep, loading and saving.
 - **`domain/`**
   - [`game-state.md`](domain/game-state.md): `lp_game_t`: life, turns, the Monarch, poison and commander damage, players out of the game, validation, and formats (Standard, Commander).
   - [`settings.md`](domain/settings.md): `lp_settings_t`: seat colors and names, layouts, rules, Monarch crown placement, hold step, brightness and sleep.

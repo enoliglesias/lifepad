@@ -50,6 +50,9 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .name.active { background: var(--accent); color: var(--on-accent); cursor: pointer; }
 .name .ico { width: 15px; height: 15px; }
 .delta { position: absolute; height: 28px; padding: 0 11px; border-radius: 14px; background: #000; font-size: 17px; font-weight: 800; display: none; align-items: center; pointer-events: none; z-index: 2; }
+/* Monarch reminder: a gold banner over the total of the Monarch who just ended their turn. */
+.remind { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: 40px; padding: 0 16px; border-radius: 20px; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; white-space: nowrap; z-index: 4; cursor: pointer; animation: remindin .2s ease-out; }
+@keyframes remindin { from { opacity: 0; } to { opacity: 1; } }
 .delta.show { display: flex; } .delta.up { color: var(--gain); } .delta.down { color: var(--loss); }
 .chips { position: absolute; left: 10px; right: 10px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; z-index: 2; pointer-events: none; }
 .chip { height: 30px; border-radius: 15px; background: rgba(0,0,0,.25); display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: auto; cursor: pointer; }
@@ -256,7 +259,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .wincard .btnrow { width: 100%; margin-top: 12px; }
 .hub .trophy { color: var(--accent); display: grid; place-items: center; }
 /* Monarch crown, placed by Settings -> Table -> Monarch crown. */
-.chip.crownchip { color: var(--accent); padding: 0 9px; cursor: default; }
+.chip.crownchip { color: var(--accent); padding: 0 9px; }
 .chips .brk { flex-basis: 100%; height: 0; }
 /* Commander tax chip and its counters row */
 .chip.taxchip { gap: 5px; user-select: none; } .chip.taxchip small { font-size: 12px; font-weight: 600; }
@@ -267,7 +270,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .crow .mini { height: 40px; padding: 0 12px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--text-2); cursor: pointer; }
 .name .pillcrown { display: inline-flex; color: var(--accent); margin-right: 6px; }
 .name.active .pillcrown { color: var(--on-accent); }
-.cornercrown { position: absolute; top: 16px; color: var(--accent); z-index: 2; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
+.cornercrown { position: absolute; top: 16px; color: var(--accent); z-index: 2; cursor: pointer; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
 .cornercrown.l { left: 16px; } .cornercrown.r { right: 16px; }
 .life { display: flex; justify-content: center; }
 .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -305,7 +308,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Drain or hit everyone</td><td>Game menu &rarr; <b>Drain</b>: drain (each opponent loses X, you gain what they lost), each opponent loses X, everyone loses X or everyone gains X, in one step.</td></tr>
     <tr><td>Fix a turn mistake</td><td>Game menu &rarr; <b>Turn</b> &minus; / +.</td></tr>
     <tr><td>Pick who starts</td><td>Game menu &rarr; <b>First player</b>. A random player flashes, becomes active, and the turn count restarts at 1.</td></tr>
-    <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A gold crown appears on their panel: in the name pill by default, or as a chip next to the counters or in the outer top corner (Settings &rarr; Table &rarr; <b>Monarch crown</b>). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel.</td></tr>
+    <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A gold crown appears on their panel: in the name pill by default, or as a chip next to the counters or in the outer top corner (Settings &rarr; Table &rarr; <b>Monarch crown</b>). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel. Shortcut: tap the crown (the chip, the corner crown, or the Monarch's name pill when it is not their turn). When the Monarch ends their turn, their panel reminds them to draw a card.</td></tr>
     <tr><td>Pay commander tax</td><td>Tap the <b>TAX</b> chip at the bottom of your panel each time you cast your commander from the command zone: the tax to pay goes up by 2. A mistake? Hold the chip for the counters sheet (&minus;2 / +2 and Reset) or use History &rarr; Undo. Settings &rarr; Game rules &rarr; <b>Commander tax</b> hides it.</td></tr>
     <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
     <tr><td>Concede or win another way</td><td>Hold the player's name (or Summary &rarr; the player &rarr; <b>Leave game</b>): <b>Concede</b>, <b>Lost another way</b> (an empty library, a card that says so) or <b>Won the game</b> (Thassa's Oracle, Approach of the Second Sun), which takes a second tap and ends the game. A player who left stays out whatever their life; hold their panel to bring them back, or use History &rarr; Undo. If they were the Monarch, the crown goes to the player whose turn it is, or to the next player still in after them.</td></tr>
@@ -341,7 +344,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <section>
   <h2>Monarch crown placements</h2>
-  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Settings &rarr; Table &rarr; <b>Monarch crown</b> picks where the crown shows: Name (default), Chip or Corner. Player 1 (bottom left) is the Monarch in every figure. All are live: tap the panels, end turns, give the Monarch from the hub.</p>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Settings &rarr; Table &rarr; <b>Monarch crown</b> picks where the crown shows: Name (default), Chip or Corner. Player 1 (bottom left) is the Monarch in every figure. All are live: tap the panels, end turns, tap the crown to give the Monarch to someone else.</p>
   <div class="row" id="crown-row"></div>
 </section>
 
@@ -450,6 +453,8 @@ function makeTable(o) {
     left: o.left ? [...o.left] : Array(n).fill(''), leave: o.leave ?? -1, wonArmed: false, leaveFrom: null,
     /* Best of three (Standard, 2 players): games won by each player, or null when it is a single game. */
     match: o.match ? [...o.match] : null, matchP: o.matchP ?? -1,
+    /* The seat showing the Monarch's end-of-turn reminder, or -1. */
+    remind: o.remind ?? -1,
   };
   /* Game statistics, as lp_stats_t will keep them: times in ms, life totals, eliminations. */
   const S = o.stats ?? {};
@@ -464,7 +469,7 @@ function makeTable(o) {
   };
   st.decided = st.sheet === 'winner';
   const root = el('<div style="position:absolute;inset:0"></div>');
-  let toastTimer;
+  let toastTimer, remindTimer;
   let stopHold = () => {};
   const name = p => st.names[p] ?? `Player ${p + 1}`;
   /* Why a player is out, or '' while they are in. */
@@ -502,7 +507,7 @@ function makeTable(o) {
     stats.time[st.active] += el; stats.turns[st.active]++; stats.longest[st.active] = Math.max(stats.longest[st.active], el);
     if (st.monarch >= 0) stats.monarch[st.monarch] += Date.now() - stats.monarchSince;
     stats.gameMs = Date.now() - stats.start;
-    st.ended = true; st.winner = winner; st.sheet = 'summary'; st.pick = null;
+    st.ended = true; st.winner = winner; st.sheet = 'summary'; st.pick = null; st.remind = -1;
     if (st.match && winner >= 0) st.match[winner] = Math.min(2, st.match[winner] + 1);
   }
   const circles = w => `<i${w > 0 ? ' class="won"' : ''}></i><i${w > 1 ? ' class="won"' : ''}></i>`;
@@ -534,11 +539,12 @@ function makeTable(o) {
       <div class="in">
         <div class="half minus" data-p="${p}" data-d="-1"></div><div class="half plus" data-p="${p}" data-d="1"></div>
         <span class="sym s-minus">&minus;</span><span class="sym s-plus">+</span>
-        <div class="name${active ? ' active' : ''}" ${active ? 'data-end' : ''} data-namehold="${p}">${monarch && style === 'pill' ? `<span class="pillcrown">${CROWN(21, 14)}</span>` : ''}${name(p)}${active ? ' &#9656;' : ''}</div>
-        ${monarch && style === 'corner' ? `<div class="cornercrown ${cornerSide}">${CROWN(36, 24)}</div>` : ''}
+        <div class="name${active ? ' active' : ''}" ${active ? 'data-end' : monarch && style === 'pill' ? 'data-crowntap' : ''} data-namehold="${p}">${monarch && style === 'pill' ? `<span class="pillcrown">${CROWN(21, 14)}</span>` : ''}${name(p)}${active ? ' &#9656;' : ''}</div>
+        ${monarch && style === 'corner' ? `<div class="cornercrown ${cornerSide}" data-crowntap>${CROWN(36, 24)}</div>` : ''}
         <div class="life" data-life="${p}"><span class="num">${st.life[p]}</span></div>
         <div class="delta" data-delta="${p}"></div>
-        <div class="chips">${st.match ? `<span class="chip matchchip" data-match="${p}">${circles(st.match[p])}</span>` : ''}${o.tax && o.commander ? `<span class="chip taxchip" data-tax="${p}"><small>TAX</small>${st.tax[p]}</span>` : ''}${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${crownBreak ? '<span class="brk"></span>' : ''}${monarch && style === 'chip' ? `<span class="chip crownchip">${CROWN(24, 16)}</span>` : ''}${cmdChip(p)}</div>
+        ${st.remind === p ? `<div class="remind" data-remind>${CROWN(21, 14)}Draw a card</div>` : ''}
+        <div class="chips">${st.match ? `<span class="chip matchchip" data-match="${p}">${circles(st.match[p])}</span>` : ''}${o.tax && o.commander ? `<span class="chip taxchip" data-tax="${p}"><small>TAX</small>${st.tax[p]}</span>` : ''}${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${crownBreak ? '<span class="brk"></span>' : ''}${monarch && style === 'chip' ? `<span class="chip crownchip" data-crowntap>${CROWN(24, 16)}</span>` : ''}${cmdChip(p)}</div>
         ${st.pick === 'winner' ? `<div class="pick" data-pick="${p}">${BADGE.trophyPick}Winner</div>`
           : st.pick ? `<div class="pick" data-pick="${p}">${BADGE.crownPick}${pickHolder ? 'Remove' : 'Give'}</div>`
           : st.left[p] ? `<div class="out left" data-rejoin="${p}"><b>OUT</b><span>${outReason(p)}</span><small>Hold to bring back</small></div>`
@@ -778,6 +784,7 @@ function makeTable(o) {
     }
   }
   function undo() {
+    st.remind = -1;
     const e = st.log.pop();
     if (!e) return;
     const back = (p, d) => { st.life[p] -= d; if (d < 0) stats.lost[p] += d; else stats.gained[p] -= d; };
@@ -790,6 +797,7 @@ function makeTable(o) {
     [...Array(n).keys()].forEach(p => { refreshKept(p); trackOut(p); });
   }
   function applyGroup() {
+    st.remind = -1;
     const g = st.group, ts = groupTargets(g), members = [];
     const delta = g.action === 'allgain' ? g.amount : -g.amount;
     let drained = 0;
@@ -858,7 +866,25 @@ function makeTable(o) {
       h.onpointerleave = stop;
     });
     /* End turn skips players who are out; with everyone out it simply moves on by one. */
-    root.querySelector('[data-end]')?.addEventListener('click', () => { if (nameHeld) { nameHeld = false; return; } passTurn(); render(); });
+    /* The Monarch draws at the beginning of their end step: ending their turn shows the reminder on their panel. */
+    root.querySelector('[data-end]')?.addEventListener('click', () => {
+      if (nameHeld) { nameHeld = false; return; }
+      const was = st.active;
+      passTurn();
+      if (st.monarch === was && !isOut(was)) {
+        st.remind = was; clearTimeout(remindTimer);
+        remindTimer = setTimeout(() => { st.remind = -1; render(); }, 4000);
+      }
+      render();
+    });
+    /* Tapping the crown opens the Monarch pick; on a name pill only off its player's turn, where a tap ends nothing. */
+    root.querySelectorAll('[data-crowntap]').forEach(c => c.addEventListener('click', e => {
+      e.stopPropagation();
+      if (nameHeld) { nameHeld = false; return; }
+      if (st.ended) return;
+      st.sheet = null; st.pick = 'monarch'; render();
+    }));
+    root.querySelector('[data-remind]')?.addEventListener('click', e => { e.stopPropagation(); clearTimeout(remindTimer); st.remind = -1; render(); });
     /* Holding any name pill opens the leave sheet for that player. */
     root.querySelectorAll('[data-namehold]').forEach(c => {
       const p = +c.dataset.namehold;
@@ -976,7 +1002,7 @@ function makeTable(o) {
       else if (a === 'rematch' || a === 'nextgame' || a === 'newmatch') {
         const loser = n === 2 && st.winner >= 0 ? 1 - st.winner : -1;
         Object.assign(st, { life: Array(n).fill(start), poison: Array(n).fill(0), cmd: Array.from({ length: n }, () => Array(n).fill(0)),
-          turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now(), ended: false, winner: -1, decided: false, log: [], left: Array(n).fill('') });
+          turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now(), ended: false, winner: -1, decided: false, log: [], left: Array(n).fill(''), remind: -1 });
         Object.assign(stats, { start: Date.now(), turns: fill(0), time: fill(0), longest: fill(0), lost: fill(0), gained: fill(0),
           lowest: Array(n).fill(start), monarch: fill(0), outRound: fill(null), outWhy: fill('') });
         if (a === 'newmatch') st.match = [0, 0];
@@ -988,7 +1014,7 @@ function makeTable(o) {
       else if (a === 'restart') {
         if (!st.armed) { st.armed = true; render(); setTimeout(() => { if (st.armed) { st.armed = false; if (st.sheet === 'game') render(); } }, 3000); return; }
         Object.assign(st, { life: Array(n).fill(start), poison: Array(n).fill(0), cmd: Array.from({ length: n }, () => Array(n).fill(0)),
-          active: 0, turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now(), log: [], left: Array(n).fill('') });
+          active: 0, turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now(), log: [], left: Array(n).fill(''), remind: -1 });
         Object.assign(stats, { start: Date.now(), turns: fill(0), time: fill(0), longest: fill(0), lost: fill(0), gained: fill(0),
           lowest: Array(n).fill(start), monarch: fill(0), outRound: fill(null), outWhy: fill('') });
         render(); toast('New game'); return;
@@ -1200,14 +1226,18 @@ figure('table-row', '2 players with names', ['Saved names replace "Player N" on 
   const CROWN4 = { ...DEMO4, monarch: 0, active: 3, poisonOn: true, poison: [2, 0, 0, 0] };
   const CROWN2 = { layout: 'face2', start: 20, life: [17, 20], active: 1, turn: 6, monarch: 0, poisonOn: true, poison: [0, 0] };
   const options = [
-    ['chip', 'Chip', 'A gold crown (24 px wide) in its own chip in the row at the bottom, just before commander damage. In a 4-player Commander game the quarter panels wrap their chips onto two lines: TAX and poison on top, and the crown starts the bottom line beside commander damage, where there is room on both sides. Grouped with the other per-player state; the life total keeps all its space. It is not a button: the Monarch changes from the game menu. Only if even that would need a third line does the crown move into the name pill.'],
-    ['pill', 'Name (default)', 'A small crown (21 px) before the name, inside the name pill. On the active player the crown turns dark on the gold pill.'],
-    ['corner', 'Corner', 'A medium crown (36 px) in the top corner away from the hub (top right on wide halves). The name pill moves toward the hub to keep clear of it.'],
+    ['chip', 'Chip', 'A gold crown (24 px wide) in its own chip in the row at the bottom, just before commander damage. In a 4-player Commander game the quarter panels wrap their chips onto two lines: TAX and poison on top, and the crown starts the bottom line beside commander damage, where there is room on both sides. Grouped with the other per-player state; the life total keeps all its space. A tap opens the Monarch pick (give or take the crown), like Monarch in the game menu. Only if even that would need a third line does the crown move into the name pill.'],
+    ['pill', 'Name (default)', 'A small crown (21 px) before the name, inside the name pill. On the active player the crown turns dark on the gold pill. Off the Monarch\'s turn, a tap on their pill opens the Monarch pick (the crown changes hands on other players\' turns); on their own turn the gold pill still ends the turn, and Monarch in the game menu remains.'],
+    ['corner', 'Corner', 'A medium crown (36 px) in the top corner away from the hub (top right on wide halves). The name pill moves toward the hub to keep clear of it. A tap on the crown opens the Monarch pick.'],
   ];
   options.forEach(([crown, title, note]) => {
     figure('crown-row', `${title} &middot; 4 players`, [note], makeTable({ ...CROWN4, crown }), true);
     figure('crown-row', `${title} &middot; 2 players`, ['The same option on a wide half (2 players face to face).'], makeTable({ ...CROWN2, crown }), true);
   });
+  figure('crown-row', 'Monarch reminder', [
+    'The Monarch draws a card at the beginning of their end step, which is easy to forget. Player 1 is the Monarch and just tapped <b>End turn</b>: a gold banner with the crown and <b>Draw a card</b> shows over their total for 4 s, facing them. The turn has already passed; the banner blocks nothing, and a tap on it hides it at once.',
+    'It comes with the Monarch rule (Settings &rarr; Game rules &rarr; Monarch): no setting of its own. Only End turn shows it, not Turn &minus; / + or First player, and not for a Monarch who is out. Undo, Drain, Restart and the end of the game hide it. Here it waits for a tap; to see it come and go, end the turns until Player 1 ends theirs.',
+  ], makeTable({ ...CROWN4, active: 1, monarch: 0, remind: 0 }), true);
 }
 
 /* ================= Sheets ================= */
@@ -1233,7 +1263,7 @@ figure('sheet-row', 'Drain and group life', [
   'Players who are out sit it out and cannot drain (their button is greyed out); a player kept in counts. Apply is greyed out when nobody would take part. Delta pills show on every panel that changed. Try it: give Player 3 a drain of 2.',
 ], makeTable({ ...DEMO4, sheet: 'group', active: 2 }), true);
 figure('sheet-row', 'Giving the Monarch', [
-  'After Game menu &rarr; Monarch, every panel shows a large crown and "Give", facing its player; the current holder shows "Remove". The hub turns into &#10005; to cancel.',
+  'After Game menu &rarr; Monarch (or a tap on the crown), every panel shows a large crown and "Give", facing its player; the current holder shows "Remove". The hub turns into &#10005; to cancel.',
 ], makeTable({ ...DEMO4, pick: 'monarch' }), true);
 const STATS4 = {
   gameMs: 23 * 60000 + 15000, turns: [3, 3, 3, 3], time: [400000, 552000, 245000, 330000], longest: [190000, 262000, 108000, 150000],
@@ -1406,7 +1436,7 @@ const rulesScreen = el(sub('Game rules', `
     <div class="rowi compact"><span class="grow">Poison counters<span class="sub">Off by default</span></span><span class="toggle"></span></div>
     <div class="rowi compact"><span class="grow">Commander damage<span class="sub">Commander games only</span></span><span class="toggle on"></span></div>
     <div class="rowi compact"><span class="grow">Commander damage lowers life</span><span class="toggle on"></span></div>
-    <div class="rowi compact"><span class="grow">Monarch</span><span class="toggle on"></span></div>
+    <div class="rowi compact"><span class="grow">Monarch<span class="sub">Reminds the Monarch to draw a card</span></span><span class="toggle on"></span></div>
     <div class="rowi compact"><span class="grow">Commander tax<span class="sub">Commander games only</span></span><span class="toggle on"></span></div>
   </div>`));
 rulesScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
