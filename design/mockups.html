@@ -133,6 +133,15 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 @keyframes roll { 0% { transform: rotate(0) scale(1); } 30% { transform: rotate(260deg) scale(.8); } 70% { transform: rotate(610deg) scale(1.08); } 100% { transform: rotate(720deg) scale(1); } }
 .stage .total { position: absolute; top: 8px; right: 10px; font-size: 12px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border-radius: 12px; padding: 4px 10px; }
 .stage .total b { color: var(--text); font-size: 15px; }
+/* Dice and coin redesign (sketch) */
+.dice-row.v2 .die { display: flex; flex-direction: column; gap: 1px; font-size: 12px; padding-top: 2px; }
+.dice-row.v2 .die svg { display: block; }
+.stage.v2 { height: 168px; background: radial-gradient(ellipse at 50% 85%, #1d2027 0%, var(--surface) 70%); }
+.coin2-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; perspective: 800px; }
+.coin2 { cursor: pointer; transition: transform .12s ease-in; }
+.coin2.flip { transform: scaleX(0); }
+.coin2-hint { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: var(--text-2); }
+.history.v2 .chip { gap: 4px; padding: 0 9px; }
 .coin-wrap { flex: 1; display: grid; place-items: center; perspective: 800px; }
 .coin { width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f6d48b, #c08a2c 70%); color: #3a2706; display: grid; place-items: center; text-align: center; font-size: 32px; font-weight: 800; box-shadow: inset 0 0 0 10px rgba(0,0,0,.12); cursor: pointer; transition: transform .6s ease-out; }
 .coin small { display: block; font-size: 12px; letter-spacing: 2px; }
@@ -335,6 +344,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 <section>
   <h2>1. Main menu: vertical pager</h2>
   <div class="row" id="menu-row"></div>
+</section>
+
+<section>
+  <h2>Dice and coin redesign (sketch)</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Colored, faceted dice with a sense of depth, and a struck gold coin with the black mana skull for heads and the white mana sun for tails (the Mana font's symbols, github.com/andrewgioia/mana, credited on the About screen; the planeswalker symbol, a Wizards of the Coast logo, stays out). Each die is a set of flat facets in three tones of its color, lit from the top left, with the number on the front face; on the device each tone is one A8 image recolored, so no gradients are drawn. All figures are live: tap Roll, the dice, or the coin.</p>
+  <div class="row" id="toys-row"></div>
 </section>
 
 <section>
@@ -1162,6 +1177,152 @@ function wire(root) {
     const cards = g.querySelectorAll('.card');
     cards.forEach(c => c.onclick = () => cards.forEach(x => x.classList.toggle('sel', x === c)));
   });
+}
+
+/* ================= Dice and coin redesign (sketch) ================= */
+/* Each die type keeps one color from the seat palette, so the dice row reads at a glance. */
+const DIE_COLOR = { 4: '#b23a48', 6: '#0f6e8c', 8: '#1d7a5f', 10: '#7b45a6', 12: '#a4531f', 20: '#3d4fb0' };
+const pt = (x, y) => [x, y];
+/* Facets per die in a 100x100 box: the first is the front face, which carries the number. */
+const DIE_FACETS = (() => {
+  const ring = (n, r, k0 = 0) => [...Array(n).keys()].map(i => { const a = -Math.PI / 2 + (i + k0) * 2 * Math.PI / n; return pt(50 + r * Math.cos(a), 50 + r * Math.sin(a)); });
+  /* d12: a pentagon face-on inside a decagon outline; each side face joins one pentagon edge to three outline corners. */
+  const o12 = ring(10, 48), i12 = ring(5, 27);
+  /* d20: a hexagon outline around a large upright triangle. */
+  const H = [pt(50, 2), pt(94, 26), pt(94, 74), pt(50, 98), pt(6, 74), pt(6, 26)], T = [pt(50, 17), pt(85, 77), pt(15, 77)];
+  /* d8: the front triangle spans the whole height; the sides and the bottom are slivers. */
+  const E = { t: pt(50, 2), l: pt(5, 50), bl: pt(13, 84), b: pt(50, 98), br: pt(87, 84), r: pt(95, 50) };
+  /* d10: a kite in front, two shoulders and a dark band below. */
+  const K = { t: pt(50, 2), l: pt(4, 40), ll: pt(8, 66), b: pt(50, 98), lr: pt(92, 66), r: pt(96, 40), fl: pt(27, 67), fb: pt(50, 79), fr: pt(73, 67) };
+  return {
+    4: [[pt(50, 34), pt(80, 86), pt(20, 86)], [pt(50, 5), pt(50, 34), pt(20, 86), pt(4, 90)], [pt(50, 5), pt(96, 90), pt(80, 86), pt(50, 34)], [pt(4, 90), pt(20, 86), pt(80, 86), pt(96, 90)]],
+    6: [[pt(10, 32), pt(70, 32), pt(70, 92), pt(10, 92)], [pt(10, 32), pt(30, 12), pt(90, 12), pt(70, 32)], [pt(70, 32), pt(90, 12), pt(90, 72), pt(70, 92)]],
+    8: [[E.t, E.br, E.bl], [E.t, E.bl, E.l], [E.t, E.r, E.br], [E.bl, E.br, E.b]],
+    10: [[K.t, K.fr, K.fb, K.fl], [K.t, K.fl, K.ll, K.l], [K.t, K.r, K.lr, K.fr], [K.ll, K.fl, K.fb, K.b], [K.fr, K.lr, K.b, K.fb]],
+    12: [i12, ...i12.map((_, i) => [i12[i], o12[2 * i], o12[2 * i + 1], o12[(2 * i + 2) % 10], i12[(i + 1) % 5]])],
+    20: [T, [H[5], H[0], T[0]], [H[0], H[1], T[0]], [H[1], T[1], T[0]], [H[1], H[2], T[1]], [H[2], H[3], T[1]], [H[3], T[2], T[1]], [H[3], H[4], T[2]], [H[4], H[5], T[2]], [H[5], T[0], T[2]]],
+  };
+})();
+const mixHex = (a, b, k) => { const pa = a.match(/\w\w/g).map(h => parseInt(h, 16)), pb = b.match(/\w\w/g).map(h => parseInt(h, 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+/* Three tones per color: a facet facing the light (top left) is lighter, one facing away darker. */
+function facetTone(color, poly, front) {
+  if (front) return mixHex(color, '#ffffff', .12);
+  const cx = poly.reduce((a, q) => a + q[0], 0) / poly.length - 50, cy = poly.reduce((a, q) => a + q[1], 0) / poly.length - 50;
+  const k = (-.6 * cx - .8 * cy) / Math.max(1, Math.hypot(cx, cy));
+  return k > .35 ? mixHex(color, '#ffffff', .3) : k < -.35 ? mixHex(color, '#000000', .38) : mixHex(color, '#000000', .14);
+}
+function die3D(sides, value, size, opts = {}) {
+  const color = DIE_COLOR[sides], facets = DIE_FACETS[sides], max = opts.max;
+  const front = facets[0], fx = front.reduce((a, q) => a + q[0], 0) / front.length, fy = front.reduce((a, q) => a + q[1], 0) / front.length;
+  const pts = f => f.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ');
+  const edge = mixHex(color, '#000000', .45);
+  const fs = sides === 4 ? 24 : sides === 6 || sides === 12 ? 30 : 26;
+  return `<svg viewBox="-6 -6 112 118" width="${size}" height="${size * 118 / 112}" data-die>
+    <ellipse cx="50" cy="104" rx="38" ry="6" fill="#000" opacity=".35"/>
+    ${max ? `<g fill="none" stroke="var(--accent)" stroke-width="7" stroke-linejoin="round">${facets.map(f => `<polygon points="${pts(f)}"/>`).join('')}</g>` : ''}
+    <g stroke="${edge}" stroke-width="1.6" stroke-linejoin="round">${facets.map((f, i) => `<polygon points="${pts(f)}" fill="${facetTone(color, f, i === 0)}"/>`).join('')}</g>
+    ${opts.label === false ? '' : `<text x="${fx}" y="${fy + (sides === 4 || sides === 8 || sides === 20 ? 4 : sides === 10 ? 3 : 1)}" text-anchor="middle" dominant-baseline="middle" font-family="Montserrat" font-weight="800" font-size="${fs}" fill="${max ? 'var(--accent)' : '#fff'}" stroke="${edge}" stroke-width="3" paint-order="stroke">${value}</text>`}
+  </svg>`;
+}
+function dicePage2(sides, values) {
+  const size = values.length === 1 ? 128 : values.length === 2 ? 104 : values.length === 3 ? 84 : 66;
+  const total = values.length > 1 ? `<div class="total">Total <b>${values.reduce((a, v) => a + v, 0)}</b></div>` : '';
+  return `<div class="page" data-page="dice2" data-sides="${sides}" data-count="${values.length}">
+    <div class="eyebrow">TOOLS</div><div class="title">Dice</div>
+    <div class="dice-row v2">${[4, 6, 8, 10, 12, 20].map(d => `<div class="die${d === sides ? ' sel' : ''}" data-d2="${d}">${die3D(d, '', 26, { label: false })}d${d}</div>`).join('')}</div>
+    <div class="stage v2" data-stage2>${values.map(v => die3D(sides, v, size, { max: v === sides })).join('')}${total}</div>
+    <div class="roll-row"><div class="circ" data-step2="-1">&minus;</div><span class="count" data-count2>${values.length} ${values.length === 1 ? 'die' : 'dice'}</span><div class="circ" data-step2="1">+</div><div class="primary" data-roll2>Roll</div></div>
+    ${hints(1)}</div>`;
+}
+/* The coin: a gold disc with its edge below (thickness), a beaded rim and an engraved mana symbol: black
+ * (the skull) for heads, white (the sun) for tails. Paths as given by the Mana font's 32x32 SVGs
+ * (github.com/andrewgioia/mana, SIL OFL 1.1; the symbols are (c) Wizards of the Coast), scaled to a 100x100 box. */
+const MANA_B = 'M31.406 15.477c0 2.089-0.76 3.513-2.279 4.273-0.444 0.222-1.836 0.522-4.178 0.902-1.519 0.254-2.278 0.839-2.278 1.756v3.845c0 0.16 0.047 0.649 0.142 1.472l0.143 1.52c0 0.475-0.111 1.251-0.333 2.327-0.601 0.126-1.298 0.268-2.089 0.428-0.254-0.951-0.38-1.599-0.38-1.948 0-0.157 0.040-0.396 0.119-0.712 0.078-0.316 0.12-0.553 0.12-0.713 0-0.22-0.197-0.838-0.59-1.85h-0.736c-0.098 0.158-0.13 0.364-0.098 0.617 0.126 0.538 0.174 0.997 0.143 1.377-0.538 0.38-1.282 0.886-2.232 1.519-0.222-0.063-0.3-0.095-0.238-0.095v-3.371c-0.062-0.157-0.221-0.22-0.475-0.19h-0.569l-0.569 4.462c-0.444 0.032-0.981 0.032-1.614 0-0.223-1.044-0.617-2.594-1.187-4.652h-0.38c-0.349 1.109-0.538 1.711-0.57 1.805 0 0.126 0.039 0.371 0.119 0.735 0.078 0.364 0.118 0.609 0.118 0.736 0 0.095-0.032 0.332-0.095 0.712l-0.143 1.139c-0.064 0.063-0.143 0.095-0.237 0.095-0.949 0-1.583-0.237-1.899-0.711-0.316-0.475-0.444-1.14-0.38-1.995l0.38-5.696c0-0.095 0.031-0.222 0.095-0.38 0.062-0.158 0.095-0.269 0.095-0.332 0-0.254-0.269-0.76-0.807-1.52-0.094-0.031-0.586-0.143-1.471-0.333-0.539-0.126-1.599-0.348-3.181-0.665-2.185-0.41-3.276-2.167-3.276-5.269 0-4.621 1.9-8.466 5.698-11.536 0.157 0.855 0.427 1.993 0.806 3.418 0.285 0.064 0.903 0.206 1.852 0.427 0.191 0.064 1.156 0.412 2.897 1.045-0.887-0.538-2.042-1.408-3.466-2.611-0.538-0.633-0.807-1.692-0.807-3.18 0-0.348 0.602-0.76 1.805-1.236 1.075-0.443 1.883-0.695 2.421-0.759 1.709-0.22 3.022-0.333 3.941-0.333 3.955 0 7.151 1.014 9.588 3.039-0.79 0.918-2.152 1.898-4.082 2.942 0.76 0.032 1.868-0.268 3.323-0.902 1.455-0.632 2.073-0.949 1.852-0.949 0.253 0 0.76 0.507 1.52 1.519 0.569 0.759 1.028 1.441 1.377 2.041 1.012 1.805 1.692 3.751 2.042 5.839 0 0.729 0.015 1.251 0.047 1.567v0.38h0.001zM13.224 16.332c0-1.361-0.594-2.651-1.78-3.87s-2.461-1.827-3.822-1.827c-1.203 0-2.263 0.51-3.181 1.529s-1.377 2.151-1.377 3.393c0 1.082 0.522 1.784 1.567 2.102 0.665 0.192 1.597 0.303 2.801 0.334h2.611c2.119 0.032 3.181-0.522 3.181-1.661zM18.398 22.219v-1.472c-0.221-0.411-0.443-0.838-0.664-1.282-0.19-0.634-0.538-1.52-1.045-2.659l-0.523 5.555c0 0.444-0.095 0.665-0.285 0.665-0.126 0-0.221-0.031-0.285-0.094-0.222-3.355-0.333-4.811-0.333-4.369v-1.661c-0.064-0.096-0.142-0.143-0.237-0.143-1.077 1.109-1.614 2.897-1.614 5.365 0 1.361 0.125 2.2 0.379 2.517 0.254-0.063 0.538-0.174 0.855-0.332 0.126-0.064 0.49-0.095 1.093-0.095 0.6 0 1.329 0.19 2.183 0.569 0.316 0 0.475-0.854 0.475-2.562zM29.127 15.604c0-1.275-0.475-2.413-1.424-3.416s-2.042-1.505-3.275-1.505c-1.329 0-2.572 0.608-3.727 1.827s-1.733 2.492-1.733 3.822c0 1.108 0.538 1.661 1.614 1.661h5.459c2.057-0.031 3.086-0.828 3.086-2.389z';
+const MANA_W = 'M31.915 18.358c-2.189-1.234-3.593-1.852-4.21-1.852-0.448 0-0.799 0.344-1.052 1.032s-0.758 1.031-1.515 1.031c-0.309 0-0.94-0.112-1.895-0.336-0.533 0.814-0.8 1.334-0.8 1.558 0 0.309 0.23 0.673 0.689 1.095s0.846 0.631 1.162 0.631c0.201 0 0.473-0.042 0.817-0.127 0.344-0.083 0.574-0.126 0.689-0.126 0.345 0 0.516 0.632 0.516 1.895 0 1.207-0.28 3.059-0.842 5.558-0.73-2.863-1.502-4.295-2.315-4.295-0.113 0-0.344 0.084-0.695 0.254-0.351 0.168-0.611 0.252-0.779 0.252-0.814 0-1.543-0.743-2.189-2.232-1.291 0.197-1.937 0.857-1.937 1.98 0 0.562 0.259 1.010 0.779 1.347 0.518 0.336 0.779 0.576 0.779 0.716 0 0.759-1.109 1.924-3.327 3.495-1.178 0.842-1.993 1.431-2.441 1.768 0.392-0.505 0.785-1.164 1.179-1.978 0.448-0.926 0.673-1.642 0.673-2.148 0-0.28-0.323-0.674-0.968-1.179s-0.968-1.038-0.968-1.599c0-0.477 0.168-1.066 0.505-1.768-0.365-0.421-0.799-0.632-1.305-0.632-1.123 0-1.684 0.366-1.684 1.095 0-0.505 0-0.127 0 1.137 0.027 0.926-0.674 1.39-2.106 1.39-1.094 0-2.934-0.253-5.515-0.758 2.919-0.73 4.379-1.572 4.379-2.526 0 0.112-0.056-0.224-0.168-1.011-0.113-0.869 0.505-1.656 1.852-2.357-0.253-1.291-0.925-1.938-2.021-1.938-0.168 0-0.478 0.295-0.926 0.883-0.449 0.591-0.87 0.885-1.262 0.885-0.674 0-1.545-0.73-2.61-2.19-0.506-0.729-1.278-1.81-2.316-3.242 0.645 0.338 1.291 0.674 1.937 1.011 0.842 0.392 1.515 0.589 2.021 0.589 0.393 0 0.779-0.344 1.158-1.032s0.877-1.032 1.495-1.032c0.085 0 0.646 0.168 1.684 0.506 0.533-0.814 0.8-1.418 0.8-1.811 0-0.337-0.204-0.723-0.611-1.158s-0.779-0.652-1.116-0.652c-0.141 0-0.358 0.042-0.653 0.126-0.294 0.084-0.512 0.127-0.652 0.127-0.506 0-0.758-0.632-0.758-1.895 0-0.337 0.323-2.259 0.969-5.768-0.029 0.42 0.154 1.207 0.547 2.357 0.477 1.404 1.038 2.105 1.685 2.105 0.111 0 0.336-0.084 0.673-0.253s0.603-0.252 0.8-0.252c0.645 0 1.178 0.365 1.6 1.094l0.632 1.137c0.589 0 1.081-0.21 1.473-0.631s0.59-0.927 0.59-1.516c0-0.617-0.259-1.088-0.779-1.411s-0.78-0.568-0.78-0.737c0-0.59 0.927-1.586 2.779-2.989 1.487-1.122 2.456-1.782 2.906-1.979-1.207 1.628-1.811 2.82-1.811 3.579 0 0.393 0.238 0.815 0.716 1.263 0.589 0.533 0.926 0.912 1.010 1.137 0.28 0.647 0.252 1.53-0.084 2.653 0.758 0.534 1.333 0.8 1.727 0.8 0.813 0 1.221-0.422 1.221-1.263 0-0.084-0.035-0.351-0.105-0.8-0.071-0.449-0.091-0.702-0.064-0.758 0.112-0.393 0.884-0.59 2.316-0.59 0.898 0 2.764 0.253 5.6 0.758-0.618 0.168-1.544 0.42-2.779 0.758-1.123 0.337-1.685 0.716-1.685 1.137 0 0.197 0.070 0.533 0.211 1.010s0.211 0.828 0.211 1.053c0 0.392-0.253 0.758-0.758 1.094l-1.432 1.011c0.337 0.618 0.561 0.983 0.674 1.094 0.28 0.336 0.659 0.505 1.137 0.505 0.337 0 0.645-0.295 0.926-0.884s0.73-0.884 1.347-0.884c0.758 0 1.614 0.702 2.569 2.106 0.532 0.788 1.36 1.98 2.483 3.58zM22.569 15.917c0-1.796-0.66-3.354-1.98-4.674s-2.877-1.979-4.673-1.979c-1.825 0-3.397 0.653-4.716 1.959s-1.993 2.87-2.021 4.694c-0.029 1.796 0.638 3.347 2 4.651 1.362 1.305 2.94 1.959 4.736 1.959 1.909 0 3.501-0.625 4.778-1.874 1.278-1.248 1.902-2.827 1.875-4.736zM21.937 15.917c0 1.712-0.576 3.131-1.727 4.252-1.152 1.124-2.583 1.685-4.295 1.685-1.656 0-3.074-0.575-4.252-1.727-1.178-1.15-1.768-2.554-1.768-4.21 0-1.627 0.596-3.025 1.788-4.189 1.194-1.165 2.604-1.748 4.232-1.748s3.038 0.589 4.232 1.769c1.193 1.179 1.79 2.568 1.79 4.168z';
+const skullPath = () => `<path transform="scale(3.125)" d="${MANA_B}"/>`;
+const wsunPath = () => `<path transform="scale(3.125)" d="${MANA_W}"/>`;
+function coin2(heads) {
+  const beads = [...Array(32).keys()].map(i => { const a = i * Math.PI / 16; return `<circle cx="${(100 + 86 * Math.cos(a)).toFixed(1)}" cy="${(100 + 86 * Math.sin(a)).toFixed(1)}" r="2.6"/>`; }).join('');
+  return `<svg viewBox="0 0 200 212" width="210" height="223">
+    <ellipse cx="100" cy="196" rx="70" ry="9" fill="#000" opacity=".35"/>
+    <circle cx="100" cy="108" r="96" fill="#8a5d18"/>
+    <circle cx="100" cy="100" r="96" fill="#d9a441"/>
+    <circle cx="100" cy="100" r="96" fill="none" stroke="#f4d58a" stroke-width="2" stroke-dasharray="150 453" stroke-dashoffset="-330"/>
+    <g fill="#a87424">${beads}</g>
+    <circle cx="100" cy="100" r="78" fill="#e8b956"/>
+    <circle cx="100" cy="100" r="78" fill="none" stroke="#b9852e" stroke-width="3"/>
+    <g fill="#9a6a1c" transform="${heads ? 'translate(56 44) scale(.88)' : 'translate(54 42) scale(.92)'}">${heads ? skullPath() : wsunPath()}</g>
+    <text x="100" y="158" text-anchor="middle" font-family="Montserrat" font-weight="800" font-size="17" letter-spacing="4" fill="#7c5414">${heads ? 'HEADS' : 'TAILS'}</text>
+  </svg>`;
+}
+const MINI = { skull: '<svg viewBox="0 0 100 100" width="16" height="16"><g fill="var(--accent)">' + skullPath() + '</g></svg>', sun: '<svg viewBox="0 0 100 100" width="16" height="16"><g fill="var(--accent)">' + wsunPath() + '</g></svg>' };
+function coinPage2(heads, history) {
+  return `<div class="page" data-page="coin2">
+    <div class="eyebrow">TOOLS</div><div class="title">Coin</div>
+    <div class="coin2-wrap"><div class="coin2" data-coin2>${coin2(heads)}</div><div class="coin2-hint">TAP TO FLIP</div></div>
+    <div class="history v2" data-history2>${history.map(h => `<span class="chip">${h ? MINI.skull : MINI.sun}${h ? 'H' : 'T'}</span>`).join('')}</div>${hints(2)}</div>`;
+}
+function wireToys(root) {
+  root.querySelectorAll('[data-page="dice2"]').forEach(pg => {
+    const host = pg.parentElement;
+    let sides = +pg.dataset.sides, count = +pg.dataset.count;
+    const draw = (values, spin) => {
+      host.innerHTML = dicePage2(sides, values); wireToys(host);
+      if (spin) host.querySelectorAll('[data-stage2] svg').forEach(s => s.classList.add('rolling'));
+    };
+    const roll = () => draw([...Array(count).keys()].map(() => 1 + Math.floor(Math.random() * sides)), true);
+    pg.querySelectorAll('[data-d2]').forEach(d => d.onclick = () => { sides = +d.dataset.d2; draw([...Array(count).keys()].map(() => sides), false); });
+    pg.querySelectorAll('[data-step2]').forEach(b => b.onclick = () => { count = Math.max(1, Math.min(5, count + +b.dataset.step2)); draw([...Array(count).keys()].map(() => sides), false); });
+    pg.querySelector('[data-roll2]').onclick = roll;
+    pg.querySelector('[data-stage2]').onclick = roll;
+    pg.querySelector('[data-stage2]').classList.add('stage');
+  });
+  root.querySelectorAll('[data-page="coin2"]').forEach(pg => {
+    const coin = pg.querySelector('[data-coin2]'), hist = pg.querySelector('[data-history2]');
+    let busy = false;
+    coin.onclick = () => {
+      if (busy) return; busy = true;
+      const heads = Math.random() < .5;
+      let flips = 5;
+      const step = () => {
+        coin.classList.add('flip');
+        setTimeout(() => {
+          coin.innerHTML = coin2(flips === 1 ? heads : flips % 2 === 0);
+          coin.classList.remove('flip');
+          if (--flips > 0) setTimeout(step, 120);
+          else {
+            hist.insertAdjacentHTML('afterbegin', `<span class="chip">${heads ? MINI.skull : MINI.sun}${heads ? 'H' : 'T'}</span>`);
+            while (hist.children.length > 8) hist.lastChild.remove();
+            busy = false;
+          }
+        }, 120);
+      };
+      step();
+    };
+  });
+}
+{
+  const fig = (title, notes, html) => { const s = figure('toys-row', title, notes, `<div style="position:absolute;inset:0">${html}</div>`, true); wireToys(s); };
+  fig('Dice · one d20, a natural 20', [
+    'The die types are buttons with a small die of that type in its color, so the row reads as dice, not as text. The selected one keeps the accent outline.',
+    'One die is drawn at 128 px. A roll spins the dice for 0.9 s as today. A maximum roll keeps the die\'s color but gets a gold outline and a gold number (today the whole die turns gold).',
+  ], dicePage2(20, [20]));
+  fig('Dice · three d6', [
+    'Several dice shrink to fit (104 px for two, 84 for three, 66 for four or five) and the total shows in the corner as today. A soft pool of light under the dice and a shadow under each one ground them on the stage.',
+    'Colors per type, from the seat palette: d4 crimson, d6 ocean, d8 emerald, d10 violet, d12 copper, d20 indigo.',
+  ], dicePage2(6, [3, 6, 2]));
+  fig('Dice · every type', [
+    'The six shapes with their facets. The d4 and d6 are seen from above a corner; the others face the viewer, as most dice apps draw them: the d8 a tall triangle with slivers on the sides and below, the d10 a kite with shoulders and a dark band, the d12 a pentagon in a ten-sided outline, the d20 an upright triangle in a hexagon. The number sits on the front face, white with a dark edge so it reads on every color.',
+  ], `<div class="page"><div class="eyebrow">ALL DICE</div><div class="title">Shapes</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;justify-items:center;margin-top:6px">${[4, 6, 8, 10, 12, 20].map(d => `<div style="text-align:center;font-size:12px;font-weight:700;color:var(--text-2)">${die3D(d, d === 4 ? 3 : d === 6 ? 5 : d === 8 ? 7 : d === 10 ? 10 : d === 12 ? 9 : 17, 108)}<div>d${d}</div></div>`).join('')}</div></div>`);
+  fig('Coin · heads', [
+    'A struck gold coin: its edge shows below the face for thickness, a beaded rim, and an engraved skull, Magic\'s black mana symbol, for <b>heads</b> with the word in letter-spaced capitals. Tap it: it flips edge-on five times (0.12 s to the edge and 0.12 s back, about 1.2 s in all) and lands on the result.',
+    'The last 8 results stay as chips with a small skull or sun. On the device the coin is a few A8 layers (edge, face, rim, symbol) recolored in three golds.',
+  ], coinPage2(true, [true, false, false, true]));
+  fig('Coin · tails', [
+    'Tails is the sun of white mana. Both symbols are the Mana font\'s SVG paths unchanged (SIL OFL 1.1; the symbols are &copy; Wizards of the Coast, used as fan content), credited on the About screen.',
+  ], coinPage2(false, [false, true, false, false, true, true]));
 }
 
 /* Live pager */
