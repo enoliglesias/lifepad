@@ -22,6 +22,11 @@
 /* Small enough that neighbouring chips (CHIP_GAP apart) never share a touch area. */
 #define CHIP_EXT_CLICK 3
 #define CLOCK_TICK_MS 1000
+#define REMIND_H 40
+#define REMIND_MS 4000
+/* Gives the 36x24 corner crown a finger-sized target. It also takes 10 px of the life zone under it, and
+ * where it meets the name pill's own area the pill wins, since the pill is created after the crown. */
+#define CORNER_EXT_CLICK 10
 /* Longest out reason: "99 from " plus an 8-letter name in UTF-8. */
 #define OUT_REASON_SIZE (8 + LP_NAME_SIZE)
 _Static_assert(LP_COUNTER_MAX <= 99, "OUT_REASON_SIZE leaves room for two-digit counters only");
@@ -58,6 +63,8 @@ typedef struct {
     lv_obj_t *name_crown;   /* crown setting "Name" */
     lv_obj_t *corner_crown; /* crown setting "Corner" */
     lv_obj_t *chip_crown;   /* crown setting "Chip" */
+    bool crown_in_name;     /* the Monarch's crown shows in the name pill (setting "Name", or a full chips row) */
+    lv_obj_t *remind;       /* the Monarch's end-of-turn draw reminder */
     lv_obj_t *match_chip;
     lv_obj_t *match_dots[LP_MATCH_WINS];
     lv_obj_t *tax_chip;
@@ -119,6 +126,7 @@ static const seat_rect_t k_seats[TABLE_SIZES][LP_LAYOUT_COUNT][LP_MAX_PLAYERS] =
 
 static table_t s_tables[TABLE_SIZES][LP_LAYOUT_COUNT];
 static table_t *s_active;
+static lv_timer_t *s_remind_timer;
 
 /* LVGL keeps user_data pointers, so every context is static. */
 static zone_ctx_t s_zone_ctx[LP_MAX_PLAYERS][2];
@@ -321,14 +329,75 @@ static void on_bring_back(lv_event_t *e)
     }
 }
 
-static void on_end_turn(lv_event_t *e)
+static bool is_monarch(uint8_t seat)
+{
+    return rule(LP_RULE_MONARCH) && lp_game_monarch(game()) == seat;
+}
+
+static void hide_reminders(void)
+{
+    lv_timer_pause(s_remind_timer);
+    for (uint8_t size = 0; size < TABLE_SIZES; size++) {
+        for (int layout = 0; layout < LP_LAYOUT_COUNT; layout++) {
+            for (uint8_t seat = 0; seat < s_tables[size][layout].players; seat++) {
+                lv_obj_add_flag(s_tables[size][layout].panels[seat].remind, LV_OBJ_FLAG_HIDDEN);
+            }
+        }
+    }
+}
+
+static void on_remind_timeout(lv_timer_t *timer)
+{
+    (void)timer;
+    hide_reminders();
+}
+
+static void on_remind(lv_event_t *e)
+{
+    (void)e;
+    hide_reminders();
+}
+
+/* The Monarch draws at the beginning of their end step, which ending their turn has just reached. */
+static void show_reminder(uint8_t seat)
+{
+    hide_reminders();
+    if (s_active == NULL || seat >= s_active->players) {
+        return;
+    }
+    lv_obj_remove_flag(s_active->panels[seat].remind, LV_OBJ_FLAG_HIDDEN);
+    lv_timer_reset(s_remind_timer);
+    lv_timer_resume(s_remind_timer);
+}
+
+static void on_crown(lv_event_t *e)
+{
+    (void)e;
+    if (!ended()) {
+        lpui_table_start_pick(UI_PICK_MONARCH);
+    }
+}
+
+/* The active player's pill ends the turn. Off their turn, the Monarch's pill with the crown in it starts the
+ * Monarch pick: the crown changes hands on other players' turns, and there a tap ends nothing. */
+static void on_name_tap(lv_event_t *e)
 {
     const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
-    if (seat != lp_game_active(game()) || ended()) {
+    if (ended() || s_active == NULL || seat >= s_active->players) {
+        return;
+    }
+    if (seat != lp_game_active(game())) {
+        if (is_monarch(seat) && s_active->panels[seat].crown_in_name) {
+            lpui_table_start_pick(UI_PICK_MONARCH);
+        }
         return;
     }
     lp_stats_end_turn(lpui_state.stats, game());
     if (lp_game_end_turn(game())) {
+        /* A Monarch who is out is not drawing, and the banner would cover their OUT scrim. */
+        if (is_monarch(seat) && !lp_game_is_out(game(), seat)) {
+            show_reminder(seat);
+        }
         lpui_table_refresh();
     }
 }
@@ -548,12 +617,25 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     p->out_hint = lpui_label(p->out, &lv_font_montserrat_12, UI_TEXT_2, "");
     lv_obj_set_style_margin_top(p->out_hint, 6, 0);
 
+    /* Before the name pill, so the pill is on top where their touch areas meet. Wide halves keep their
+     * name in the top-left corner, so their crown takes the top right. Other panels use the corner away
+     * from the hub; a flipped panel mirrors its own left and right. */
+    const bool on_screen_left = rect->x + w / 2 < LP_SCREEN_W / 2;
+    p->corner_left = p->kind != KIND_WIDE && on_screen_left != rect->flipped;
+    p->corner_crown = lpui_image(panel, &lp_icon_crown_24, UI_ACCENT);
+    lv_obj_align(p->corner_crown, p->corner_left ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT,
+                 p->corner_left ? 16 : -16, 16);
+    lv_obj_add_flag(p->corner_crown, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(p->corner_crown, CORNER_EXT_CLICK);
+    /* Short click only: like the other table controls, a hold never also does the tap's action. */
+    lv_obj_add_event_cb(p->corner_crown, on_crown, LV_EVENT_SHORT_CLICKED, NULL);
+
     /* Centered names would sit under the hub in wide halves, so those go to the outer corner. */
     p->name = add_pill(panel, 36, 51);
     lv_obj_set_style_pad_hor(p->name, 14, 0);
     lv_obj_set_ext_click_area(p->name, 10);
     /* Short click only, so the release of a hold that opens the Leave sheet does not end the turn. */
-    lv_obj_add_event_cb(p->name, on_end_turn, LV_EVENT_SHORT_CLICKED, &s_seat_ctx[seat]);
+    lv_obj_add_event_cb(p->name, on_name_tap, LV_EVENT_SHORT_CLICKED, &s_seat_ctx[seat]);
     lv_obj_add_event_cb(p->name, on_name_hold, LV_EVENT_LONG_PRESSED, &s_seat_ctx[seat]);
     lv_obj_set_style_pad_column(p->name, 6, 0);
     p->name_crown = lpui_image(p->name, &lp_icon_crown_14, UI_ACCENT);
@@ -561,14 +643,6 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     if (p->kind == KIND_WIDE) {
         lv_obj_set_pos(p->name, 16, 12);
     }
-
-    /* Wide halves keep their name in the top-left corner, so their crown takes the top right. Other
-     * panels use the corner away from the hub; a flipped panel mirrors its own left and right. */
-    const bool on_screen_left = rect->x + w / 2 < LP_SCREEN_W / 2;
-    p->corner_left = p->kind != KIND_WIDE && on_screen_left != rect->flipped;
-    p->corner_crown = lpui_image(panel, &lp_icon_crown_24, UI_ACCENT);
-    lv_obj_align(p->corner_crown, p->corner_left ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT,
-                 p->corner_left ? 16 : -16, 16);
 
     /* As wide as the panel allows; chips that do not fit wrap onto a line above, as the row grows upward
      * from the bottom edge. */
@@ -612,10 +686,13 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     lpui_image(p->poison_chip, &lp_icon_drop_14, UI_TEXT);
     p->poison_label = lpui_label(p->poison_chip, &lp_font_bold_14, UI_TEXT, "");
 
-    /* Not a button: the Monarch changes from the game menu. Just before commander damage, so on a
-     * wrapped row it can start the bottom line beside it. */
+    /* A shortcut to the Monarch pick, where the crown is (the game menu has it too). Just before commander
+     * damage, so on a wrapped row it can start the bottom line beside it. */
     p->chip_crown = add_pill(chips, CHIP_H, CHIP_OPA);
     lv_obj_set_style_pad_hor(p->chip_crown, 9, 0);
+    lv_obj_add_flag(p->chip_crown, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(p->chip_crown, CHIP_EXT_CLICK);
+    lv_obj_add_event_cb(p->chip_crown, on_crown, LV_EVENT_SHORT_CLICKED, NULL);
     lpui_image(p->chip_crown, &lp_icon_crown_16, UI_ACCENT);
 
     p->damage_chip = add_pill(chips, CHIP_H, CHIP_OPA);
@@ -639,6 +716,17 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
         p->damage_dot[i] = dot;
         p->damage_label[i] = lpui_label(pair, &lp_font_bold_14, UI_TEXT, "");
     }
+
+    /* Over the total, where the player looks; clickable so a tap that hides it never reaches a life zone. */
+    p->remind = add_pill(panel, REMIND_H, LV_OPA_COVER);
+    lv_obj_set_style_bg_color(p->remind, lv_color_hex(UI_ACCENT), 0);
+    lv_obj_set_style_pad_hor(p->remind, 16, 0);
+    lv_obj_set_style_pad_column(p->remind, 8, 0);
+    lpui_image(p->remind, &lp_icon_crown_14, UI_ON_ACCENT);
+    lpui_label(p->remind, &lp_font_bold_16, UI_ON_ACCENT, "Draw a card");
+    lv_obj_align(p->remind, LV_ALIGN_TOP_MID, 0, life_y - REMIND_H / 2);
+    lv_obj_add_flag(p->remind, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(p->remind, on_remind, LV_EVENT_CLICKED, NULL);
 
     p->pick = lpui_box(panel, w, h);
     lpui_fill(p->pick, 0x000000, 199, PANEL_RADIUS);
@@ -689,7 +777,7 @@ static void build_table(table_t *t, uint8_t players, lp_layout_t layout)
  * crown. */
 static void show_name_and_crown(panel_t *p, uint8_t seat, bool active)
 {
-    const bool monarch = rule(LP_RULE_MONARCH) && lp_game_monarch(game()) == seat;
+    const bool monarch = is_monarch(seat);
     const lp_crown_t crown = lpui_state.settings->crown;
     bool chip = monarch && crown == LP_CROWN_CHIP;
     const bool corner = monarch && crown == LP_CROWN_CORNER;
@@ -713,6 +801,7 @@ static void show_name_and_crown(panel_t *p, uint8_t seat, bool active)
         }
     }
     const bool in_name = monarch && (crown == LP_CROWN_NAME || (crown == LP_CROWN_CHIP && !chip));
+    p->crown_in_name = in_name;
     lpui_set_flag(p->name_crown, LV_OBJ_FLAG_HIDDEN, !in_name);
     lpui_set_flag(p->corner_crown, LV_OBJ_FLAG_HIDDEN, !corner);
 
@@ -779,6 +868,8 @@ static void refresh_panel(table_t *t, uint8_t seat)
     const bool commander = lpui_state.format == LP_FORMAT_COMMANDER;
     lpui_set_flag(p->tax_chip, LV_OBJ_FLAG_HIDDEN, !commander || !rule(LP_RULE_COMMANDER_TAX));
     lpui_set_flag(p->tax_chip, LV_OBJ_FLAG_CLICKABLE, !ended());
+    lpui_set_flag(p->chip_crown, LV_OBJ_FLAG_CLICKABLE, !ended());
+    lpui_set_flag(p->corner_crown, LV_OBJ_FLAG_CLICKABLE, !ended());
     lv_label_set_text_fmt(p->tax_label, "%u", lp_game_commander_tax(g, seat));
 
     lpui_set_flag(p->poison_chip, LV_OBJ_FLAG_HIDDEN, !rule(LP_RULE_POISON));
@@ -900,6 +991,7 @@ void lpui_table_reset_tallies(void)
     }
     lv_timer_pause(s_repeat_timer);
     s_repeat_zone = NULL;
+    hide_reminders();
     lpui_table_refresh();
 }
 
@@ -969,6 +1061,8 @@ void lpui_tables_create(void)
     s_repeat_timer = lv_timer_create(on_repeat, REPEAT_MS, NULL);
     lv_timer_pause(s_repeat_timer);
     lv_timer_create(on_clock_tick, CLOCK_TICK_MS, NULL);
+    s_remind_timer = lv_timer_create(on_remind_timeout, REMIND_MS, NULL);
+    lv_timer_pause(s_remind_timer);
 
     for (uint8_t size = 0; size < TABLE_SIZES; size++) {
         for (int layout = 0; layout < LP_LAYOUT_COUNT; layout++) {

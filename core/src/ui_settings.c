@@ -601,7 +601,7 @@ static void build_rules(lv_obj_t *screen)
     add_switch_row(screen, 100, TOGGLE_POISON, "Poison counters", "Off by default");
     add_switch_row(screen, 166, TOGGLE_COMMANDER_DAMAGE, "Commander damage", "Commander games only");
     add_switch_row(screen, 232, TOGGLE_DAMAGE_LOWERS_LIFE, "Commander damage lowers life", NULL);
-    add_switch_row(screen, 298, TOGGLE_MONARCH, "Monarch", NULL);
+    add_switch_row(screen, 298, TOGGLE_MONARCH, "Monarch", "Reminds the Monarch to draw a card");
     add_switch_row(screen, 364, TOGGLE_COMMANDER_TAX, "Commander tax", "Commander games only");
 }
 

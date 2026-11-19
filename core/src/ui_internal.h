@@ -137,6 +137,8 @@ void lpui_tables_create(void);
 lv_obj_t *lpui_table_show(void);
 bool lpui_table_is_screen(const lv_obj_t *screen);
 void lpui_table_refresh(void);
+/* Clears the delta pills, stops a hold and hides the Monarch's reminder: for a new game, a restart, Undo, a
+ * group action and the end of a game. */
 void lpui_table_reset_tallies(void);
 void lpui_table_restart_clock(void);
 void lpui_table_start_pick(lpui_pick_t mode);
