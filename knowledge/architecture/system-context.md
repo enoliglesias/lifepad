@@ -5,7 +5,7 @@ status: active
 
 # System Context
 
-Lifepad is a life counter for Magic: The Gathering (Commander, Standard, ...) that runs on a Waveshare ESP32-S3-Touch-LCD-4 (480x480 capacitive touch display). Until the board is available, the same UI runs in a desktop simulator.
+Lifepad is a life counter for Magic: The Gathering (Commander, Standard, ...) that runs on a Waveshare ESP32-S3-Touch-LCD-4 (480x480 capacitive touch display; [wiki](https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-4)). Until the board is available, the same UI runs in a desktop simulator.
 
 ## C4 level 1: context
 

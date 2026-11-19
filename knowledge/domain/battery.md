@@ -21,7 +21,7 @@ status: active
 
 - `lp_ui_platform_t.read_battery(out)` fills `out` and returns true, or returns false when there is no reading or the last one is stale (then every indicator is hidden); `present` false means the charger answered but sees no battery. The UI calls it from LVGL context at startup and every 5 s, so it must not block or take the LVGL lock, and should copy the reading atomically: on the board a task polls the charger and keeps the last reading. May be NULL: no indicators.
 - The simulator reports the computer's own battery through `SDL_GetPowerInfo` (none on a desktop). The environment variable `LIFEPAD_BATTERY` replaces it while set, to show each state: a whole percent from 0 to 100, with a trailing `+` for external power (`12`, `47+`); anything else (such as `none`) means no battery.
-- The board's SW6106 charger reports the level over I2C (address 0x3C, per the Waveshare wiki). The firmware reading is not written yet; that chip also cuts the power under light load, which the firmware has to prevent whether or not it reads the level. Both are in the battery notes of `firmware/README.md`.
+- The board's SW6106 charger reports the level over I2C (address 0x3C, per the [Waveshare wiki](https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-4)). The firmware reading is not written yet; that chip also cuts the power under light load, which the firmware has to prevent whether or not it reads the level. Both are in the battery notes of `firmware/README.md`.
 - Nothing about the battery is saved.
 
 The screens that show it are described in [screens](../architecture/screens.md#battery).

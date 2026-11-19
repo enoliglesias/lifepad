@@ -2,6 +2,8 @@
 
 ESP-IDF project for the Waveshare ESP32-S3-Touch-LCD-4. Empty until the board arrives.
 
+Board reference: the [Waveshare wiki](https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-4) (pinout, I2C devices and the TCA9554 expander, the SW6106 charger, schematics for each board version, ESP-IDF and Arduino demos, FAQ). Check which version the board is (printed on it, except V1) and use its schematic.
+
 Plan: start from the vendor demo for the board (RGB panel, touch, backlight), then replace its UI with a call to `lp_ui_create()` from `core/`, so the simulator and the firmware share the same screens.
 
 ## Notes for the port
