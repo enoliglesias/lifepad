@@ -3,6 +3,9 @@
 #define PAGE_COUNT 5
 #define PAGE_W 400
 #define RESUME_SHIFT 54
+#define CIRCLE_STEP 76
+/* Right of the player-count circles. */
+#define MATCH_CARD_X (40 + (LP_MAX_PLAYERS - 1) * CIRCLE_STEP)
 
 typedef enum {
     PAGE_PLAY,
@@ -39,6 +42,8 @@ static lv_obj_t *s_format_label;
 static lv_obj_t *s_format_cards[2];
 static lv_obj_t *s_players_label;
 static lv_obj_t *s_player_circles[LP_MAX_PLAYERS - 1];
+static lv_obj_t *s_match_card;
+static lv_obj_t *s_match_switch;
 static lv_obj_t *s_start;
 static lv_obj_t *s_start_label;
 
@@ -135,20 +140,36 @@ static void refresh_play(void)
             char name[UI_SEAT_LABEL_SIZE];
             char time[UI_DURATION_SIZE];
             char result[UI_SEAT_LABEL_SIZE + 8];
-            if (stats->winner == LP_NO_PLAYER) {
-                lv_snprintf(result, sizeof result, "No winner");
-            } else {
-                lv_snprintf(result, sizeof result, "%s won", lpui_seat_label(stats->winner, name));
-            }
+            const lp_match_t *match = lpui_state.match;
+            const uint8_t match_winner = lp_match_winner(match);
             lv_label_set_text(s_resume_title, "Last game");
             lv_label_set_text(s_resume_go, "Summary");
-            lv_label_set_text_fmt(s_resume_sub, "%s \xC2\xB7 %s \xC2\xB7 %s", result, format_name(lpui_state.format),
-                                  lpui_format_duration(stats->game_ms, time));
+            if (match_winner != LP_NO_PLAYER) {
+                lv_label_set_text_fmt(s_resume_sub, "%s won the match %u-%u \xC2\xB7 %s",
+                                      lpui_seat_label(match_winner, name), (unsigned)lp_match_wins(match, match_winner),
+                                      (unsigned)lp_match_wins(match, lp_match_opponent(match_winner)),
+                                      lpui_format_duration(stats->game_ms, time));
+            } else {
+                if (stats->winner == LP_NO_PLAYER) {
+                    lv_snprintf(result, sizeof result, "No winner");
+                } else {
+                    lv_snprintf(result, sizeof result, "%s won", lpui_seat_label(stats->winner, name));
+                }
+                lv_label_set_text_fmt(s_resume_sub, "%s \xC2\xB7 %s \xC2\xB7 %s", result,
+                                      format_name(lpui_state.format), lpui_format_duration(stats->game_ms, time));
+            }
         } else {
             lv_label_set_text(s_resume_title, "Resume game");
             lv_label_set_text(s_resume_go, "Resume");
-            lv_label_set_text_fmt(s_resume_sub, "%s \xC2\xB7 %u players \xC2\xB7 turn %u", format_name(lpui_state.format),
-                                  (unsigned)lp_game_players(lpui_state.game), (unsigned)lp_game_turn(lpui_state.game));
+            if (lp_match_on(lpui_state.match)) {
+                lv_label_set_text_fmt(s_resume_sub, "Best of 3 \xC2\xB7 game %u \xC2\xB7 turn %u",
+                                      (unsigned)lp_match_game(lpui_state.match),
+                                      (unsigned)lp_game_turn(lpui_state.game));
+            } else {
+                lv_label_set_text_fmt(s_resume_sub, "%s \xC2\xB7 %u players \xC2\xB7 turn %u",
+                                      format_name(lpui_state.format), (unsigned)lp_game_players(lpui_state.game),
+                                      (unsigned)lp_game_turn(lpui_state.game));
+            }
         }
     } else {
         lv_obj_remove_flag(s_eyebrow, LV_OBJ_FLAG_HIDDEN);
@@ -170,6 +191,9 @@ static void refresh_play(void)
         lv_obj_set_state(s_player_circles[i], LV_STATE_DISABLED, n < min || n > max);
         lv_obj_set_state(s_player_circles[i], LV_STATE_CHECKED, n == s_choice_players);
     }
+    lv_obj_set_y(s_match_card, 248 + shift);
+    lpui_set_flag(s_match_card, LV_OBJ_FLAG_HIDDEN, s_choice_format != LP_FORMAT_STANDARD);
+    lv_obj_set_state(s_match_switch, LV_STATE_CHECKED, lpui_state.settings->match_play);
     lv_obj_set_y(s_start, 332 + shift);
     lv_label_set_text(s_start_label, resume ? "Start new game" : "Start game");
 }
@@ -186,6 +210,14 @@ static void on_format(lv_event_t *e)
 static void on_players(lv_event_t *e)
 {
     s_choice_players = *(const uint8_t *)lv_event_get_user_data(e);
+    refresh_play();
+}
+
+/* Kept in the settings, so the switch remembers the last choice. */
+static void on_match_play(lv_event_t *e)
+{
+    (void)e;
+    lpui_state.settings->match_play = !lpui_state.settings->match_play;
     refresh_play();
 }
 
@@ -248,11 +280,21 @@ static void build_play(lv_obj_t *page)
     s_players_label = add_label_at(page, "Players", 40, 226);
     for (int i = 0; i < LP_MAX_PLAYERS - 1; i++) {
         lv_obj_t *circle = lpui_button(page, UI_BTN_CIRCLE, 64, 64, on_players, &s_players_ctx[i]);
-        lv_obj_set_pos(circle, 40 + i * 76, 248);
+        lv_obj_set_pos(circle, 40 + i * CIRCLE_STEP, 248);
         lv_obj_t *text = lpui_button_text(circle, &lp_font_value_28, "");
         lv_label_set_text_fmt(text, "%u", (unsigned)s_players_ctx[i]);
         s_player_circles[i] = circle;
     }
+
+    /* Standard only: a best-of-three match, right of the player count (Standard locks it to 2). */
+    s_match_card = lpui_button(page, UI_BTN_CARD, 40 + PAGE_W - MATCH_CARD_X, 64, on_match_play, NULL);
+    lv_obj_set_pos(s_match_card, MATCH_CARD_X, 248);
+    lv_obj_t *match_title = lpui_label(s_match_card, &lp_font_bold_16, UI_TEXT, "Best of 3");
+    lv_obj_set_pos(match_title, 12, 11);
+    lv_obj_t *match_sub = lpui_label(s_match_card, &lv_font_montserrat_12, UI_TEXT_2, "Match play");
+    lv_obj_set_pos(match_sub, 12, 33);
+    s_match_switch = lpui_switch(s_match_card, false);
+    lv_obj_align(s_match_switch, LV_ALIGN_RIGHT_MID, -10, 0);
 
     s_start = lpui_button(page, UI_BTN_PRIMARY, PAGE_W, 60, on_start, NULL);
     lv_obj_set_pos(s_start, 40, 332);

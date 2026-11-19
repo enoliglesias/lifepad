@@ -32,7 +32,7 @@ typedef enum {
     ACT_HISTORY,
     ACT_SUM_ROTATE,
     ACT_SUM_LEFT,  /* End game while playing, Main menu after the end */
-    ACT_SUM_RIGHT, /* Back while playing, Rematch after the end */
+    ACT_SUM_RIGHT, /* Back while playing; Rematch, Next game or New match after the end */
     ACT_DETAIL_BACK,
     ACT_DETAIL_LEAVE,
     ACT_CARD_KEEP,
@@ -619,10 +619,25 @@ static void refresh_summary(void)
     const unsigned rounds = lp_game_turn(g);
     lv_label_set_text_fmt(s_sum_head, "%s \xC2\xB7 %u %s \xC2\xB7", lpui_format_duration(s->game_ms, time), rounds,
                           rounds == 1 ? "round" : "rounds");
+    const lp_match_t *match = lpui_state.match;
+    const uint8_t match_winner = lp_match_winner(match);
     if (!s->ended) {
-        lv_label_set_text(s_sum_state, "in progress");
+        if (lp_match_on(match)) {
+            lv_label_set_text_fmt(s_sum_state, "game %u of %u", (unsigned)lp_match_game(match),
+                                  (unsigned)LP_MATCH_GAMES);
+        } else {
+            lv_label_set_text(s_sum_state, "in progress");
+        }
     } else if (s->winner == LP_NO_PLAYER) {
         lv_label_set_text(s_sum_state, "no winner");
+    } else if (match_winner != LP_NO_PLAYER) {
+        lv_label_set_text_fmt(s_sum_state, "%s wins the match %u-%u", lpui_seat_label(match_winner, name),
+                              (unsigned)lp_match_wins(match, match_winner),
+                              (unsigned)lp_match_wins(match, lp_match_opponent(match_winner)));
+    } else if (lp_match_on(match) && s->winner < LP_MATCH_PLAYERS) {
+        lv_label_set_text_fmt(s_sum_state, "%s wins \xC2\xB7 match %u-%u", lpui_seat_label(s->winner, name),
+                              (unsigned)lp_match_wins(match, s->winner),
+                              (unsigned)lp_match_wins(match, lp_match_opponent(s->winner)));
     } else {
         lv_label_set_text_fmt(s_sum_state, "%s wins", lpui_seat_label(s->winner, name));
     }
@@ -664,7 +679,8 @@ static void refresh_summary(void)
                               lpui_format_duration(lp_stats_average_turn_ms(s, g, seat), time));
     }
     lv_label_set_text(s_sum_left_label, s->ended ? "Main menu" : "End game");
-    lv_label_set_text(s_sum_right_label, s->ended ? "Rematch" : "Back");
+    const char *again = !lp_match_on(match) ? "Rematch" : match_winner != LP_NO_PLAYER ? "New match" : "Next game";
+    lv_label_set_text(s_sum_right_label, s->ended ? again : "Back");
 }
 
 static void add_detail_value(int32_t *y, const char *key, const char *value, bool gold)
@@ -778,15 +794,18 @@ void lpui_sheets_reset_game(void)
     s_decided_shown = false;
 }
 
-/* Same game, players and colors from the start, with the current names and a new random first player. */
-static void rematch(void)
+static uint8_t random_seat(void)
+{
+    const uint8_t players = lp_game_players(lpui_state.game);
+    return players > 0 ? (uint8_t)lp_rng_below(&lpui_state.rng, players) : 0;
+}
+
+/* Same game, players and colors from the start, with the current names, and `first` to play. */
+static void play_again(uint8_t first)
 {
     lp_game_t *g = lpui_state.game;
     lp_game_restart(g);
-    const uint8_t players = lp_game_players(g);
-    if (players > 0) {
-        lp_game_set_first_player(g, (uint8_t)lp_rng_below(&lpui_state.rng, players));
-    }
+    lp_game_set_first_player(g, first);
     lp_stats_reset(lpui_state.stats, g);
     lp_history_clear(lpui_state.history);
     lpui_sheets_reset_game();
@@ -795,9 +814,28 @@ static void rematch(void)
     lpui_table_flash(lp_game_active(g));
 }
 
+/* Rematch, or in a match Next game (the score stays and the loser of the game starts, as the one who lost
+ * chooses to play first) or, once someone won the match, New match. */
+static void play_next(void)
+{
+    lp_match_t *match = lpui_state.match;
+    const uint8_t winner = lpui_state.stats->winner;
+    if (lp_match_on(match) && lp_match_winner(match) == LP_NO_PLAYER) {
+        const uint8_t loser = lp_match_opponent(winner);
+        play_again(loser != LP_NO_PLAYER ? loser : random_seat());
+        return;
+    }
+    if (lp_match_on(match)) {
+        lp_match_start(match, true);
+    }
+    play_again(random_seat());
+}
+
 void lpui_sheets_end_game(uint8_t winner)
 {
-    lp_stats_end(lpui_state.stats, lpui_state.game, lpui_state.settings, winner);
+    if (lp_stats_end(lpui_state.stats, lpui_state.game, lpui_state.settings, winner)) {
+        lp_match_record_win(lpui_state.match, winner);
+    }
     lpui_table_reset_tallies();
     lpui_sheet_open_summary();
 }
@@ -820,7 +858,7 @@ static void on_summary_action(lv_event_t *e)
         break;
     case ACT_SUM_RIGHT:
         if (ended) {
-            rematch();
+            play_next();
         } else {
             lpui_sheet_open_game();
         }
@@ -989,4 +1027,5 @@ void lpui_sheets_create(void)
     build_winner_card();
     lpui_history_sheets_create();
     lpui_leave_sheet_create();
+    lpui_match_sheet_create();
 }

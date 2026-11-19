@@ -179,6 +179,14 @@ void lpui_sheet_open_leave(uint8_t seat, int32_t rotation, bool from_detail);
 /* Takes back a first tap on Won the game; lpui_sheets_close calls it. */
 void lpui_leave_sheet_disarm(void);
 
+/* lpui_match.c: the match sheet, for a player of a best-of-three match while the game runs; it faces that
+ * player. */
+void lpui_match_sheet_create(void);
+void lpui_sheet_open_match(uint8_t seat);
+/* A 14 px circle for one game to win, and its look: a ring in `ring` at `ring_opa` until won, the accent after. */
+lv_obj_t *lpui_match_dot(lv_obj_t *parent);
+void lpui_match_dot_set(lv_obj_t *dot, bool won, uint32_t ring, lv_opa_t ring_opa);
+
 /* lpui_settings.c */
 void lpui_settings_create(void);
 lv_obj_t *lpui_settings_screen(lpui_settings_screen_t screen);

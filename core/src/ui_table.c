@@ -17,6 +17,8 @@
 #define CHIP_OPA 64
 #define PULSE_OPA 140
 #define TAX_PULSE_MS 250
+/* The ring of a game not won yet, white at 60 % on the chip. */
+#define MATCH_RING_OPA 153
 /* Small enough that neighbouring chips (CHIP_GAP apart) never share a touch area. */
 #define CHIP_EXT_CLICK 3
 #define CLOCK_TICK_MS 1000
@@ -56,6 +58,8 @@ typedef struct {
     lv_obj_t *name_crown;   /* crown setting "Name" */
     lv_obj_t *corner_crown; /* crown setting "Corner" */
     lv_obj_t *chip_crown;   /* crown setting "Chip" */
+    lv_obj_t *match_chip;
+    lv_obj_t *match_dots[LP_MATCH_WINS];
     lv_obj_t *tax_chip;
     lv_obj_t *tax_label;
     lv_obj_t *poison_chip;
@@ -343,6 +347,11 @@ static void on_chips(lv_event_t *e)
     lpui_sheet_open_counters(*(const uint8_t *)lv_event_get_user_data(e));
 }
 
+static void on_match_chip(lv_event_t *e)
+{
+    lpui_sheet_open_match(*(const uint8_t *)lv_event_get_user_data(e));
+}
+
 /* Pulse step `v` (LV_OPA_COVER at the start, 0 at the end): the chip's fill blends from the accent at
  * PULSE_OPA back to its own black at CHIP_OPA, so the end matches the resting chip exactly. */
 static void set_pulse(void *obj, int32_t v)
@@ -375,9 +384,7 @@ static void on_pick(lv_event_t *e)
     const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
     s_picking = false;
     if (s_pick_mode == UI_PICK_WINNER) {
-        lp_stats_end(lpui_state.stats, game(), lpui_state.settings, seat);
-        lpui_table_reset_tallies();
-        lpui_sheet_open_summary();
+        lpui_sheets_end_game(seat);
         return;
     }
     lp_game_toggle_monarch(game(), seat);
@@ -574,6 +581,17 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     lv_obj_add_flag(chips, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     lv_obj_align(chips, LV_ALIGN_BOTTOM_MID, 0, p->kind == KIND_TALL ? -14 : -12);
 
+    /* Best of three: one circle per game to win, first in the row. */
+    p->match_chip = add_pill(chips, CHIP_H, CHIP_OPA);
+    lv_obj_set_style_pad_hor(p->match_chip, 10, 0);
+    lv_obj_set_style_pad_column(p->match_chip, 5, 0);
+    lv_obj_add_flag(p->match_chip, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(p->match_chip, CHIP_EXT_CLICK);
+    lv_obj_add_event_cb(p->match_chip, on_match_chip, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
+    for (uint8_t i = 0; i < LP_MATCH_WINS; i++) {
+        p->match_dots[i] = lpui_match_dot(p->match_chip);
+    }
+
     p->tax_chip = add_pill(chips, CHIP_H, CHIP_OPA);
     lv_obj_set_style_pad_hor(p->tax_chip, 10, 0);
     lv_obj_set_style_pad_column(p->tax_chip, 5, 0);
@@ -750,6 +768,13 @@ static void refresh_panel(table_t *t, uint8_t seat)
     lpui_set_flag(p->poison_chip, LV_OBJ_FLAG_CLICKABLE, !ended());
     lpui_set_flag(p->damage_chip, LV_OBJ_FLAG_CLICKABLE, !ended());
     lpui_set_flag(p->out, LV_OBJ_FLAG_CLICKABLE, !ended());
+
+    const bool match = lp_match_on(lpui_state.match) && seat < LP_MATCH_PLAYERS;
+    lpui_set_flag(p->match_chip, LV_OBJ_FLAG_HIDDEN, !match);
+    lpui_set_flag(p->match_chip, LV_OBJ_FLAG_CLICKABLE, !ended());
+    for (uint8_t i = 0; i < LP_MATCH_WINS; i++) {
+        lpui_match_dot_set(p->match_dots[i], lp_match_wins(lpui_state.match, seat) > i, UI_TEXT, MATCH_RING_OPA);
+    }
 
     const bool commander = lpui_state.format == LP_FORMAT_COMMANDER;
     lpui_set_flag(p->tax_chip, LV_OBJ_FLAG_HIDDEN, !commander || !rule(LP_RULE_COMMANDER_TAX));
