@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "lifepad/battery.h"
 #include "lifepad/game.h"
 #include "lifepad/save.h"
 #include "lifepad/settings.h"
@@ -27,6 +28,13 @@ typedef struct {
      * not block (on the board, hand the bytes to another task), and `save` is valid only during the
      * call, so copy it. On false the UI tries again 3 s later. May be NULL. */
     bool (*save)(const lp_save_t *save);
+    /* Fills `battery` with the last battery reading and returns true, or returns false when there is no
+     * reading or the last one is stale (the UI then shows no battery); a reading with `present` false means
+     * the charger answered but sees no battery. Called from LVGL context at startup and every 5 s: it must
+     * not block or take the LVGL lock, only copy the last reading (on the board, a task polls the charger;
+     * copy its reading atomically, it may be written from another core). `battery` may be left untouched on
+     * false. May be NULL. */
+    bool (*read_battery)(lp_battery_t *battery);
 } lp_ui_platform_t;
 
 /* Builds every screen once on the active LVGL display and shows the main menu. Call it once, after

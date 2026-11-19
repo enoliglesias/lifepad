@@ -125,6 +125,7 @@ static const seat_rect_t k_seats[TABLE_SIZES][LP_LAYOUT_COUNT][LP_MAX_PLAYERS] =
 #undef B
 
 static table_t s_tables[TABLE_SIZES][LP_LAYOUT_COUNT];
+_Static_assert(TABLE_SIZES * LP_LAYOUT_COUNT == LPUI_TABLE_COUNT, "other modules size per-table pools by LPUI_TABLE_COUNT");
 static table_t *s_active;
 static lv_timer_t *s_remind_timer;
 
@@ -767,6 +768,7 @@ static void build_table(table_t *t, uint8_t players, lp_layout_t layout)
     t->hub_value = lpui_label(hub, &lp_font_value_28, UI_TEXT, "");
     t->hub_clock = lpui_label(hub, &lp_font_bold_14, UI_ACCENT, "");
     t->hub_trophy = lpui_image(hub, &lp_icon_trophy_24, UI_ACCENT);
+    lpui_battery_badge(hub);
 }
 
 /* ---------- Refresh ---------- */

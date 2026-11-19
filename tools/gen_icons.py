@@ -147,6 +147,16 @@ def history_icon(c):
     c.line([(12, 8), (12, 12), (15, 14)], width=2)
 
 
+def battery_icon(c):
+    # Outline and nub only: the UI draws the fill as a box as wide as the level.
+    c.rect(1, 1, 21, 12, radius=3, width=2)
+    c.rect(23, 4.5, 2.5, 5, radius=1)
+
+
+def bolt_icon(c):
+    c.polygon([(6.5, 0), (0.5, 8), (4.5, 8), (3.5, 14), (9.5, 5.5), (5.5, 5.5)])
+
+
 # ---------- Dice ----------
 # Facets per die in a 100x100 box; the first is the front face, which carries the number (its
 # position is mirrored in ui_tools.c). The d4 and d6 are seen from above a corner, the others face-on.
@@ -323,6 +333,8 @@ ICONS = [
     ("lp_icon_summary_24", summary_icon, 24, 24, 24, 24),
     ("lp_icon_drain_24", drain_icon, 24, 24, 24, 24),
     ("lp_icon_history_24", history_icon, 24, 24, 24, 24),
+    ("lp_icon_battery_26", battery_icon, 26, 14, 26, 14),
+    ("lp_icon_bolt_14", bolt_icon, 10, 14, 10, 14),
     ("lp_coin_beads", coin_beads, 180, 180, 180, 180),
     ("lp_mana_b_88", mana(MANA_B), 88, 88, 32, 32),
     ("lp_mana_w_88", mana(MANA_W), 88, 88, 32, 32),

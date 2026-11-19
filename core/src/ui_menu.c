@@ -470,6 +470,12 @@ void lpui_menu_create(void)
         add_hints(pages[i], i);
     }
 
+    /* On the menu screen, not a page, so it stays still while the pages scroll; on the eyebrow line. */
+    lv_obj_t *battery = lpui_battery_indicator(s_screen);
+    if (battery != NULL) {
+        lv_obj_align(battery, LV_ALIGN_TOP_RIGHT, -40, 38);
+    }
+
     lv_obj_t *dots = lpui_box(s_screen, 6, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(dots, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(dots, 8, 0);

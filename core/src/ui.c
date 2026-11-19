@@ -257,6 +257,7 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
     lpui_tables_create();
     lpui_settings_create();
     lpui_sheets_create();
+    lpui_battery_start();
 
     s_sleep_overlay = lpui_box(lv_layer_sys(), LP_SCREEN_W, LP_SCREEN_H);
     lpui_fill(s_sleep_overlay, 0x000000, LV_OPA_COVER, 0);

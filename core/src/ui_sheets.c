@@ -333,6 +333,11 @@ static void build_game_sheet(void)
     lv_obj_t *rotate = lpui_button(s_game_sheet, UI_BTN_TILE, 48, 48, on_action, &s_action_ctx[ACT_ROTATE]);
     lv_obj_set_pos(rotate, GAME_SHEET - 20 - 48, 16);
     lpui_button_text(rotate, &lv_font_montserrat_18, LV_SYMBOL_REFRESH);
+    /* Left of the rotate button, centered on it, so it turns with the menu. */
+    lv_obj_t *battery = lpui_battery_indicator(s_game_sheet);
+    if (battery != NULL) {
+        lv_obj_align(battery, LV_ALIGN_TOP_RIGHT, -(20 + 48 + 14), 31);
+    }
 
     lv_obj_t *turn = lpui_label(s_game_sheet, &lp_font_bold_16, UI_TEXT, "Turn");
     lv_obj_set_pos(turn, 20, 94);

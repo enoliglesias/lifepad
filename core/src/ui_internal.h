@@ -17,6 +17,8 @@
 #include "lvgl.h"
 
 #define UI_VERSION "0.1.0"
+/* The table screens built at startup: one per player count (2-4) and layout. */
+#define LPUI_TABLE_COUNT ((LP_MAX_PLAYERS - 1) * LP_LAYOUT_COUNT)
 
 /* Color tokens from the ui-design skill. */
 #define UI_BG 0x0c0d10
@@ -193,5 +195,15 @@ void lpui_match_dot_set(lv_obj_t *dot, bool won, uint32_t ring, lv_opa_t ring_op
 void lpui_settings_create(void);
 lv_obj_t *lpui_settings_screen(lpui_settings_screen_t screen);
 void lpui_settings_refresh(lpui_settings_screen_t screen);
+
+/* lpui_battery.c: indicators only, refreshed together from one reading. Build them first, then call
+ * lpui_battery_start. */
+/* The percentage and battery (with a bolt on external power), hidden without a reading; position it with
+ * lv_obj_align, which keeps its right edge as the text changes width. NULL when the pool is full. */
+lv_obj_t *lpui_battery_indicator(lv_obj_t *parent);
+/* The low-battery badge, floating over the bottom edge of `hub`; a tap on it reaches the hub. */
+void lpui_battery_badge(lv_obj_t *hub);
+/* Reads the battery now and every 5 s, and redraws the indicators when the reading changed. */
+void lpui_battery_start(void);
 
 #endif
