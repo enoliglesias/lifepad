@@ -145,7 +145,20 @@ Commander pods of five happen. On a 480x480 screen the panels get small; a hexag
 Each player with their own small screen, synced over ESP-NOW or Wi-Fi, with the big one as the table view. A different product, really; listed for completeness.
 
 ### 26. Sound (M)
-The board has a buzzer, switched by `BEE_EN` on the TCA9554 I/O expander (Waveshare wiki): a short click on taps and a chime for lethal or reminders, with a setting to turn it off (off by default at quiet tables). Haptics would need extra hardware.
+The board has a buzzer, switched by `BEE_EN` on the TCA9554 I/O expander (Waveshare wiki). Most likely an active buzzer: one fixed tone, no volume and no melodies, so sounds are on/off patterns (short, long, double, triple beeps). Check the Rev4.0 schematic. Each beep is two expander writes timed by an `lv_timer`, on the I2C bus shared with touch, so beeps stay short and rare. Haptics would need extra hardware.
+
+Where it helps, most useful first:
+1. **Timers**: a beep when a turn runs past a set time; for the round timer (17), warnings before the end of the round and at its end. The most useful one: it tells people what happens while nobody looks at the screen.
+2. **Reminders**: a short beep with the Monarch's "Draw a card" banner and the later reminders (11, Initiative), which are easy to miss.
+3. **Players out and the end of the game**: one pattern when a player goes out (life 0, 10 poison, 21 commander damage), another with the winner card.
+4. **Low battery**: one beep when the level becomes low, not repeated while it stays low.
+5. **Tools**: a tick when the dice land or the coin falls, a beep with the First player flash.
+6. **A click on every life tap**: least advisable, since it tires a table of four quickly and adds an expander write per tap; at most a separate option.
+
+How:
+- A **Sounds** setting: **Off** (default, for quiet tables), **Alerts** (timers, reminders, players out, end of the game, low battery) and **All** (also dice, coin and First player).
+- Silent while the screen sleeps, except perhaps the low-battery beep.
+- A non-blocking `beep(pattern)` hook in `lp_ui_platform_t`, like `read_battery`; the simulator plays an SDL sound or logs it. Which event gives which pattern lives in `core/`, with tests.
 
 ### 27. Accessibility (S/M)
 - Seat initials or patterns in addition to colors, for color-blind players (the damage dots rely on color alone today).
