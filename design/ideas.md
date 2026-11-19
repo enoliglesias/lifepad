@@ -136,13 +136,17 @@ LVGL ships a QR code widget. Encode the game summary (names, winner, turns, time
 ### 23. Five or six players (L)
 Commander pods of five happen. On a 480x480 screen the panels get small; a hexagon-like layout with smaller life fonts could work for 5. Sketch first; it may not be worth it.
 
-### 24. Wi-Fi: OTA updates, export and a companion page (L)
-- OTA updates so the device can be improved without a cable (an update from a microSD card, 29, needs no Wi-Fi).
-- A small web page served by the device (stats, records, settings, names typed on a phone keyboard).
-- Keep it optional and off by default; it adds attack surface and power use.
+### 24. Wi-Fi: companion page, updates and export (L)
+The ESP32-S3 has 2.4 GHz Wi-Fi (and Bluetooth LE, see 30).
+- **Companion page, no router needed** (the most useful): the device starts its own access point and shows a QR code (LVGL's QR widget) holding the network, a random password and the page's address. Scan it and the phone opens a small web page served by the device: type the saved names on the phone keyboard instead of the 8-letter one, change settings, see the playgroup records (19) and download the game archive as CSV (29).
+- **Firmware update** by uploading the `.bin` on that page: no cable, card or server (an update from a microSD card, 29, needs no Wi-Fi either).
+- **Real time over SNTP** when joined to a home network, to date archived games; the board's RTC (with its own cell) keeps it otherwise.
+- **Streaming overlay**: a page with the live life totals, usable as a browser source in OBS. Niche, but it shows well.
+- Off by default; turned on from Settings only while the page is in use, and off again after a few idle minutes: it costs about 50-100 KB of internal RAM and a lot of battery, and adds attack surface (random password per session, nothing open unless asked).
+- Board risk to test early: Wi-Fi traffic next to an RGB panel fed from PSRAM can make the image flicker or drift on the ESP32-S3; the mitigations in `firmware/README.md` for flash writes (bounce buffers, XIP from PSRAM) apply. Wi-Fi and BLE together are possible but add memory: start with one.
 
 ### 25. Several pads in sync (L)
-Each player with their own small screen, synced over ESP-NOW or Wi-Fi, with the big one as the table view. A different product, really; listed for completeness.
+Each player with their own small screen, synced over ESP-NOW (radio between boards, no router) or Wi-Fi, with the big one as the table view. A different product, really; listed for completeness.
 
 ### 26. Sound (M)
 The board has a buzzer, switched by `BEE_EN` on the TCA9554 I/O expander (Waveshare wiki). Most likely an active buzzer: one fixed tone, no volume and no melodies, so sounds are on/off patterns (short, long, double, triple beeps). Check the Rev4.0 schematic. Each beep is two expander writes timed by an `lv_timer`, on the I2C bus shared with touch, so beeps stay short and rare. Haptics would need extra hardware.
@@ -175,6 +179,10 @@ The board has a microSD slot. Everything that uses it is optional: with no card 
 - **Development**: device screenshots with `lv_snapshot` (to compare the board with `design/mockups.html`) and logs of LVGL memory and frame times over long games.
 - Own pictures per player (avatars) at most; never card art (see the non-goals).
 - Board notes: the card's chip select is `SD_CS` on the TCA9554 expander (EXIO3), not a GPIO, so SPI mode needs that line driven by hand; try the vendor demo first. Card writes can take hundreds of ms, so they go to a separate task, like NVS saves.
+
+### 30. Bluetooth LE remote for End turn (M)
+A cheap BLE button or presentation clicker on the table acts as **End turn** for the active player, so nobody reaches across the table to the pad; a long press could open the game menu. The ESP32-S3 has Bluetooth LE 5 only (no Classic, so no audio or old gamepads) and would act as a BLE HID host (NimBLE), paired from Settings.
+- Also possible, less useful: a BLE keyboard for typing names (the Wi-Fi page, 24, is handier), or Web Bluetooth from Chrome instead of the Wi-Fi page (not in Safari on iPhone).
 
 ---
 
