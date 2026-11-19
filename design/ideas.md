@@ -113,7 +113,7 @@ A pre-game step after "First player": each player taps their panel to count mull
 
 ### 19. Playgroup records (M)
 The saved names make a small league possible:
-- Keep the last N finished games (e.g. 20 summaries of about 40 bytes each in NVS).
+- Keep the last N finished games (e.g. 20 summaries of about 40 bytes each in NVS), or every game when a microSD card is in (29).
 - Per-name records: games, wins, win rate, average turn time, longest game, most common way out.
 - A "Records" page in the main menu.
 
@@ -137,15 +137,15 @@ LVGL ships a QR code widget. Encode the game summary (names, winner, turns, time
 Commander pods of five happen. On a 480x480 screen the panels get small; a hexagon-like layout with smaller life fonts could work for 5. Sketch first; it may not be worth it.
 
 ### 24. Wi-Fi: OTA updates, export and a companion page (L)
-- OTA updates so the device can be improved without a cable.
+- OTA updates so the device can be improved without a cable (an update from a microSD card, 29, needs no Wi-Fi).
 - A small web page served by the device (stats, records, settings, names typed on a phone keyboard).
 - Keep it optional and off by default; it adds attack surface and power use.
 
 ### 25. Several pads in sync (L)
 Each player with their own small screen, synced over ESP-NOW or Wi-Fi, with the big one as the table view. A different product, really; listed for completeness.
 
-### 26. Sound or haptics (L, hardware-dependent)
-A click on taps and a chime for lethal or reminders, only if the board has a buzzer or speaker (check the schematic; otherwise it needs extra hardware).
+### 26. Sound (M)
+The board has a buzzer, switched by `BEE_EN` on the TCA9554 I/O expander (Waveshare wiki): a short click on taps and a chime for lethal or reminders, with a setting to turn it off (off by default at quiet tables). Haptics would need extra hardware.
 
 ### 27. Accessibility (S/M)
 - Seat initials or patterns in addition to colors, for color-blind players (the damage dots rely on color alone today).
@@ -153,6 +153,15 @@ A click on taps and a chime for lethal or reminders, only if the board has a buz
 
 ### 28. Hidden roles (Treachery-style formats) (M)
 Deal secret roles (Leader, Guardian, Assassin, Traitor) and let each player peek at theirs by holding their panel while the others look away. Fun at casual tables, niche elsewhere.
+
+### 29. microSD card (M)
+The board has a microSD slot. Everything that uses it is optional: with no card the app works as today and hides those features.
+- **Game archive**: every finished game appended as one CSV or JSON line (date, format, players, winner, length, turns, how each player went out). It lifts the size limit of the playgroup records (19) and doubles as an export: open the file on a computer.
+- **Backup of settings and saved names**: export and import them to a file, so a firmware update that changes `LP_SAVE_VERSION` does not lose them.
+- **Firmware update from the card**: drop the `.bin` on it and the device offers to update at boot.
+- **Development**: device screenshots with `lv_snapshot` (to compare the board with `design/mockups.html`) and logs of LVGL memory and frame times over long games.
+- Own pictures per player (avatars) at most; never card art (see the non-goals).
+- Board notes: the card's chip select is `SD_CS` on the TCA9554 expander (EXIO3), not a GPIO, so SPI mode needs that line driven by hand; try the vendor demo first. Card writes can take hundreds of ms, so they go to a separate task, like NVS saves.
 
 ---
 
@@ -168,4 +177,4 @@ Deal secret roles (Leader, Guardian, Assassin, Traitor) and let each player peek
 2. Format presets (8): small, and it covers most real tables.
 3. "This turn" figures (9) and reminders (11): cheap, and unique to Lifepad.
 4. Partner commanders (4), Initiative (10).
-5. The round timer (17) for 1v1 players; playgroup records (19) for Commander groups.
+5. The round timer (17) for 1v1 players; playgroup records (19) for Commander groups, with the microSD game archive and backup (29) once the board is running.
