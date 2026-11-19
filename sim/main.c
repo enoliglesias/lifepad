@@ -2,6 +2,8 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 #ifdef _WIN32
@@ -70,6 +72,31 @@ static bool save_state(const lp_save_t *save)
     return true;
 }
 
+/* The computer's own battery, if it has one. LIFEPAD_BATTERY replaces it to show any state: a whole percent
+ * from 0 to 100 with a trailing "+" for external power ("12", "47+"; a leading sign, as in "+47", is just
+ * the number's sign), or anything else (such as "none") for no battery. */
+static bool read_battery(lp_battery_t *battery)
+{
+    const char *forced = SDL_getenv("LIFEPAD_BATTERY");
+    if (forced != NULL) {
+        char *end = NULL;
+        const long percent = strtol(forced, &end, 10);
+        if (end == forced || percent < 0 || percent > 100 || (*end != '\0' && strcmp(end, "+") != 0)) {
+            return false;
+        }
+        *battery = (lp_battery_t){.present = true, .external_power = *end == '+', .percent = (uint8_t)percent};
+        return true;
+    }
+    int percent = -1;
+    const SDL_PowerState state = SDL_GetPowerInfo(NULL, &percent);
+    const bool known = state == SDL_POWERSTATE_ON_BATTERY || state == SDL_POWERSTATE_CHARGING || state == SDL_POWERSTATE_CHARGED;
+    if (!known || percent < 0 || percent > 100) {
+        return false;
+    }
+    *battery = (lp_battery_t){.present = true, .external_power = state != SDL_POWERSTATE_ON_BATTERY, .percent = (uint8_t)percent};
+    return true;
+}
+
 int main(void)
 {
     lv_init();
@@ -94,6 +121,7 @@ int main(void)
         .set_backlight = set_backlight,
         .load = load_state,
         .save = save_state,
+        .read_battery = read_battery,
     };
     lp_settings_defaults(&settings);
     if (!lp_ui_create(&game, &settings, &platform, (uint32_t)time(NULL) ^ SDL_GetTicks())) {
