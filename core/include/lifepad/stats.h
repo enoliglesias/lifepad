@@ -65,6 +65,11 @@ void lp_stats_update_out(lp_stats_t *stats, const lp_game_t *game);
  * a game that already ended. */
 bool lp_stats_end(lp_stats_t *stats, const lp_game_t *game, const lp_settings_t *settings, uint8_t winner);
 
+/* Fixes the winner of an ended game, for a wrong pick; the names and times it kept stay. Returns false (nothing
+ * changed) for NULL arguments, a game that has not ended or ended with no winner (not a wrong pick), a player
+ * not in the game, or the current winner. */
+bool lp_stats_set_winner(lp_stats_t *stats, const lp_game_t *game, uint8_t winner);
+
 /* The name a finished game kept for `seat`, or "" for the default ("Player N"), while the game runs, for
  * NULL or for an invalid seat. Never NULL. */
 const char *lp_stats_name(const lp_stats_t *stats, uint8_t seat);

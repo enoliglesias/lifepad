@@ -63,6 +63,17 @@ bool lp_match_set_wins(lp_match_t *match, uint8_t player, uint8_t wins)
     return true;
 }
 
+bool lp_match_move_win(lp_match_t *match, uint8_t from, uint8_t to)
+{
+    if (!is_on(match) || !is_player(from) || !is_player(to) || from == to || match->wins[from] == 0 ||
+        match->wins[to] >= LP_MATCH_WINS) {
+        return false;
+    }
+    match->wins[from]--;
+    match->wins[to]++;
+    return true;
+}
+
 uint8_t lp_match_played(const lp_match_t *match)
 {
     if (!is_on(match)) {

@@ -485,6 +485,48 @@ static void coming_back_clears_or_records_the_reason_again(void)
     CHECK(s.out_round[2] == 5);
 }
 
+static void the_winner_of_an_ended_game_can_be_fixed(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    lp_settings_t settings;
+    lp_settings_defaults(&settings);
+    lp_settings_set_name(&settings, 0, "ANA");
+    lp_settings_set_seat_name(&settings, 1, 0);
+    start(&g, &s, 3, 20);
+    lp_stats_tick(&s, &g, 5000);
+    CHECK(!lp_stats_set_winner(&s, &g, 1)); /* still running */
+    CHECK(lp_stats_end(&s, &g, &settings, 0));
+    const uint32_t time = lp_stats_turn_ms(&s, &g, 0);
+    const uint16_t turns = lp_stats_turns(&s, &g, 0);
+
+    CHECK(lp_stats_set_winner(&s, &g, 2));
+    CHECK(s.winner == 2);
+    CHECK(s.ended);
+    CHECK(strcmp(lp_stats_name(&s, 1), "ANA") == 0);
+    CHECK(lp_stats_turn_ms(&s, &g, 0) == time);
+    CHECK(lp_stats_turns(&s, &g, 0) == turns);
+    CHECK(lp_stats_set_winner(&s, &g, 0)); /* and back */
+    CHECK(s.winner == 0);
+
+    CHECK(!lp_stats_set_winner(&s, &g, 0)); /* already the winner */
+    CHECK(!lp_stats_set_winner(&s, &g, 3)); /* not in the game */
+    CHECK(!lp_stats_set_winner(&s, &g, LP_NO_PLAYER));
+    CHECK(!lp_stats_set_winner(NULL, &g, 1));
+    CHECK(!lp_stats_set_winner(&s, NULL, 1));
+    CHECK(s.winner == 0);
+}
+
+static void a_game_ended_without_a_winner_gets_none_later(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    start(&g, &s, 2, 20);
+    CHECK(lp_stats_end(&s, &g, &k_settings, LP_NO_PLAYER));
+    CHECK(!lp_stats_set_winner(&s, &g, 1));
+    CHECK(s.winner == LP_NO_PLAYER);
+}
+
 int main(void)
 {
     lp_settings_defaults(&k_settings);
@@ -515,6 +557,8 @@ int main(void)
     leaving_records_its_reason();
     null_arguments_are_rejected();
     coming_back_clears_or_records_the_reason_again();
+    the_winner_of_an_ended_game_can_be_fixed();
+    a_game_ended_without_a_winner_gets_none_later();
     puts("stats tests passed");
     return 0;
 }

@@ -160,6 +160,16 @@ bool lp_stats_end(lp_stats_t *stats, const lp_game_t *game, const lp_settings_t 
     return true;
 }
 
+bool lp_stats_set_winner(lp_stats_t *stats, const lp_game_t *game, uint8_t winner)
+{
+    if (stats == NULL || !is_ended(stats) || stats->winner == LP_NO_PLAYER || !is_player(game, winner) ||
+        stats->winner == winner) {
+        return false;
+    }
+    stats->winner = winner;
+    return true;
+}
+
 /* Whether the turn in progress belongs to `player` and still counts. */
 static bool running_for(const lp_stats_t *stats, const lp_game_t *game, uint8_t player)
 {

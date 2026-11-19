@@ -38,6 +38,11 @@ bool lp_match_record_win(lp_match_t *match, uint8_t winner);
  * changed) for NULL, with no match, for an invalid player, or for `wins` of LP_MATCH_WINS or more. */
 bool lp_match_set_wins(lp_match_t *match, uint8_t player, uint8_t wins);
 
+/* Moves one game won from `from` to `to`, when the winner of the game just played is fixed. Returns false
+ * (nothing changed) for NULL, with no match, for invalid or equal players, when `from` has no win, or when
+ * `to` already won the match. */
+bool lp_match_move_win(lp_match_t *match, uint8_t from, uint8_t to);
+
 /* The player who won LP_MATCH_WINS games, or LP_NO_PLAYER (also with no match or for NULL). */
 uint8_t lp_match_winner(const lp_match_t *match);
 
