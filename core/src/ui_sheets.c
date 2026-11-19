@@ -35,6 +35,7 @@ typedef enum {
     ACT_SUM_RIGHT, /* Back while playing; Rematch, Next game or New match after the end */
     ACT_DETAIL_BACK,
     ACT_DETAIL_LEAVE,
+    ACT_DETAIL_WINNER,
     ACT_CARD_KEEP,
     ACT_CARD_END,
     ACT_COUNT
@@ -96,6 +97,7 @@ static lv_obj_t *s_detail_title;
 static detail_row_t s_detail_rows[DETAIL_ROWS];
 static lv_obj_t *s_detail_back;
 static lv_obj_t *s_detail_leave;
+static lv_obj_t *s_detail_winner;
 static uint8_t s_detail_count;
 static uint8_t s_detail_seat;
 
@@ -737,11 +739,14 @@ static void refresh_detail(void)
     for (uint8_t i = s_detail_count; i < DETAIL_ROWS; i++) {
         lv_obj_add_flag(s_detail_rows[i].row, LV_OBJ_FLAG_HIDDEN);
     }
-    /* Leave game while the game runs and the player is still in; Back takes the whole row otherwise. */
+    /* Leave game while the game runs and the player is still in, Make winner after the end for anyone but the
+     * winner; Back takes the whole row otherwise. */
     const bool can_leave = !s->ended && !lp_game_is_out(g, seat);
+    const bool can_win = s->ended && s->winner != LP_NO_PLAYER && s->winner != seat;
     lpui_set_flag(s_detail_leave, LV_OBJ_FLAG_HIDDEN, !can_leave);
-    lv_obj_set_x(s_detail_back, can_leave ? 234 : 20);
-    lv_obj_set_width(s_detail_back, can_leave ? 202 : COUNTERS_SHEET - 40);
+    lpui_set_flag(s_detail_winner, LV_OBJ_FLAG_HIDDEN, !can_win);
+    lv_obj_set_x(s_detail_back, can_leave || can_win ? 234 : 20);
+    lv_obj_set_width(s_detail_back, can_leave || can_win ? 202 : COUNTERS_SHEET - 40);
 }
 
 void lpui_sheet_open_summary(void)
@@ -840,6 +845,27 @@ void lpui_sheets_end_game(uint8_t winner)
     lpui_sheet_open_summary();
 }
 
+/* A wrong winner pick: the game, and in a match the game won, go to `seat`. All or nothing, so the score and
+ * the winner never disagree: a move the match refuses (a blob whose winner has no win recorded) changes
+ * nothing, and a refused winner takes the move back. */
+static void make_winner(uint8_t seat)
+{
+    lp_match_t *match = lpui_state.match;
+    const uint8_t was = lpui_state.stats->winner;
+    const bool in_match = lp_match_on(match);
+    if (in_match && !lp_match_move_win(match, was, seat)) {
+        return;
+    }
+    if (!lp_stats_set_winner(lpui_state.stats, lpui_state.game, seat)) {
+        if (in_match) {
+            lp_match_move_win(match, seat, was);
+        }
+        return;
+    }
+    lpui_table_refresh();
+    lpui_sheet_open_summary();
+}
+
 static void on_summary_action(lv_event_t *e)
 {
     const bool ended = lpui_state.stats->ended;
@@ -868,6 +894,9 @@ static void on_summary_action(lv_event_t *e)
         break;
     case ACT_DETAIL_LEAVE:
         lpui_sheet_open_leave(s_detail_seat, s_sum_rotation, true);
+        break;
+    case ACT_DETAIL_WINNER:
+        make_winner(s_detail_seat);
         break;
     case ACT_CARD_KEEP:
         lpui_sheets_close();
@@ -982,6 +1011,9 @@ static void build_detail_sheet(void)
     s_detail_leave = add_sheet_button(s_detail_sheet, UI_BTN_SECONDARY, 20, COUNTERS_SHEET - 76, 202, ACT_DETAIL_LEAVE,
                                       &label);
     lv_label_set_text(label, "Leave game");
+    s_detail_winner = add_sheet_button(s_detail_sheet, UI_BTN_SECONDARY, 20, COUNTERS_SHEET - 76, 202,
+                                       ACT_DETAIL_WINNER, &label);
+    lv_label_set_text(label, "Make winner");
     s_detail_back = add_sheet_button(s_detail_sheet, UI_BTN_PRIMARY, 20, COUNTERS_SHEET - 76, COUNTERS_SHEET - 40,
                                      ACT_DETAIL_BACK, &label);
     lv_label_set_text(label, "Back");
