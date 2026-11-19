@@ -11,7 +11,7 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
 
 - **`architecture/`**
   - [`system-context.md`](architecture/system-context.md): C4 context and containers, repository layout, dependencies, build targets, tests.
-  - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager, the six tables, player panels (out overlay, names, the Monarch's crown and draw reminder), hub and turn timer, sheets (game menu, counters, summary, player detail, leave, match, history, drain, winner card), tools, settings (saved names and keyboard), dim and sleep, loading and saving.
+  - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager, the six tables, player panels (out overlay, names, the Monarch's crown and draw reminder), hub and turn timer, sheets (game menu, counters, summary, player detail, leave, match, history, drain, winner card), tools, settings (saved names and keyboard), battery indicators, dim and sleep, loading and saving.
 - **`domain/`**
   - [`game-state.md`](domain/game-state.md): `lp_game_t`: life, turns, the Monarch, poison and commander damage, players out of the game, validation, and formats (Standard, Commander).
   - [`settings.md`](domain/settings.md): `lp_settings_t`: seat colors and names, layouts, rules, Monarch crown placement, hold step, brightness and sleep.
@@ -20,6 +20,7 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
   - [`match.md`](domain/match.md): `lp_match_t`: the score of a best-of-three match (Standard 1v1).
   - [`persistence.md`](domain/persistence.md): the save blob, its validation, and when the UI loads and saves it.
   - [`randomness.md`](domain/randomness.md): the seeded generator, dice and coin.
+  - [`battery.md`](domain/battery.md): `lp_battery_t`: the battery reading from the host and what the screens show (hidden, normal, charging, low).
 - **`adr/`**
   - [`0001-use-c-and-lvgl.md`](adr/0001-use-c-and-lvgl.md)
   - [`0002-hardware-independent-core.md`](adr/0002-hardware-independent-core.md)

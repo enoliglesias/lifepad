@@ -133,6 +133,16 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 @keyframes roll { 0% { transform: rotate(0) scale(1); } 30% { transform: rotate(260deg) scale(.8); } 70% { transform: rotate(610deg) scale(1.08); } 100% { transform: rotate(720deg) scale(1); } }
 .stage .total { position: absolute; top: 8px; right: 10px; font-size: 12px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border-radius: 12px; padding: 4px 10px; }
 .stage .total b { color: var(--text); font-size: 15px; }
+/* Battery */
+.batt { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--text-2); }
+.batt svg { display: block; }
+.batt.low { color: var(--loss); }
+.batt.charging { color: var(--gain); }
+.batt-menu { position: absolute; top: 38px; right: 40px; z-index: 4; }
+.batt-badge { position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); width: 40px; height: 22px; justify-content: center; border-radius: 11px; background: var(--surface); border: 2px solid var(--loss); display: flex; align-items: center; color: var(--loss); }
+.batt-states { display: grid; gap: 10px; margin-top: 6px; }
+.batt-states .rowi { cursor: default; }
+
 /* Dice and coin */
 .dice-row.v2 .die { display: flex; flex-direction: column; gap: 1px; font-size: 12px; padding-top: 2px; }
 .dice-row.v2 .die svg { display: block; }
@@ -328,6 +338,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Finish a game</td><td>When only one player is left, a card announces the winner: <b>End game</b> finishes it, <b>Keep playing</b> goes back to the table (for example if someone is kept in). To finish earlier, for example when a player concedes, open Summary &rarr; <b>End game</b> and tap the winner's panel. The finished game shows its final summary; the hub turns into a trophy that opens it again.</td></tr>
     <tr><td>Play again</td><td>Final summary &rarr; <b>Rematch</b>: same format, players, names and colors, everything reset, and a new random first player (in a best of three: <b>Next game</b> or <b>New match</b>). <b>Main menu</b> keeps the summary: the Play page shows <b>Last game</b> until a new game starts.</td></tr>
     <tr><td>Restart</td><td>Game menu &rarr; <b>Restart</b>, then tap it again within 3 s. Life, counters, the Monarch, turns, the statistics and the history reset; format and players stay.</td></tr>
+    <tr><td>Check the battery</td><td>The main menu shows the level at the top right and the game menu next to its title, with a bolt while it charges. During a game, a red battery on the hub means 15 % or less: plug it in. With no battery nothing shows.</td></tr>
     <tr><td>Dice or coin mid-game</td><td>Game menu &rarr; <b>Dice</b> or <b>Coin</b>. The tool opens with a Back button that returns to the table.</td></tr>
     <tr><td>Read the game menu from your seat</td><td>It opens facing the bottom edge; the &#8635; button turns it 90&deg; per tap.</td></tr>
     <tr><td>Move between menu pages</td><td>Swipe up or down. The hints at the top and bottom name the previous and next page; the dots on the right show where you are.</td></tr>
@@ -340,6 +351,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 <section>
   <h2>1. Main menu: vertical pager</h2>
   <div class="row" id="menu-row"></div>
+</section>
+
+<section>
+  <h2>Battery</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The board takes a 3.7 V lithium battery on its PH2.0 connector; its SW6106 charger reports the level over I2C. The level shows where people already look between turns (the main menu and the game menu), never on the player panels, and the table only warns when it runs low. Nothing here is a control: it only shows state. Without a battery (USB or DC power only) every indicator stays hidden.</p>
+  <div class="row" id="battery-row"></div>
 </section>
 
 <section>
@@ -1534,6 +1551,48 @@ const rulesScreen = el(sub('Game rules', `
   </div>`));
 rulesScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
 figure('settings-row', 'Game rules', ['Tap a row to toggle it. Hidden counters keep their values; turning them back on shows them again.'], rulesScreen, true);
+
+/* ================= Battery ================= */
+/* A 26x14 battery: outline, nub and a fill as wide as the level. */
+function battIcon(level, scale = 1) {
+  const w = Math.max(2, Math.round(15 * level / 100));
+  return `<svg viewBox="0 0 26 14" width="${26 * scale}" height="${14 * scale}"><rect x="1" y="1" width="21" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="23" y="4.5" width="2.5" height="5" rx="1" fill="currentColor"/><rect x="4" y="4" width="${w}" height="6" rx="1" fill="currentColor"/></svg>`;
+}
+/* While charging, a bolt before the number: its own shape, so it never depends on the fill under it. */
+const BOLT = '<svg viewBox="0 0 10 14" width="10" height="14"><polygon points="6.5,0 0.5,8 4.5,8 3.5,14 9.5,5.5 5.5,5.5" fill="currentColor"/></svg>';
+/* Low from 15 %, unless it is charging. */
+function batt(level, charging, cls = '') {
+  const state = charging ? ' charging' : level <= 15 ? ' low' : '';
+  return `<span class="batt${state}${cls ? ' ' + cls : ''}">${charging ? BOLT : ''}${level}%${battIcon(level)}</span>`;
+}
+{
+  const page = el(pages[0]());
+  page.insertAdjacentHTML('beforeend', batt(82, false, 'batt-menu'));
+  wire(figure('battery-row', 'Main menu · 82 %', [
+    'Top right, on the eyebrow line of every page: the percentage and a battery whose fill follows it. In <code>text-2</code>, as quiet as the eyebrow. On LVGL it sits on the screen, outside the pager, so it stays still while the pages scroll.',
+    'It reads the battery every 5 s (only a copy of the firmware&rsquo;s last reading) and redraws only when the level or the state changed, so a plugged charger shows within seconds.',
+  ], page).parentElement);
+}
+{
+  const table = makeTable({ ...DEMO4, sheet: 'game' });
+  table.querySelector('.sheet h4 .back').insertAdjacentHTML('beforebegin', `<span style="margin-right:14px">${batt(47, true)}</span>`);
+  figure('battery-row', 'Game menu · charging', [
+    'The game menu shows it in its title row, left of the rotate button, so it turns with the menu. While charging, a bolt shows before the number and both turn <code>gain</code> green: the bolt carries the meaning, the color only helps.',
+  ], table);
+}
+{
+  const table = makeTable({ ...DEMO4 });
+  table.querySelector('[data-hub]').insertAdjacentHTML('beforeend', `<span class="batt-badge">${battIcon(12)}</span>`);
+  figure('battery-row', 'Table · battery low', [
+    'At 15 % or less and not charging, the hub carries a small badge with a nearly empty battery in <code>loss</code> red, hanging from its bottom edge (4 px inside its border) so it never covers the turn or the clock. Everyone sees it and it faces nobody in particular; it covers only a sliver of the panels&rsquo; inner corners, and a tap there acts on the hub. It stays until the level is back at 18 %, so a level wavering around 15 % does not make it blink.',
+    'It does nothing of its own: a tap on it acts as a tap on the hub (the game menu, which shows the exact level). It goes away as soon as charging starts.',
+  ], table);
+}
+figure('battery-row', 'States', [
+  'Normal, charging, low and charging from low. Low is the fill nearly empty plus red, never red alone; charging is the bolt plus green. No pop-ups or sounds: the badge on the hub is the only warning during a game.',
+], `<div class="page sub"><div class="eyebrow">BATTERY</div><div class="title">States</div><div class="batt-states">
+  ${[[82, false, 'On battery'], [47, true, 'Charging'], [12, false, 'Low (15 % or less)'], [9, true, 'Charging from low']].map(([l, c, s]) => `<div class="rowi"><span class="grow">${s}</span>${batt(l, c)}</div>`).join('')}
+</div></div>`);
 
 /* ================= Color tokens ================= */
 const uiTokens = [['bg', '#0c0d10'], ['surface', '#17191e'], ['surface-2', '#22252c'], ['line', '#30343d'], ['text', '#f4f6f8'], ['text-2', '#a5adb9'], ['accent', '#f0b94d'], ['danger', '#ec7a70'], ['gain', '#4ade80'], ['loss', '#f87171']];

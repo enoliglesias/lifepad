@@ -32,6 +32,7 @@ By hand, from a Developer PowerShell: `cmake -S sim -B build -G Ninja`, `cmake -
 - LVGL allocates the full-screen SDL draw buffer (480x480x2 bytes) from its own memory pool, so `LV_MEM_SIZE` in `sim/lv_conf.h` must be larger than that; too small a pool gives a black window with no error.
 - Ninja does not see changes to `sim/lv_conf.h` inside the LVGL build: after editing it, run `cmake --build build --clean-first`, or the old `lvgl.dll` stays (for example without newly enabled fonts, which then fail to link).
 - LVGL must be built as a DLL under MSVC (see [system context](../architecture/system-context.md)).
+- The simulator shows the computer's own battery (none on a desktop). To see the other states, set `LIFEPAD_BATTERY` before launching it: a whole percent from 0 to 100, with a trailing `+` for external power (`$env:LIFEPAD_BATTERY = "12"`, `"47+"`); anything else, such as `none`, means no battery. While set it replaces the real reading.
 - The simulator restores `lifepad.sav` from its working directory (the repository root with `scripts/sim.ps1`; git ignores it). Delete it to start from the defaults.
 - When `lp_settings_t`, `lp_game_t`, `lp_stats_t`, `lp_history_t`, `lp_match_t` or `lp_save_t` change layout, `core/src/save.c` stops building: bump `LP_SAVE_VERSION` and update the expected size there. Older saves are then discarded, settings included.
 
