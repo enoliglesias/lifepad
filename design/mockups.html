@@ -309,7 +309,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Pay commander tax</td><td>Tap the <b>TAX</b> chip at the bottom of your panel each time you cast your commander from the command zone: the tax to pay goes up by 2. A mistake? Hold the chip for the counters sheet (&minus;2 / +2 and Reset) or use History &rarr; Undo. Settings &rarr; Game rules &rarr; <b>Commander tax</b> hides it.</td></tr>
     <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
     <tr><td>Concede or win another way</td><td>Hold the player's name (or Summary &rarr; the player &rarr; <b>Leave game</b>): <b>Concede</b>, <b>Lost another way</b> (an empty library, a card that says so) or <b>Won the game</b> (Thassa's Oracle, Approach of the Second Sun), which takes a second tap and ends the game. A player who left stays out whatever their life; hold their panel to bring them back, or use History &rarr; Undo. If they were the Monarch, the crown goes to the player whose turn it is, or to the next player still in after them.</td></tr>
-    <tr><td>Play a best of three</td><td>Standard only: switch on <b>Best of 3</b> next to the player count before Start. Each panel shows two circles; the winner of each game gets a gold one on its own. Tap a player's circles to fix them by hand (the deciding win only comes from playing). After a game, <b>Next game</b> keeps the score and lets the loser start; after the match, <b>New match</b> starts again at 0-0.</td></tr>
+    <tr><td>Play a best of three</td><td>Standard only: switch on <b>Best of 3</b> next to the player count before Start. Each panel shows two circles; the winner of each game gets a gold one on its own. Tap a player's circles to fix them by hand (the deciding win only comes from playing). After a game, <b>Next game</b> keeps the score and lets the loser start; after the match, <b>New match</b> starts again at 0-0. A wrong winner? Final summary &rarr; tap the real winner &rarr; <b>Make winner</b>.</td></tr>
     <tr><td>See who is out</td><td>A player at 0 life or less, with 10 or more poison, or with 21 or more commander damage from one commander fades out behind <b>OUT</b> and the reason. End turn skips them. If a card keeps them alive, tap the panel: it lights up again and stays in until that reason clears and comes back, or a different one appears. First player never picks someone who is out. Gaining life above 0 or lowering the counter also brings them back.</td></tr>
     <tr><td>Time turns</td><td>On by default: a gold clock under the turn number on the hub (switch it off in Settings &rarr; Table &rarr; <b>Turn timer</b>). It restarts at every End turn, First player, restart, rematch or new game, and counts while the table is shown and the screen is awake.</td></tr>
     <tr><td>Name the players</td><td>Settings &rarr; <b>Players</b> &rarr; pick a seat &rarr; <b>Name</b>. Choose one of up to 8 saved names (your playgroup) or keep "Player N". Add or change a saved name with the on-screen keyboard (up to 8 letters). Names replace "Player N" on the panels and in the sheets.</td></tr>
@@ -726,7 +726,8 @@ function makeTable(o) {
       <div class="sheet" style="left:12px;top:12px;width:456px;height:456px;padding:16px;gap:8px;transform:rotate(${st.srot}deg)">
         <h4 style="min-height:44px"><span class="sw" style="background:${SEAT_COLORS[p]}"></span><span class="grow">${name(p)}</span></h4>
         <div class="drows">${rows}</div>
-        ${st.ended || isOut(p) ? '<div class="primary" data-act="sumback" style="margin-top:auto;height:56px">Back</div>'
+        ${st.ended && st.winner >= 0 && p !== st.winner ? `<div class="btnrow"><div class="secondary" data-act="makewinner">Make winner</div><div class="primary" data-act="sumback">Back</div></div>`
+          : st.ended || isOut(p) ? '<div class="primary" data-act="sumback" style="margin-top:auto;height:56px">Back</div>'
           : `<div class="btnrow"><div class="secondary" data-act="leavefromdetail">Leave game</div><div class="primary" data-act="sumback">Back</div></div>`}</div>`;
   }
   function winnerCard() {
@@ -946,6 +947,13 @@ function makeTable(o) {
       }
       if (a === 'undo') { undo(); checkDecided(); render(); return; }
       if (a === 'leavefromdetail') { openLeave(st.detail, 'detail'); return; }
+      /* A wrong winner pick: the game's win moves to this player, and in a match so does the game won. */
+      if (a === 'makewinner') {
+        const was = st.winner, now = st.detail;
+        if (st.match && (st.match[was] === 0 || st.match[now] >= 2)) return;
+        if (st.match) { st.match[was]--; st.match[now]++; }
+        st.winner = now; st.sheet = 'summary'; render(); return;
+      }
       if (a === 'leaveback') { st.sheet = 'detail'; render(); return; }
       if (a === 'leavecancel') { st.sheet = null; render(); return; }
       if (a === 'gapply') { if (!groupTargets(st.group).length || !canAct(st.group)) return; applyGroup(); st.sheet = null; render(); [...Array(n).keys()].forEach(p => { if (st.pending[p]) showLife(p); }); return; }
@@ -1295,6 +1303,12 @@ figure('bo3-row', 'End of game 2', [
   'When a player reaches two wins the line reads "ANA wins the match 2-1", the button becomes <b>New match</b> (scores back to 0-0, a random first player) and the Play page\'s Last game card reads "ANA won the match 2-1 &middot; 14:40".',
 ], makeTable({ ...BO3, life: [0, 6], active: 0, turn: 7, ended: true, winner: 1, sheet: 'summary', match: [1, 1],
   stats: { gameMs: 14 * 60000 + 40000, turns: [4, 3], time: [420000, 460000], longest: [160000, 190000], lost: [26, 14], gained: [6, 0], lowest: [0, 6], monarch: [0, 0], outRound: [7, null], outWhy: ['0 life', ''] } }), true);
+
+figure('bo3-row', 'Fix the winner of a game', [
+  'The winner card or End game was tapped for the wrong player: ANA shows as the winner of the match. In the final summary, tap the real winner (LUIS): his detail has <b>Make winner</b> next to Back. It moves this game\'s win to him, so 2-1 for ANA becomes 2-1 for LUIS (or 1-1 and <b>Next game</b> if the match is no longer decided), and returns to the summary. Try it, and use Make winner in ANA\'s detail to move it back.',
+  'It works the same outside a best of three, for any format: only the winner of the game changes. The winner\'s own detail has only Back.',
+], makeTable({ ...BO3, life: [3, 0], active: 1, turn: 8, ended: true, winner: 0, sheet: 'detail', detail: 1, match: [2, 1],
+  stats: { gameMs: 31 * 60000 + 5000, turns: [4, 4], time: [900000, 960000], longest: [260000, 300000], lost: [17, 20], gained: [0, 0], lowest: [3, 0], monarch: [0, 0], outRound: [null, 8], outWhy: ['', '0 life'] } }), true);
 
 /* ================= Settings sub-screens ================= */
 function sub(title, body) {

@@ -31,6 +31,7 @@ status: active
 - `lp_stats_life_undone(stats, game, player, delta, lowest)`: takes back a change of `delta` that `lp_stats_life_changed` recorded (subtracting it from the life lost or gained, never below 0) and sets the lowest life back to `lowest`. Used by `lp_history_undo` ([history](history.md)). Ignored once the game has ended.
 - `lp_stats_update_out(stats, game)`: records, for every player who has just gone out (`lp_game_is_out`), the current turn number and the reason; a player who comes back is cleared, and one who comes back from leaving the game while a total still puts them out is recorded again with that reason and the current turn. Ignored once the game has ended.
 - `lp_stats_end(stats, game, settings, winner)`: closes the turn in progress as a played turn, copies the name of each seat in the game from `settings` (other seats stay empty), then marks the game ended with `winner` (a player or `LP_NO_PLAYER`; the UI always passes a player). False for `NULL` arguments (`settings` included), a game that was never started, an invalid winner, or a game that had already ended.
+- `lp_stats_set_winner(stats, game, winner)`: fixes the winner of an ended game (a wrong pick on the winner card, in End game or with Won the game); the names and times it kept stay. False for `NULL` arguments, a game that has not ended or that ended with no winner (that is not a wrong pick), a player not in the game (`LP_NO_PLAYER` included), or the player who already is the winner.
 
 ## Reading
 
