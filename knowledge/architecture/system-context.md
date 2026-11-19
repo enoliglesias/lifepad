@@ -26,7 +26,7 @@ The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a 
 
 - `core/include/lifepad/`: public headers `game.h`, `format.h`, `settings.h`, `dice.h`, `stats.h`, `history.h`, `match.h`, `save.h`, `ui.h` (also `LP_SCREEN_W` / `LP_SCREEN_H`, 480x480).
 - `core/src/`: logic in `game.c`, `format.c`, `settings.c`, `dice.c`, `stats.c`, `history.c`, `match.c`, `save.c`; screens in `ui*.c` (see [screens](screens.md)).
-- `core/assets/`: generated fonts and icons (`lp_assets.h`) and the Montserrat license `OFL.txt`.
+- `core/assets/`: generated fonts and icons (`lp_assets.h`; the coin's mana symbols come from the Mana font, see [ADR 0003](../adr/0003-generated-fonts-and-icons.md)) and the license `OFL.txt` with the copyright lines of Montserrat and the Mana font.
 - `tools/`: `gen_fonts.py` and `gen_icons.py`, which regenerate `core/assets/` ([ADR 0003](../adr/0003-generated-fonts-and-icons.md)).
 - `design/mockups.html`: screen sketches and the user guide.
 - `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, `test_stats.c`, `test_history.c`, `test_match.c`, `test_save.c`, CTest tests named `game`, `format`, `settings`, `dice`, `stats`, `history`, `match`, `save`.
@@ -37,6 +37,7 @@ The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a 
 
 - LVGL 9.2.2 and SDL2 2.30.9, downloaded by CMake `FetchContent` at configure time and pinned by URL.
 - Montserrat v7.222 (SIL OFL 1.1), only as the source of the generated fonts in `core/assets/`.
+- Mana font v1.18.0 (github.com/andrewgioia/mana, SIL OFL 1.1), only as the source of the coin's two symbols, whose SVG path data is embedded in `tools/gen_icons.py`; the symbols are (c) Wizards of the Coast.
 - LVGL is built as a DLL (`lvgl.dll`, next to the simulator executable) because its CMake marks global data `dllimport` for MSVC consumers. SDL2 is linked statically.
 - Toolchain on Windows: Visual Studio Build Tools 2022 (MSVC, CMake, Ninja).
 

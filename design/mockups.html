@@ -133,18 +133,14 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 @keyframes roll { 0% { transform: rotate(0) scale(1); } 30% { transform: rotate(260deg) scale(.8); } 70% { transform: rotate(610deg) scale(1.08); } 100% { transform: rotate(720deg) scale(1); } }
 .stage .total { position: absolute; top: 8px; right: 10px; font-size: 12px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border-radius: 12px; padding: 4px 10px; }
 .stage .total b { color: var(--text); font-size: 15px; }
-/* Dice and coin redesign (sketch) */
+/* Dice and coin */
 .dice-row.v2 .die { display: flex; flex-direction: column; gap: 1px; font-size: 12px; padding-top: 2px; }
 .dice-row.v2 .die svg { display: block; }
-.stage.v2 { height: 168px; background: radial-gradient(ellipse at 50% 85%, #1d2027 0%, var(--surface) 70%); }
 .coin2-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; perspective: 800px; }
 .coin2 { cursor: pointer; transition: transform .12s ease-in; }
 .coin2.flip { transform: scaleX(0); }
 .coin2-hint { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: var(--text-2); }
 .history.v2 .chip { gap: 4px; padding: 0 9px; }
-.coin-wrap { flex: 1; display: grid; place-items: center; perspective: 800px; }
-.coin { width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f6d48b, #c08a2c 70%); color: #3a2706; display: grid; place-items: center; text-align: center; font-size: 32px; font-weight: 800; box-shadow: inset 0 0 0 10px rgba(0,0,0,.12); cursor: pointer; transition: transform .6s ease-out; }
-.coin small { display: block; font-size: 12px; letter-spacing: 2px; }
 .history { display: flex; gap: 6px; justify-content: center; margin-bottom: 40px; min-height: 30px; }
 .history .chip { background: var(--surface-2); cursor: default; }
 .rows { display: flex; flex-direction: column; gap: 8px; }
@@ -347,8 +343,8 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 </section>
 
 <section>
-  <h2>Dice and coin redesign (sketch)</h2>
-  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Colored, faceted dice with a sense of depth, and a struck gold coin with the black mana skull for heads and the white mana sun for tails (the Mana font's symbols, github.com/andrewgioia/mana, credited on the About screen; the planeswalker symbol, a Wizards of the Coast logo, stays out). Each die is a set of flat facets in three tones of its color, lit from the top left, with the number on the front face; on the device each tone is one A8 image recolored, so no gradients are drawn. All figures are live: tap Roll, the dice, or the coin.</p>
+  <h2>Dice and coin</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Colored, faceted dice and a struck gold coin with the black mana skull for heads and the white mana sun for tails (the Mana font's symbols, github.com/andrewgioia/mana, credited on the About screen with Wizards of the Coast's Fan Content notice). On the device each die is one ARGB8888 image with its shadow, plus an A8 outline mask for a maximum roll; the coin is plain objects plus A8 images for the beads and the symbol. All figures are live: tap Roll, the dice, or the coin.</p>
   <div class="row" id="toys-row"></div>
 </section>
 
@@ -1069,16 +1065,8 @@ const pages = [
     <div class="prow"><div class="circles"><div class="circ" data-n="2">2</div><div class="circ" data-n="3">3</div><div class="circ sel" data-n="4">4</div></div>
       <div class="bo3 hide" data-bo3><span class="grow">Best of 3<small>Match play</small></span><span class="toggle"></span></div></div>
     <div class="primary">${resume ? 'Start new game' : 'Start game'}</div>${hints(0)}</div>`,
-  () => `<div class="page" data-page="dice">
-    <div class="eyebrow">TOOLS</div><div class="title">Dice</div>
-    <div class="dice-row">${[4, 6, 8, 10, 12, 20].map(d => `<div class="die${d === 20 ? ' sel' : ''}" data-d="${d}">d${d}</div>`).join('')}</div>
-    <div class="stage" data-stage></div>
-    <div class="roll-row"><div class="circ" data-step="-1">&minus;</div><span class="count" data-count>1 die</span><div class="circ" data-step="1">+</div><div class="primary" data-roll>Roll</div></div>
-    ${hints(1)}</div>`,
-  () => `<div class="page" data-page="coin">
-    <div class="eyebrow">TOOLS</div><div class="title">Coin</div>
-    <div class="coin-wrap"><div class="coin" data-coin><div>?<small>TAP TO FLIP</small></div></div></div>
-    <div class="history" data-history></div>${hints(2)}</div>`,
+  () => `<div>${dicePage2(20, [20], true)}</div>`,
+  () => `<div>${coinPage2(true, [])}</div>`,
   () => `<div class="page" data-page="layout">
     <div class="eyebrow">TABLE</div><div class="title">Layout</div>
     <div class="label">2 players</div>
@@ -1101,22 +1089,6 @@ const pages = [
     </div>${hints(4)}</div>`,
 ];
 
-const DIE_SHAPES = {
-  4: '<polygon points="50,6 95,90 5,90"/>',
-  6: '<rect x="8" y="8" width="84" height="84" rx="16"/>',
-  8: '<polygon points="50,3 96,50 50,97 4,50"/>',
-  10: '<polygon points="50,3 96,40 50,97 4,40"/>',
-  12: '<polygon points="50,3 97,37 79,94 21,94 3,37"/>',
-  20: '<polygon points="50,2 93,26 93,74 50,98 7,74 7,26"/>',
-};
-function dieSVG(sides, value, size, idle) {
-  const max = !idle && value === sides;
-  const y = sides === 4 ? 66 : sides === 20 ? 56 : 52;
-  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" data-die>
-    <g fill="${max ? 'var(--accent)' : '#eef1f5'}" stroke="${max ? '#b8862a' : '#c3cad4'}" stroke-width="3" stroke-linejoin="round">${DIE_SHAPES[sides]}</g>
-    <text x="50" y="${y}" text-anchor="middle" dominant-baseline="middle" font-family="Montserrat" font-weight="800" font-size="${sides === 4 || sides === 20 ? 26 : 32}" fill="#14171c">${value}</text></svg>`;
-}
-
 function wire(root) {
   root.querySelectorAll('[data-page="play"]').forEach(p => {
     const fmts = p.querySelectorAll('[data-fmt]'), ns = p.querySelectorAll('[data-n]');
@@ -1129,57 +1101,14 @@ function wire(root) {
     p.querySelectorAll('[data-bo3]').forEach(b => b.onclick = () => b.querySelector('.toggle').classList.toggle('on'));
     ns.forEach(n => n.onclick = () => ns.forEach(x => x.classList.toggle('sel', x === n)));
   });
-  root.querySelectorAll('[data-page="dice"]').forEach(p => {
-    let sides = 20, count = 1, rolling = false, idle = true, values = [sides];
-    const countEl = p.querySelector('[data-count]'), stage = p.querySelector('[data-stage]');
-    const size = () => [0, 110, 104, 96, 84, 70][count];
-    /* Before the first roll each die shows its number of sides, in the neutral color. */
-    const draw = (total) => {
-      stage.innerHTML = values.map(v => dieSVG(sides, v, size(), idle)).join('') + (total ? `<span class="total">Total <b>${values.reduce((a, b) => a + b, 0)}</b></span>` : '');
-    };
-    const reset = () => { idle = true; values = Array(count).fill(sides); draw(false); };
-    p.querySelectorAll('[data-d]').forEach(d => d.onclick = () => {
-      if (rolling) return;
-      sides = +d.dataset.d; p.querySelectorAll('[data-d]').forEach(x => x.classList.toggle('sel', x === d)); reset();
-    });
-    p.querySelectorAll('[data-step]').forEach(s => s.onclick = () => {
-      if (rolling) return;
-      count = Math.min(5, Math.max(1, count + +s.dataset.step)); countEl.textContent = `${count} ${count === 1 ? 'die' : 'dice'}`; reset();
-    });
-    const roll = () => {
-      if (rolling) return;
-      rolling = true; idle = false;
-      const final = Array.from({ length: count }, () => 1 + Math.floor(Math.random() * sides));
-      values = values.map(() => 1 + Math.floor(Math.random() * sides)); draw(false);
-      stage.querySelectorAll('[data-die]').forEach(s => s.classList.add('rolling'));
-      const flicker = setInterval(() => {
-        stage.querySelectorAll('[data-die] text').forEach(t => { t.textContent = 1 + Math.floor(Math.random() * sides); });
-      }, 70);
-      setTimeout(() => { clearInterval(flicker); values = final; draw(count > 1); rolling = false; }, 900);
-    };
-    p.querySelector('[data-roll]').onclick = roll; stage.onclick = roll;
-    reset();
-  });
-  root.querySelectorAll('[data-page="coin"]').forEach(p => {
-    const coin = p.querySelector('[data-coin]'), hist = p.querySelector('[data-history]');
-    let turns = 0;
-    coin.onclick = () => {
-      const heads = Math.random() < .5;
-      turns += 4; coin.style.transform = `rotateY(${turns * 180}deg)`;
-      setTimeout(() => {
-        coin.innerHTML = `<div>${heads ? 'HEADS' : 'TAILS'}<small>TAP TO FLIP</small></div>`;
-        hist.insertAdjacentHTML('afterbegin', `<span class="chip">${heads ? 'H' : 'T'}</span>`);
-        while (hist.children.length > 8) hist.lastChild.remove();
-      }, 600);
-    };
-  });
   root.querySelectorAll('[data-group]').forEach(g => {
     const cards = g.querySelectorAll('.card');
     cards.forEach(c => c.onclick = () => cards.forEach(x => x.classList.toggle('sel', x === c)));
   });
+  wireToys(root);
 }
 
-/* ================= Dice and coin redesign (sketch) ================= */
+/* ================= Dice and coin ================= */
 /* Each die type keeps one color from the seat palette, so the dice row reads at a glance. */
 const DIE_COLOR = { 4: '#b23a48', 6: '#0f6e8c', 8: '#1d7a5f', 10: '#7b45a6', 12: '#a4531f', 20: '#3d4fb0' };
 const pt = (x, y) => [x, y];
@@ -1217,21 +1146,25 @@ function die3D(sides, value, size, opts = {}) {
   const front = facets[0], fx = front.reduce((a, q) => a + q[0], 0) / front.length, fy = front.reduce((a, q) => a + q[1], 0) / front.length;
   const pts = f => f.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ');
   const edge = mixHex(color, '#000000', .45);
-  const fs = sides === 4 ? 24 : sides === 6 || sides === 12 ? 30 : 26;
+  /* As on the device: ExtraBold 28 px from 100 px dice, Bold 18 below; a dark copy 2 px lower stands in for an outline. */
+  const big = size >= 100, u = 112 / size, fs = (big ? 28 : 18) * u, fw = big ? 800 : 700;
+  const ty = fy + (sides === 4 || sides === 8 || sides === 20 ? 4 : sides === 10 ? 3 : 1);
+  const num = (dy, fill, extra) => `<text x="${fx}" y="${ty + dy}" text-anchor="middle" dominant-baseline="middle" font-family="Montserrat" font-weight="${fw}" font-size="${fs.toFixed(1)}" fill="${fill}"${extra}>${value}</text>`;
   return `<svg viewBox="-6 -6 112 118" width="${size}" height="${size * 118 / 112}" data-die>
     <ellipse cx="50" cy="104" rx="38" ry="6" fill="#000" opacity=".35"/>
     ${max ? `<g fill="none" stroke="var(--accent)" stroke-width="7" stroke-linejoin="round">${facets.map(f => `<polygon points="${pts(f)}"/>`).join('')}</g>` : ''}
     <g stroke="${edge}" stroke-width="1.6" stroke-linejoin="round">${facets.map((f, i) => `<polygon points="${pts(f)}" fill="${facetTone(color, f, i === 0)}"/>`).join('')}</g>
-    ${opts.label === false ? '' : `<text x="${fx}" y="${fy + (sides === 4 || sides === 8 || sides === 20 ? 4 : sides === 10 ? 3 : 1)}" text-anchor="middle" dominant-baseline="middle" font-family="Montserrat" font-weight="800" font-size="${fs}" fill="${max ? 'var(--accent)' : '#fff'}" stroke="${edge}" stroke-width="3" paint-order="stroke">${value}</text>`}
+    ${opts.label === false ? '' : num(2 * u, '#000', ' opacity=".45"') + num(0, max ? 'var(--accent)' : '#fff', '')}
   </svg>`;
 }
-function dicePage2(sides, values) {
-  const size = values.length === 1 ? 128 : values.length === 2 ? 104 : values.length === 3 ? 84 : 66;
-  const total = values.length > 1 ? `<div class="total">Total <b>${values.reduce((a, v) => a + v, 0)}</b></div>` : '';
+/* `idle`: before the first roll each die shows its number of sides, with no gold. */
+function dicePage2(sides, values, idle = false) {
+  const size = [0, 110, 104, 96, 84, 70][values.length];
+  const total = values.length > 1 && !idle ? `<div class="total">Total <b>${values.reduce((a, v) => a + v, 0)}</b></div>` : '';
   return `<div class="page" data-page="dice2" data-sides="${sides}" data-count="${values.length}">
     <div class="eyebrow">TOOLS</div><div class="title">Dice</div>
     <div class="dice-row v2">${[4, 6, 8, 10, 12, 20].map(d => `<div class="die${d === sides ? ' sel' : ''}" data-d2="${d}">${die3D(d, '', 26, { label: false })}d${d}</div>`).join('')}</div>
-    <div class="stage v2" data-stage2>${values.map(v => die3D(sides, v, size, { max: v === sides })).join('')}${total}</div>
+    <div class="stage v2" data-stage2>${values.map(v => die3D(sides, v, size, { max: !idle && v === sides })).join('')}${total}</div>
     <div class="roll-row"><div class="circ" data-step2="-1">&minus;</div><span class="count" data-count2>${values.length} ${values.length === 1 ? 'die' : 'dice'}</span><div class="circ" data-step2="1">+</div><div class="primary" data-roll2>Roll</div></div>
     ${hints(1)}</div>`;
 }
@@ -1248,12 +1181,11 @@ function coin2(heads) {
     <ellipse cx="100" cy="196" rx="70" ry="9" fill="#000" opacity=".35"/>
     <circle cx="100" cy="108" r="96" fill="#8a5d18"/>
     <circle cx="100" cy="100" r="96" fill="#d9a441"/>
-    <circle cx="100" cy="100" r="96" fill="none" stroke="#f4d58a" stroke-width="2" stroke-dasharray="150 453" stroke-dashoffset="-330"/>
     <g fill="#a87424">${beads}</g>
     <circle cx="100" cy="100" r="78" fill="#e8b956"/>
     <circle cx="100" cy="100" r="78" fill="none" stroke="#b9852e" stroke-width="3"/>
     <g fill="#9a6a1c" transform="${heads ? 'translate(56 44) scale(.88)' : 'translate(54 42) scale(.92)'}">${heads ? skullPath() : wsunPath()}</g>
-    <text x="100" y="158" text-anchor="middle" font-family="Montserrat" font-weight="800" font-size="17" letter-spacing="4" fill="#7c5414">${heads ? 'HEADS' : 'TAILS'}</text>
+    <text x="100" y="158" text-anchor="middle" font-family="Montserrat" font-weight="700" font-size="18" letter-spacing="4" fill="#7c5414">${heads ? 'HEADS' : 'TAILS'}</text>
   </svg>`;
 }
 const MINI = { skull: '<svg viewBox="0 0 100 100" width="16" height="16"><g fill="var(--accent)">' + skullPath() + '</g></svg>', sun: '<svg viewBox="0 0 100 100" width="16" height="16"><g fill="var(--accent)">' + wsunPath() + '</g></svg>' };
@@ -1267,13 +1199,13 @@ function wireToys(root) {
   root.querySelectorAll('[data-page="dice2"]').forEach(pg => {
     const host = pg.parentElement;
     let sides = +pg.dataset.sides, count = +pg.dataset.count;
-    const draw = (values, spin) => {
-      host.innerHTML = dicePage2(sides, values); wireToys(host);
+    const draw = (values, spin, idle = false) => {
+      host.innerHTML = dicePage2(sides, values, idle); wireToys(host);
       if (spin) host.querySelectorAll('[data-stage2] svg').forEach(s => s.classList.add('rolling'));
     };
     const roll = () => draw([...Array(count).keys()].map(() => 1 + Math.floor(Math.random() * sides)), true);
-    pg.querySelectorAll('[data-d2]').forEach(d => d.onclick = () => { sides = +d.dataset.d2; draw([...Array(count).keys()].map(() => sides), false); });
-    pg.querySelectorAll('[data-step2]').forEach(b => b.onclick = () => { count = Math.max(1, Math.min(5, count + +b.dataset.step2)); draw([...Array(count).keys()].map(() => sides), false); });
+    pg.querySelectorAll('[data-d2]').forEach(d => d.onclick = () => { sides = +d.dataset.d2; draw([...Array(count).keys()].map(() => sides), false, true); });
+    pg.querySelectorAll('[data-step2]').forEach(b => b.onclick = () => { count = Math.max(1, Math.min(5, count + +b.dataset.step2)); draw([...Array(count).keys()].map(() => sides), false, true); });
     pg.querySelector('[data-roll2]').onclick = roll;
     pg.querySelector('[data-stage2]').onclick = roll;
     pg.querySelector('[data-stage2]').classList.add('stage');
@@ -1284,11 +1216,11 @@ function wireToys(root) {
     coin.onclick = () => {
       if (busy) return; busy = true;
       const heads = Math.random() < .5;
-      let flips = 5;
+      let shown = coin.textContent.includes('HEADS'), flips = heads !== shown ? 5 : 4;
       const step = () => {
         coin.classList.add('flip');
         setTimeout(() => {
-          coin.innerHTML = coin2(flips === 1 ? heads : flips % 2 === 0);
+          coin.innerHTML = coin2(shown = !shown);
           coin.classList.remove('flip');
           if (--flips > 0) setTimeout(step, 120);
           else {
@@ -1306,19 +1238,19 @@ function wireToys(root) {
   const fig = (title, notes, html) => { const s = figure('toys-row', title, notes, `<div style="position:absolute;inset:0">${html}</div>`, true); wireToys(s); };
   fig('Dice · one d20, a natural 20', [
     'The die types are buttons with a small die of that type in its color, so the row reads as dice, not as text. The selected one keeps the accent outline.',
-    'One die is drawn at 128 px. A roll spins the dice for 0.9 s as today. A maximum roll keeps the die\'s color but gets a gold outline and a gold number (today the whole die turns gold).',
+    'One die is drawn at 110 px. A roll spins the dice for 0.9 s while the numbers change. A maximum roll keeps the die\'s color and gets a gold outline and a gold number.',
   ], dicePage2(20, [20]));
   fig('Dice · three d6', [
-    'Several dice shrink to fit (104 px for two, 84 for three, 66 for four or five) and the total shows in the corner as today. A soft pool of light under the dice and a shadow under each one ground them on the stage.',
+    'Several dice shrink to fit (104 px for two, 96, 84 and 70 for three to five; numbers use Bold 18 below 100 px) and the total shows in the corner. A shadow under each die grounds it on the stage.',
     'Colors per type, from the seat palette: d4 crimson, d6 ocean, d8 emerald, d10 violet, d12 copper, d20 indigo.',
   ], dicePage2(6, [3, 6, 2]));
   fig('Dice · every type', [
-    'The six shapes with their facets. The d4 and d6 are seen from above a corner; the others face the viewer, as most dice apps draw them: the d8 a tall triangle with slivers on the sides and below, the d10 a kite with shoulders and a dark band, the d12 a pentagon in a ten-sided outline, the d20 an upright triangle in a hexagon. The number sits on the front face, white with a dark edge so it reads on every color.',
+    'The six shapes with their facets. The d4 and d6 are seen from above a corner; the others face the viewer, as most dice apps draw them: the d8 a tall triangle with slivers on the sides and below, the d10 a kite with shoulders and a dark band, the d12 a pentagon in a ten-sided outline, the d20 an upright triangle in a hexagon. The number sits on the front face, white over a dark copy 2 px lower so it reads on every color.',
   ], `<div class="page"><div class="eyebrow">ALL DICE</div><div class="title">Shapes</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;justify-items:center;margin-top:6px">${[4, 6, 8, 10, 12, 20].map(d => `<div style="text-align:center;font-size:12px;font-weight:700;color:var(--text-2)">${die3D(d, d === 4 ? 3 : d === 6 ? 5 : d === 8 ? 7 : d === 10 ? 10 : d === 12 ? 9 : 17, 108)}<div>d${d}</div></div>`).join('')}</div></div>`);
   fig('Coin · heads', [
-    'A struck gold coin: its edge shows below the face for thickness, a beaded rim, and an engraved skull, Magic\'s black mana symbol, for <b>heads</b> with the word in letter-spaced capitals. Tap it: it flips edge-on five times (0.12 s to the edge and 0.12 s back, about 1.2 s in all) and lands on the result.',
-    'The last 8 results stay as chips with a small skull or sun. On the device the coin is a few A8 layers (edge, face, rim, symbol) recolored in three golds.',
+    'A struck gold coin: its edge shows below the face for thickness, a beaded rim, and an engraved skull, Magic\'s black mana symbol, for <b>heads</b> with the word in letter-spaced capitals. It starts on heads. Tap it: it flips edge-on (0.12 s to the edge and 0.12 s back per half-turn), 5 half-turns to change face or 4 to keep it, about 1 s, and lands on the result.',
+    'The last 8 results stay as chips with a small skull or sun.',
   ], coinPage2(true, [true, false, false, true]));
   fig('Coin · tails', [
     'Tails is the sun of white mana. Both symbols are the Mana font\'s SVG paths unchanged (SIL OFL 1.1; the symbols are &copy; Wizards of the Coast, used as fan content), credited on the About screen.',
@@ -1338,8 +1270,8 @@ function wireToys(root) {
 }
 const pageNotes = [
   ['Pick a format and player count, then Start. Standard locks the count to 2. Tapping anywhere on a card selects it.'],
-  ['Choose the die type: the stage shows that die right away. Set how many (1 to 5) and tap Roll or the dice: they spin for 0.9 s while the faces flicker, then land. A die that rolls its maximum turns gold; with several dice the total appears in the corner.'],
-  ['Tap the coin to flip it. The last 8 results stay as chips below.'],
+  ['Choose the die type: the stage shows that die right away. Set how many (1 to 5) and tap Roll or the dice: they spin for 0.9 s, then land. A die that rolls its maximum gets a gold outline and number; with several dice the total appears in the corner. More in section "Dice and coin".'],
+  ['Tap the coin to flip it: the black mana skull is heads, the white mana sun tails. The last 8 results stay as chips below.'],
   ['One choice for 2 players and one for 3 to 4. "Face to face" and "Around" flip the far side; "Same side" keeps every panel upright, for players sitting along one edge.'],
   ['Top-level rows only, so the page never scrolls inside the pager. Each row opens a sub-screen (section 4).'],
 ];

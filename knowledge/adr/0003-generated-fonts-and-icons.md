@@ -7,16 +7,19 @@ status: accepted
 
 ## Context
 
-The design needs bold life totals up to 120 px, ExtraBold titles and a few icons (crown, poison drop, dice shapes, coin, flag, trophy, summary bars, drain drops, history clock). LVGL ships Montserrat in one weight up to 48 px and only the `LV_SYMBOL_*` icons. LVGL's own converter, `lv_font_conv`, needs Node.js, which the development machine does not have, and icon fonts bring their own licenses.
+The design needs bold life totals up to 120 px, ExtraBold titles and a few icons (crown, poison drop, dice, a coin, flag, trophy, summary bars, drain drops, history clock). LVGL ships Montserrat in one weight up to 48 px and only the `LV_SYMBOL_*` icons. LVGL's own converter, `lv_font_conv`, needs Node.js, which the development machine does not have, and icon fonts bring their own licenses (the only third-party artwork kept is the coin's two mana symbols, below).
 
 ## Decision
 
 - `tools/gen_fonts.py` renders Montserrat Bold and ExtraBold (SIL Open Font License 1.1, pinned to release v7.222 of github.com/JulietaUla/Montserrat) with Pillow into LVGL's plain 4 bpp `lv_font_fmt_txt` format, as C files in `core/assets/`. The label fonts (ExtraBold 28, Bold 14/16/18; ASCII plus `·` and `−`) fall back to the built-in Montserrat of the same size so `LV_SYMBOL_*` still renders; the fallback is assigned at startup (those fonts are generated writable), since a DLL's data address is not a constant initializer under MSVC. The life and title fonts have no fallback.
-- `tools/gen_icons.py` draws the project's own icons from polygons and circles with Pillow (supersampled) and writes them as `LV_COLOR_FORMAT_A8` image descriptors, recolored at draw time.
-- The generated C files are committed; the scripts only need to run again when glyph sets, sizes or icons change. The font license is kept at `core/assets/OFL.txt`.
+- `tools/gen_icons.py` draws the project's own icons from polygons, circles, ellipses and lines with Pillow (supersampled) and writes them as `LV_COLOR_FORMAT_A8` image descriptors, recolored at draw time.
+- The dice keep a fixed color per type with several shaded facets, which one recolor cannot give, so each die (110x116, and a 26x27 copy for the die type chips) is an `LV_COLOR_FORMAT_ARGB8888` image (drawn the same way, straight into flash; no decoding or heap at draw time), with an A8 outline mask for the gold of a maximum roll. Image data is emitted with `LV_ATTRIBUTE_MEM_ALIGN`, like LVGL's own converter, for the 32-bit pixels.
+- The coin's two symbols are the black and white mana symbols of the Mana font (github.com/andrewgioia/mana, v1.18.0, SIL Open Font License 1.1; the symbols are (c) Wizards of the Coast). `gen_icons.py` keeps their SVG path data and rasterizes it to A8 (even-odd fill) like the other icons. The About screen credits the font and carries Wizards of the Coast's Fan Content notice.
+- The generated C files are committed; the scripts only need to run again when glyph sets, sizes or icons change. The font license is kept at `core/assets/OFL.txt`, with the copyright lines of Montserrat and of the Mana font.
 
 ## Consequences
 
 - No Node.js or extra runtime dependency; Python 3 with Pillow is needed only to regenerate assets.
 - No kerning in the generated fonts (acceptable for numbers, titles and short labels).
-- Icons are our own drawings, so no third-party icon license applies.
+- Icons are our own drawings, except the two mana symbols, which come with the Mana font's attribution and Wizards of the Coast's Fan Content notice (the project stays free).
+- The ARGB8888 dice and their chip copies take about 320 KB of flash; with the outline masks, beads and mana symbols the dice and coin images take about 450 KB (the old A8 dice took about 73 KB). The generated `lp_icons.c` is large as text but only regenerated when an icon changes.
