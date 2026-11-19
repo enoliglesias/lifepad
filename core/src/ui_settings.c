@@ -618,7 +618,10 @@ static void build_about(lv_obj_t *screen)
     static const char *const k_lines[] = {
         "A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.",
         "Made by Enol Iglesias. MIT License.",
-        "Built with LVGL (MIT) and the Montserrat font (SIL Open Font License 1.1).",
+        "Built with LVGL (MIT), the Montserrat font and the Mana font's symbols by Andrew Gioia (both SIL "
+        "Open Font License 1.1).",
+        "Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. "
+        "Portions of the materials used are property of Wizards of the Coast. (c) Wizards of the Coast LLC.",
     };
     lv_obj_t *above = version;
     for (size_t i = 0; i < sizeof k_lines / sizeof k_lines[0]; i++) {

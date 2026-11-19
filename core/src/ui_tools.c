@@ -1,15 +1,42 @@
 #include "ui_internal.h"
 
 #define DIE_TYPES 6
-#define DIE_IMAGE_SIZE 110
+#define DIE_IMAGE_W 110
+#define DIE_IMAGE_H 116
+/* The dice images span 112 view units across their 110 px (see tools/gen_icons.py). */
+#define DIE_VIEW_W 112
+/* From this size a die's number uses the ExtraBold 28; smaller dice use Bold 18 to stay on the front face. */
+#define DIE_BIG_NUMBER 100
+#define DIE_NUMBER 0xffffff
+#define DIE_NUMBER_SHADOW_OPA 115
 #define ROLL_MS 900
 #define FLICKER_MS 70
-#define FLIP_MS 600
 #define HISTORY_MAX 8
 #define TOOL_INSTANCES 2
-#define DIE_COLOR 0xeef1f5
-#define DIE_TEXT 0x14171c
-#define COIN_TEXT 0x3a2706
+
+#define COIN_W 200
+#define COIN_H 208
+#define COIN_FACE 192
+/* The face is a circle at the top of the coin, so its center is half the coin's width down, not half its height. */
+#define COIN_FACE_CENTER (COIN_W / 2)
+#define COIN_INNER 156
+#define COIN_EDGE_DROP 8
+#define COIN_SHADOW_W 140
+#define COIN_SHADOW_H 18
+#define COIN_SHADOW_Y 187
+#define COIN_SHADOW_OPA 89
+/* One half-turn: to the edge and back to a face. */
+#define FLIP_HALF_MS 240
+/* An odd count lands on the other face, an even one on the same, so the coin always lands on the result. */
+#define FLIP_TURNS_OTHER 5
+#define FLIP_TURNS_SAME 4
+#define COIN_EDGE 0x8a5d18
+#define COIN_GOLD 0xd9a441
+#define COIN_BEADS 0xa87424
+#define COIN_INNER_GOLD 0xe8b956
+#define COIN_RIM 0xb9852e
+#define COIN_ENGRAVING 0x9a6a1c
+#define COIN_TEXT 0x7c5414
 
 typedef struct dice dice_t;
 
@@ -26,8 +53,12 @@ typedef struct {
 struct dice {
     lv_obj_t *chips[DIE_TYPES];
     lv_obj_t *die[LP_DICE_MAX];
+    lv_obj_t *die_outline[LP_DICE_MAX];
     lv_obj_t *die_image[LP_DICE_MAX];
-    lv_obj_t *die_label[LP_DICE_MAX];
+    lv_obj_t *number_shadow[LP_DICE_MAX];
+    lv_obj_t *number[LP_DICE_MAX];
+    /* Shared by each die's number and its shadow: no allocation while the numbers flicker. */
+    char number_text[LP_DICE_MAX][4];
     lv_obj_t *total;
     lv_obj_t *total_label;
     lv_obj_t *count_label;
@@ -45,19 +76,35 @@ struct dice {
 
 typedef struct {
     lv_obj_t *coin;
+    lv_obj_t *symbol;
     lv_obj_t *text;
-    lv_obj_t *caption;
     lv_obj_t *history[HISTORY_MAX];
+    lv_obj_t *history_symbol[HISTORY_MAX];
     lv_obj_t *history_label[HISTORY_MAX];
-    char sides[HISTORY_MAX];
+    bool history_heads[HISTORY_MAX]; /* newest first */
     uint8_t flips;
     bool flipping;
-    bool heads;
+    bool shown_heads;  /* the face on top */
+    bool start_heads;  /* the face on top when the flip in progress started */
+    bool heads;        /* the result of the flip in progress */
 } coin_t;
 
 static const uint8_t k_sides[DIE_TYPES] = {4, 6, 8, 10, 12, 20};
 static const lv_image_dsc_t *const k_die_images[DIE_TYPES] = {
     &lp_die_d4, &lp_die_d6, &lp_die_d8, &lp_die_d10, &lp_die_d12, &lp_die_d20,
+};
+static const lv_image_dsc_t *const k_die_outlines[DIE_TYPES] = {
+    &lp_die_d4_outline, &lp_die_d6_outline, &lp_die_d8_outline,
+    &lp_die_d10_outline, &lp_die_d12_outline, &lp_die_d20_outline,
+};
+static const lv_image_dsc_t *const k_die_minis[DIE_TYPES] = {
+    &lp_die_mini_d4, &lp_die_mini_d6, &lp_die_mini_d8, &lp_die_mini_d10, &lp_die_mini_d12, &lp_die_mini_d20,
+};
+/* Where each die's number goes, from the image center in tenths of a view unit: the average of its front
+ * face's corners in tools/gen_icons.py, nudged 1 to 4 units down where that looks centered on the face (a
+ * triangle's corner average sits high in it). Not the plain centroid on purpose. */
+static const int16_t k_number_offset[DIE_TYPES][2] = {
+    {0, 197}, {-100, 100}, {0, 77}, {0, 38}, {0, -20}, {0, 80},
 };
 /* Dice shrink as more share the stage so five still fit in one row. */
 static const int32_t k_die_size[LP_DICE_MAX + 1] = {0, 110, 104, 96, 84, 70};
@@ -68,27 +115,52 @@ static lv_obj_t *s_tool_screens[2];
 
 /* ---------- Dice ---------- */
 
+static void show_number(dice_t *d, uint8_t i)
+{
+    lv_snprintf(d->number_text[i], sizeof d->number_text[i], "%u", (unsigned)d->values[i]);
+    lv_label_set_text_static(d->number[i], d->number_text[i]);
+    lv_label_set_text_static(d->number_shadow[i], d->number_text[i]);
+}
+
+/* A number offset in pixels for a die of `size` px, rounded to the nearest. */
+static int32_t number_offset_px(int32_t tenths, int32_t size)
+{
+    const int32_t den = DIE_VIEW_W * 10;
+    return (tenths * size + (tenths < 0 ? -den / 2 : den / 2)) / den;
+}
+
 static void draw_dice(dice_t *d)
 {
     const uint8_t sides = k_sides[d->type];
     const int32_t size = k_die_size[d->count];
+    const int32_t height = size * DIE_IMAGE_H / DIE_IMAGE_W;
+    const uint32_t scale = (uint32_t)(size * 256 / DIE_IMAGE_W);
+    const lv_font_t *font = size >= DIE_BIG_NUMBER ? &lp_font_value_28 : &lp_font_bold_18;
+    const int32_t x = number_offset_px(k_number_offset[d->type][0], size);
+    const int32_t y = number_offset_px(k_number_offset[d->type][1], size);
     for (uint8_t i = 0; i < LP_DICE_MAX; i++) {
         if (i >= d->count) {
             lv_obj_add_flag(d->die[i], LV_OBJ_FLAG_HIDDEN);
             continue;
         }
         lv_obj_remove_flag(d->die[i], LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_size(d->die[i], size, size);
+        lv_obj_set_size(d->die[i], size, height);
         lv_obj_set_style_transform_pivot_x(d->die[i], size / 2, 0);
-        lv_obj_set_style_transform_pivot_y(d->die[i], size / 2, 0);
-        lv_image_set_src(d->die_image[i], k_die_images[d->type]);
-        lv_image_set_scale(d->die_image[i], (uint32_t)(size * 256 / DIE_IMAGE_SIZE));
-        lv_obj_center(d->die_image[i]);
+        lv_obj_set_style_transform_pivot_y(d->die[i], height / 2, 0);
         const bool max = !d->idle && !d->rolling && d->values[i] == sides;
-        lv_obj_set_style_image_recolor(d->die_image[i], lv_color_hex(max ? UI_ACCENT : DIE_COLOR), 0);
-        lv_label_set_text_fmt(d->die_label[i], "%u", (unsigned)d->values[i]);
-        /* The d4's centroid sits low in its triangle. */
-        lv_obj_align(d->die_label[i], LV_ALIGN_CENTER, 0, sides == 4 ? size / 8 : 0);
+        lv_image_set_src(d->die_outline[i], k_die_outlines[d->type]);
+        lv_image_set_scale(d->die_outline[i], scale);
+        lv_obj_center(d->die_outline[i]);
+        lpui_set_flag(d->die_outline[i], LV_OBJ_FLAG_HIDDEN, !max);
+        lv_image_set_src(d->die_image[i], k_die_images[d->type]);
+        lv_image_set_scale(d->die_image[i], scale);
+        lv_obj_center(d->die_image[i]);
+        lv_obj_set_style_text_font(d->number_shadow[i], font, 0);
+        lv_obj_set_style_text_font(d->number[i], font, 0);
+        lv_obj_set_style_text_color(d->number[i], lv_color_hex(max ? UI_ACCENT : DIE_NUMBER), 0);
+        show_number(d, i);
+        lv_obj_align(d->number_shadow[i], LV_ALIGN_CENTER, x, y + 2);
+        lv_obj_align(d->number[i], LV_ALIGN_CENTER, x, y);
     }
     if (!d->idle && !d->rolling && d->count > 1) {
         unsigned total = 0;
@@ -153,7 +225,7 @@ static void on_flicker(lv_timer_t *timer)
     }
     for (uint8_t i = 0; i < d->count; i++) {
         d->values[i] = (uint8_t)(1 + lp_rng_below(&lpui_state.rng, k_sides[d->type]));
-        lv_label_set_text_fmt(d->die_label[i], "%u", (unsigned)d->values[i]);
+        show_number(d, i);
     }
 }
 
@@ -217,7 +289,12 @@ void lpui_dice_create(lv_obj_t *parent, int32_t top, uint8_t instance)
         lv_obj_t *chip = lpui_button(parent, UI_BTN_CARD, 60, 56, on_die_choice, &d->choice_ctx[i]);
         lv_obj_set_pos(chip, 40 + i * 68, top);
         lv_obj_set_style_text_color(chip, lv_color_hex(UI_ACCENT), LV_STATE_CHECKED);
-        lv_obj_t *text = lpui_button_text(chip, &lp_font_bold_16, "");
+        lv_obj_set_flex_flow(chip, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_row(chip, 1, 0);
+        lv_obj_t *mini = lv_image_create(chip);
+        lv_image_set_src(mini, k_die_minis[i]);
+        lv_obj_t *text = lpui_button_text(chip, &lp_font_bold_14, "");
         lv_label_set_text_fmt(text, "d%u", (unsigned)k_sides[i]);
         d->chips[i] = chip;
     }
@@ -228,10 +305,15 @@ void lpui_dice_create(lv_obj_t *parent, int32_t top, uint8_t instance)
     lv_obj_set_flex_align(stage, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(stage, 10, 0);
     for (uint8_t i = 0; i < LP_DICE_MAX; i++) {
-        lv_obj_t *die = lpui_box(stage, DIE_IMAGE_SIZE, DIE_IMAGE_SIZE);
+        lv_obj_t *die = lpui_box(stage, DIE_IMAGE_W, DIE_IMAGE_H);
         lv_obj_add_flag(die, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-        d->die_image[i] = lpui_image(die, k_die_images[d->type], DIE_COLOR);
-        d->die_label[i] = lpui_label(die, &lp_font_value_28, DIE_TEXT, "");
+        d->die_outline[i] = lpui_image(die, k_die_outlines[d->type], UI_ACCENT);
+        /* Its own colors: no recolor. */
+        d->die_image[i] = lv_image_create(die);
+        /* A dark copy just below the number stands in for an outline, so it reads on every color. */
+        d->number_shadow[i] = lpui_label(die, &lp_font_value_28, 0x000000, "");
+        lv_obj_set_style_text_opa(d->number_shadow[i], DIE_NUMBER_SHADOW_OPA, 0);
+        d->number[i] = lpui_label(die, &lp_font_value_28, DIE_NUMBER, "");
         d->die[i] = die;
     }
     d->total = lpui_box(stage, LV_SIZE_CONTENT, 26);
@@ -271,21 +353,36 @@ void lpui_dice_create(lv_obj_t *parent, int32_t top, uint8_t instance)
 
 /* ---------- Coin ---------- */
 
-static void anim_flip(void *var, int32_t permille)
+static void show_face(coin_t *c, bool heads)
 {
-    /* Two full turns around the vertical axis, drawn as the coin's width shrinking and growing.
-     * The scale stays at 1 or more: LVGL 9.2 leaks the layer of a transformed object drawn at scale 0. */
-    const int32_t angle = permille * 720 / 1000;
-    const int32_t cosine = lv_trigo_cos((int16_t)angle);
-    lv_obj_set_style_transform_scale_x(var, LV_MAX(LV_ABS(cosine) * 256 / LV_TRIGO_SIN_MAX, 1), 0);
+    c->shown_heads = heads;
+    lv_image_set_src(c->symbol, heads ? &lp_mana_b_88 : &lp_mana_w_88);
+    lv_label_set_text_static(c->text, heads ? "HEADS" : "TAILS");
+}
+
+/* The animation's var is the coin object, so LVGL cancels it if that object is ever deleted. */
+static void anim_flip(lv_anim_t *a, int32_t value)
+{
+    coin_t *c = lv_anim_get_user_data(a);
+    /* `value` counts half-turns in thousandths: the coin is edge-on halfway through each one, drawn as its
+     * width shrinking and growing, and shows its other face from there. The scale stays at 1 or more: LVGL
+     * 9.2 leaks the layer of a transformed object drawn at scale 0. */
+    const int32_t cosine = lv_trigo_cos((int16_t)((value % 1000) * 180 / 1000));
+    lv_obj_set_style_transform_scale_x(c->coin, LV_MAX(LV_ABS(cosine) * 256 / LV_TRIGO_SIN_MAX, 1), 0);
+    const bool turned = ((value + 500) / 1000) % 2 != 0;
+    const bool heads = turned ? !c->start_heads : c->start_heads;
+    if (heads != c->shown_heads) {
+        show_face(c, heads);
+    }
 }
 
 static void draw_history(coin_t *c)
 {
     for (uint8_t i = 0; i < HISTORY_MAX; i++) {
         if (i < c->flips) {
-            const char text[2] = {c->sides[i], '\0'};
-            lv_label_set_text(c->history_label[i], text);
+            const bool heads = c->history_heads[i];
+            lv_image_set_src(c->history_symbol[i], heads ? &lp_mana_b_16 : &lp_mana_w_16);
+            lv_label_set_text_static(c->history_label[i], heads ? "H" : "T");
             lv_obj_remove_flag(c->history[i], LV_OBJ_FLAG_HIDDEN);
         } else {
             lv_obj_add_flag(c->history[i], LV_OBJ_FLAG_HIDDEN);
@@ -298,11 +395,11 @@ static void on_flip_done(lv_anim_t *a)
     coin_t *c = lv_anim_get_user_data(a);
     c->flipping = false;
     lv_obj_set_style_transform_scale_x(c->coin, 256, 0);
-    lv_label_set_text(c->text, c->heads ? "HEADS" : "TAILS");
+    show_face(c, c->heads);
     for (uint8_t i = HISTORY_MAX - 1; i > 0; i--) {
-        c->sides[i] = c->sides[i - 1];
+        c->history_heads[i] = c->history_heads[i - 1];
     }
-    c->sides[0] = c->heads ? 'H' : 'T';
+    c->history_heads[0] = c->heads;
     if (c->flips < HISTORY_MAX) {
         c->flips++;
     }
@@ -317,15 +414,28 @@ static void on_flip(lv_event_t *e)
     }
     c->flipping = true;
     c->heads = lp_coin_flip(&lpui_state.rng);
+    c->start_heads = c->shown_heads;
+    const int32_t turns = c->heads != c->shown_heads ? FLIP_TURNS_OTHER : FLIP_TURNS_SAME;
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, c->coin);
     lv_anim_set_user_data(&a, c);
-    lv_anim_set_exec_cb(&a, anim_flip);
-    lv_anim_set_values(&a, 0, 1000);
-    lv_anim_set_duration(&a, FLIP_MS);
+    lv_anim_set_custom_exec_cb(&a, anim_flip);
+    lv_anim_set_values(&a, 0, turns * 1000);
+    lv_anim_set_duration(&a, (uint32_t)(turns * FLIP_HALF_MS));
     lv_anim_set_completed_cb(&a, on_flip_done);
-    lv_anim_start(&a);
+    /* Without the animation on_flip_done never runs: keep the coin tappable. */
+    if (lv_anim_start(&a) == NULL) {
+        c->flipping = false;
+    }
+}
+
+static lv_obj_t *add_disc(lv_obj_t *parent, int32_t size, uint32_t color, int32_t x, int32_t y)
+{
+    lv_obj_t *disc = lpui_box(parent, size, size);
+    lpui_fill(disc, color, LV_OPA_COVER, LV_RADIUS_CIRCLE);
+    lv_obj_set_pos(disc, x, y);
+    return disc;
 }
 
 void lpui_coin_create(lv_obj_t *parent, int32_t top, uint8_t instance)
@@ -335,34 +445,53 @@ void lpui_coin_create(lv_obj_t *parent, int32_t top, uint8_t instance)
     }
     coin_t *c = &s_coin[instance];
 
-    c->coin = lpui_box(parent, 200, 200);
+    /* Outside the coin, so it stays on the table while the coin turns. */
+    lv_obj_t *shadow = lpui_box(parent, COIN_SHADOW_W, COIN_SHADOW_H);
+    lpui_fill(shadow, 0x000000, COIN_SHADOW_OPA, LV_RADIUS_CIRCLE);
+    lv_obj_set_pos(shadow, (LP_SCREEN_W - COIN_SHADOW_W) / 2, top + COIN_SHADOW_Y);
+
+    /* A struck coin: its edge shows below the face for thickness. Only its width animates, so only the
+     * horizontal pivot matters. */
+    c->coin = lpui_box(parent, COIN_W, COIN_H);
     lv_obj_add_flag(c->coin, LV_OBJ_FLAG_CLICKABLE);
-    lpui_fill(c->coin, 0xf6d48b, LV_OPA_COVER, LV_RADIUS_CIRCLE);
-    lv_obj_set_style_bg_grad_color(c->coin, lv_color_hex(0xc08a2c), 0);
-    lv_obj_set_style_bg_grad_dir(c->coin, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_border_width(c->coin, 10, 0);
-    lv_obj_set_style_border_color(c->coin, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_border_opa(c->coin, 31, 0);
-    lv_obj_set_style_transform_pivot_x(c->coin, 100, 0);
-    lv_obj_set_style_transform_pivot_y(c->coin, 100, 0);
-    lv_obj_set_pos(c->coin, 140, top + 10);
-    lv_obj_set_flex_flow(c->coin, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(c->coin, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_transform_pivot_x(c->coin, COIN_W / 2, 0);
+    lv_obj_set_pos(c->coin, (LP_SCREEN_W - COIN_W) / 2, top);
     lv_obj_add_event_cb(c->coin, on_flip, LV_EVENT_CLICKED, c);
-    c->text = lpui_label(c->coin, &lp_font_value_28, COIN_TEXT, "?");
-    c->caption = lpui_label(c->coin, &lv_font_montserrat_12, COIN_TEXT, "TAP TO FLIP");
-    lv_obj_set_style_text_letter_space(c->caption, 2, 0);
+    const int32_t face = COIN_FACE_CENTER - COIN_FACE / 2;
+    add_disc(c->coin, COIN_FACE, COIN_EDGE, face, face + COIN_EDGE_DROP);
+    add_disc(c->coin, COIN_FACE, COIN_GOLD, face, face);
+    lv_obj_t *beads = lpui_image(c->coin, &lp_coin_beads, COIN_BEADS);
+    lv_obj_set_pos(beads, COIN_FACE_CENTER - (int32_t)lp_coin_beads.header.w / 2,
+                   COIN_FACE_CENTER - (int32_t)lp_coin_beads.header.h / 2);
+    const int32_t inner = COIN_FACE_CENTER - COIN_INNER / 2;
+    lv_obj_t *disc = add_disc(c->coin, COIN_INNER, COIN_INNER_GOLD, inner, inner);
+    lv_obj_set_style_border_width(disc, 3, 0);
+    lv_obj_set_style_border_color(disc, lv_color_hex(COIN_RIM), 0);
+    c->symbol = lpui_image(c->coin, &lp_mana_b_88, COIN_ENGRAVING);
+    lv_obj_set_pos(c->symbol, COIN_FACE_CENTER - (int32_t)lp_mana_b_88.header.w / 2, 44);
+    c->text = lpui_label(c->coin, &lp_font_bold_18, COIN_TEXT, "");
+    lv_obj_set_style_text_letter_space(c->text, 4, 0);
+    lv_obj_align(c->text, LV_ALIGN_TOP_MID, 0, 142);
+    show_face(c, true);
+
+    lv_obj_t *hint = lpui_label(parent, &lv_font_montserrat_12, UI_TEXT_2, "TAP TO FLIP");
+    lv_obj_set_style_text_letter_space(hint, 2, 0);
+    lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, top + COIN_H + 10);
 
     lv_obj_t *history = lpui_box(parent, 400, 30);
-    lv_obj_set_pos(history, 40, top + 230);
+    lv_obj_set_pos(history, 40, top + 244);
     lv_obj_set_flex_flow(history, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(history, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(history, 6, 0);
     for (uint8_t i = 0; i < HISTORY_MAX; i++) {
-        c->history[i] = lpui_box(history, 30, 30);
-        lpui_fill(c->history[i], UI_SURFACE_2, LV_OPA_COVER, 15);
-        c->history_label[i] = lpui_label(c->history[i], &lp_font_bold_14, UI_TEXT, "");
-        lv_obj_center(c->history_label[i]);
+        lv_obj_t *chip = lpui_box(history, 44, 30);
+        lpui_fill(chip, UI_SURFACE_2, LV_OPA_COVER, 15);
+        lv_obj_set_flex_flow(chip, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(chip, 4, 0);
+        c->history_symbol[i] = lpui_image(chip, &lp_mana_b_16, UI_ACCENT);
+        c->history_label[i] = lpui_label(chip, &lp_font_bold_14, UI_TEXT, "");
+        c->history[i] = chip;
     }
     draw_history(c);
 }

@@ -27,7 +27,7 @@ Built with C and [LVGL](https://lvgl.io/). The UI can be developed on a PC with 
 
 ## Layout
 
-- `core/`: hardware-independent game logic and LVGL screens, plus unit tests. `core/assets/` holds generated fonts and icons.
+- `core/`: hardware-independent game logic and LVGL screens, plus unit tests. `core/assets/` holds generated fonts, icons and the dice and coin images.
 - `sim/`: desktop simulator (SDL2 window, mouse acts as touch).
 - `firmware/`: ESP-IDF project for the board (not started yet).
 - `tools/`: Python scripts that regenerate `core/assets/`.
@@ -60,4 +60,6 @@ Enol Iglesias.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The generated fonts in `core/assets/` are derived from Montserrat, under the SIL Open Font License 1.1 ([core/assets/OFL.txt](core/assets/OFL.txt)).
+MIT, see [LICENSE](LICENSE). The generated fonts in `core/assets/` are derived from Montserrat, under the SIL Open Font License 1.1 ([core/assets/OFL.txt](core/assets/OFL.txt)). The coin's black and white mana symbols come from the [Mana font](https://github.com/andrewgioia/mana) by Andrew Gioia, under the same license (copyright line in the same file).
+
+Lifepad is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. © Wizards of the Coast LLC.

@@ -34,12 +34,35 @@ extern const lv_image_dsc_t lp_icon_summary_24;
 extern const lv_image_dsc_t lp_icon_drain_24;
 extern const lv_image_dsc_t lp_icon_history_24;
 
-/* Dice shapes, 110x110. */
+/* Coin parts: the ring of beads (180x180) and the black and white mana symbols (Mana font, SIL OFL
+ * 1.1; the symbols are (c) Wizards of the Coast). */
+extern const lv_image_dsc_t lp_coin_beads;
+extern const lv_image_dsc_t lp_mana_b_88;
+extern const lv_image_dsc_t lp_mana_w_88;
+extern const lv_image_dsc_t lp_mana_b_16;
+extern const lv_image_dsc_t lp_mana_w_16;
+
+/* Gold outline masks of the dice, 110x116, drawn behind a die on a maximum roll. */
+extern const lv_image_dsc_t lp_die_d4_outline;
+extern const lv_image_dsc_t lp_die_d6_outline;
+extern const lv_image_dsc_t lp_die_d8_outline;
+extern const lv_image_dsc_t lp_die_d10_outline;
+extern const lv_image_dsc_t lp_die_d12_outline;
+extern const lv_image_dsc_t lp_die_d20_outline;
+
+/* ARGB8888, in their own colors (no recolor): dice with their shadow, 110x116, and 26x27 for the
+ * die type chips. */
 extern const lv_image_dsc_t lp_die_d4;
 extern const lv_image_dsc_t lp_die_d6;
 extern const lv_image_dsc_t lp_die_d8;
 extern const lv_image_dsc_t lp_die_d10;
 extern const lv_image_dsc_t lp_die_d12;
 extern const lv_image_dsc_t lp_die_d20;
+extern const lv_image_dsc_t lp_die_mini_d4;
+extern const lv_image_dsc_t lp_die_mini_d6;
+extern const lv_image_dsc_t lp_die_mini_d8;
+extern const lv_image_dsc_t lp_die_mini_d10;
+extern const lv_image_dsc_t lp_die_mini_d12;
+extern const lv_image_dsc_t lp_die_mini_d20;
 
 #endif
