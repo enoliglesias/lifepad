@@ -9,6 +9,10 @@
 #define SAVE_CHECK_MS 3000
 /* When only the statistics' clocks moved, saves wait this long, so a quiet table writes rarely. */
 #define CLOCK_SAVE_MS 30000u
+/* The boot screen stays at least this long, so it never just flashes. */
+#define BOOT_MIN_MS 1000u
+/* U+0131, the dotless i of the wordmark, whose dot is the heart. */
+#define DOTLESS_I 0x131u
 #define MS_PER_SECOND 1000u
 #define SECONDS_PER_MINUTE 60u
 #define MINUTES_PER_HOUR 60u
@@ -222,6 +226,71 @@ static void load_saved_state(void)
     s_saved_at = lv_tick_get();
 }
 
+/* Puts the heart where the dot of the wordmark's dotless i would be, from the font's own metrics: centered on
+ * the letter (its box is as wide as its advance, with the stem in the middle) and resting on top of the stem.
+ * The image's own margin below the heart's tip leaves about the gap a dotted i has between dot and stem. */
+static void place_heart(const lv_obj_t *wordmark, lv_obj_t *heart)
+{
+    const lv_font_t *font = &lp_font_wordmark_46;
+    lv_font_glyph_dsc_t dotless;
+    if (!lv_font_get_glyph_dsc(font, &dotless, DOTLESS_I, 'f')) {
+        lv_obj_add_flag(heart, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    lv_obj_update_layout(wordmark);
+    lv_point_t letter;
+    lv_label_get_letter_pos(wordmark, 1, &letter);
+    const int32_t baseline = font->line_height - font->base_line;
+    const int32_t stem_x = letter.x + dotless.ofs_x + dotless.box_w / 2;
+    const int32_t stem_top = baseline - (dotless.ofs_y + dotless.box_h);
+    const int32_t heart_w = lp_icon_heart_14.header.w;
+    const int32_t heart_h = lp_icon_heart_14.header.h;
+    lv_obj_set_pos(heart, stem_x - heart_w / 2, stem_top - heart_h);
+}
+
+/* Shows the logo and the name, drawn at once, while the other screens are built. Returns when it showed. */
+static uint32_t show_boot(void)
+{
+    lv_obj_t *screen = lpui_screen_create();
+    lv_obj_t *column = lpui_box(screen, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(column, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(column, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(column, 26, 0);
+    lv_obj_center(column);
+    lv_image_set_src(lv_image_create(column), &lp_logo_150);
+    lv_obj_t *wordmark = lpui_label(column, &lp_font_wordmark_46, UI_TEXT, "L\xC4\xB1" "fepad");
+    /* In the logo's crimson. */
+    lv_obj_t *heart = lv_image_create(wordmark);
+    lv_image_set_src(heart, &lp_icon_heart_14);
+    lv_obj_set_style_image_recolor(heart, lpui_palette_color(LP_COLOR_CRIMSON), 0);
+    lv_obj_set_style_image_recolor_opa(heart, LV_OPA_COVER, 0);
+    place_heart(wordmark, heart);
+    lv_obj_t *version = lpui_label(screen, &lp_font_bold_14, UI_TEXT_2, "LIFE COUNTER \xC2\xB7 v" UI_VERSION);
+    lv_obj_set_style_text_letter_space(version, 3, 0);
+    lv_obj_align(version, LV_ALIGN_BOTTOM_MID, 0, -28);
+    lv_screen_load(screen);
+    lv_refr_now(NULL);
+    return lv_tick_get();
+}
+
+static void on_boot_done(lv_timer_t *timer)
+{
+    (void)timer;
+    lpui_show_menu();
+}
+
+/* Shows the menu once the boot screen has had BOOT_MIN_MS. */
+static void end_boot(uint32_t shown_at)
+{
+    const uint32_t elapsed = lv_tick_elaps(shown_at);
+    lv_timer_t *timer = elapsed < BOOT_MIN_MS ? lv_timer_create(on_boot_done, BOOT_MIN_MS - elapsed, NULL) : NULL;
+    if (timer == NULL) {
+        lpui_show_menu();
+        return;
+    }
+    lv_timer_set_repeat_count(timer, 1);
+}
+
 bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform_t *platform, uint32_t seed)
 {
     static bool s_created;
@@ -252,6 +321,9 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
     }
 
     lpui_theme_init();
+    const uint32_t boot_shown_at = show_boot();
+    /* After the boot screen's first frame, so the backlight never lights an old or blank framebuffer. */
+    lpui_apply_brightness();
     lpui_menu_create();
     lpui_tools_create();
     lpui_tables_create();
@@ -268,7 +340,6 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
         lv_timer_create(on_save_check, SAVE_CHECK_MS, NULL);
     }
 
-    lpui_apply_brightness();
-    lpui_show_menu();
+    end_boot(boot_shown_at);
     return true;
 }

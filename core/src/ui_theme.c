@@ -208,13 +208,32 @@ void lpui_set_flag(lv_obj_t *obj, lv_obj_flag_t flag, bool on)
     }
 }
 
+static lv_obj_t *eyebrow_label(lv_obj_t *parent, const char *text)
+{
+    lv_obj_t *label = lpui_label(parent, &lv_font_montserrat_12, UI_TEXT_2, text);
+    lv_obj_set_style_text_letter_space(label, 3, 0);
+    return label;
+}
+
 void lpui_page_header(lv_obj_t *page, const char *eyebrow, const char *title)
 {
-    lv_obj_t *brow = lpui_label(page, &lv_font_montserrat_12, UI_TEXT_2, eyebrow);
-    lv_obj_set_style_text_letter_space(brow, 3, 0);
-    lv_obj_set_pos(brow, 40, 40);
+    lv_obj_set_pos(eyebrow_label(page, eyebrow), 40, 40);
     lv_obj_t *head = lpui_label(page, &lp_font_title_34, UI_TEXT, title);
     lv_obj_set_pos(head, 40, 56);
+}
+
+lv_obj_t *lpui_brand_eyebrow(lv_obj_t *page)
+{
+    lv_obj_t *row = lpui_box(page, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, 8, 0);
+    lv_image_set_src(lv_image_create(row), &lp_logo_16);
+    eyebrow_label(row, "LIFEPAD");
+    /* On the other pages' eyebrow line: LVGL puts the 15 px text at the top of the 16 px row, so the logo
+     * reaches a pixel below the text. */
+    lv_obj_set_pos(row, 40, 40);
+    return row;
 }
 
 lv_obj_t *lpui_sub_header(lv_obj_t *screen, const char *title, lv_event_cb_t back_cb)

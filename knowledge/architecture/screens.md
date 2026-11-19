@@ -9,12 +9,12 @@ The visual and interaction specification is `design/mockups.html` (1:1 sketches 
 
 ## Entry point and ownership
 
-- `lp_ui_create(game, settings, platform, seed)` (`core/include/lifepad/ui.h`) builds every screen once, applies the brightness and loads the main menu. It returns false (building nothing) if `game` or `settings` is `NULL` or if it was already called. After any saved state is loaded (see Persistence below), settings that fail `lp_settings_is_valid` are replaced by the defaults.
+- `lp_ui_create(game, settings, platform, seed)` (`core/include/lifepad/ui.h`) applies the brightness, shows the boot screen, builds every other screen once and then loads the main menu. It returns false (building nothing) if `game` or `settings` is `NULL` or if it was already called. After any saved state is loaded (see Persistence below), settings that fail `lp_settings_is_valid` are replaced by the defaults.
 - It also sets the long-press time of every input device that exists at that moment to 500 ms, so it must run after the display and input devices are created.
 - `game`, `settings` and `platform` must outlive the UI; `platform` may be `NULL`. `seed` seeds the UI's `lp_rng_t`.
 - Persistence: if `platform->load` returns a blob that unpacks, it replaces the settings, game, statistics, history and match and restores the format and the game in progress; a 3 s timer calls `platform->save` after changes and retries when it returns false ([persistence](../domain/persistence.md)).
 - Threading: the UI runs entirely in LVGL context (event and timer callbacks). The host calls `lp_ui_create` holding the LVGL lock and must not touch `game` or `settings` from another task without it. `platform->set_backlight` is called from LVGL context, possibly many times per second while the brightness slider moves; it must not block or take the LVGL lock. `platform->read_battery` has the same contract (LVGL context, every 5 s): it only copies the firmware's last reading.
-- Nothing is created or deleted after startup: navigation only calls `lv_screen_load` and shows or hides objects. All `user_data` targets are static.
+- Nothing is created or deleted after startup (the boot screen stays built, unused, once the menu shows; its one-shot timer deletes itself when it fires): navigation only calls `lv_screen_load` and shows or hides objects. All `user_data` targets are static.
 - The UI reads and changes state only through `game.h`, `format.h`, `settings.h`, `dice.h`, `stats.h`, `history.h`, `match.h`, `save.h` and `battery.h`, and refreshes the visible objects afterwards. Every life and counter change and every leave goes through `history.h` (taps, holds, the counters sheet, Drain, the Leave sheet, the hold on the out overlay, Undo). A few plain fields (`hold_step`, `crown`, `brightness`, `sleep_minutes`, `seat_name`) and the `lp_stats_t` fields the summary shows (`ended`, `winner`, `game_ms`, `current_turn_ms`, the life, Monarch and out fields) are read directly, and the booleans `dim_when_idle`, `stay_awake_in_game` and `match_play`, which have no setter, are written directly.
 
 ## Modules (`core/src/`)
@@ -22,7 +22,7 @@ The visual and interaction specification is `design/mockups.html` (1:1 sketches 
 | File | Role |
 |---|---|
 | `ui.c` | `lp_ui_create`, shared UI state (game, settings, the `lp_stats_t`, `lp_history_t` and `lp_match_t` it owns, rng, current format, whether a game is in progress), seat labels (`lpui_seat_label`: the saved name or "Player N"; after the end, the name the finished game kept), durations (`lpui_format_duration`: `m:ss`, or `h:mm:ss` from one hour), the after-change hook (`lpui_after_change`: `lp_stats_update_out` and the winner card check), navigation, idle dim and sleep, loading and saving. |
-| `ui_theme.c` | Color tokens, player palette, button styles, the startup fallback of the generated fonts, and widget helpers (labels, buttons, images, switches, bars, page and sub-screen headers). |
+| `ui_theme.c` | Color tokens, player palette, button styles, the startup fallback of the generated fonts, and widget helpers (labels, buttons, images, switches, bars, page and sub-screen headers, the logo eyebrow). |
 | `ui_menu.c` | The main menu screen: vertical pager with Play, Dice, Coin, Layout and Settings pages. |
 | `ui_tools.c` | Dice and coin widgets, used by the pager pages and by the stand-alone tool screens opened from a game. |
 | `ui_table.c` | The six table screens, player panels, the hub (turn, clock, trophy after the end), delta pills, the picker (Monarch or winner, also started by tapping the crown), the Monarch's end-of-turn reminder with its 4 s timer, and the 1 s clock timer that feeds the statistics. |
@@ -36,10 +36,20 @@ The visual and interaction specification is `design/mockups.html` (1:1 sketches 
 
 Symbols shared between these files use the `lpui_` prefix (`lpui_state`, `lpui_button`, ...), never `ui_`, because the board vendor's demos and SquareLine Studio exports define global `ui_*` symbols that would collide at link time. Generated assets live in `core/assets/` ([ADR 0003](../adr/0003-generated-fonts-and-icons.md)).
 
+## Boot screen
+
+- Built and drawn first (`lv_refr_now`) by `lp_ui_create`, before the other screens and before the brightness is applied, so it shows while they are built and the backlight never lights an old frame: the 150 px logo (`lp_logo_150`) and the wordmark centered on `bg`, and "LIFE COUNTER · v" + `UI_VERSION` at the bottom (Bold 14, which has the "·" the built-in fonts lack, letter space 3, `text-2`). It takes no touches.
+- The wordmark is "Lıfepad" in `lp_font_wordmark_46` (a dotless "ı", so the dot can be a heart) with the 14 px heart (`lp_icon_heart_14`, crimson) resting on the stem of the "ı", placed from the font's glyph metrics.
+- The menu loads once the screens are built and at least `BOOT_MIN_MS` (1 s) after the boot screen showed, so it never just flashes; a one-shot LVGL timer waits out the rest.
+
+## Logo
+
+The split heart of a player panel (minus and plus halves, with their glyphs) on a crimson rounded square, set apart by a dark outline that also runs down the split; our own drawing, not Wizards of the Coast's lifelink symbol. ARGB8888 images at the sizes used: `lp_logo_16` (the eyebrow of the Play and Settings pages), `lp_logo_64` (About) and `lp_logo_150` (boot screen). Never on the table.
+
 ## Main menu
 
 - One screen with a full-screen column container: `LV_SCROLL_SNAP_START` and `LV_OBJ_FLAG_SCROLL_ONE`, so one swipe moves one 480x480 page. Order: Play, Dice, Coin, Layout, Settings. Page dots on the right follow `LV_EVENT_SCROLL_END`; each page names the previous page at the top and the next at the bottom, and tapping a hint scrolls to that page.
-- **Play**: format cards (Standard 20 / Commander 40), player count 2-4, Start. It starts on Commander with 4 players; changing the format clamps the count to its range (Standard locks 2). With Standard, a 172x64 **Best of 3** card ("Match play" caption and a switch; the whole card toggles `match_play`) sits right of the player circles; Commander hides it. Start begins a best-of-three match when it shows and is on ([match](../domain/match.md)). While a game is in progress, a Resume card ("Format · N players · turn T", or "Best of 3 · game N · turn T" in a match) replaces the eyebrow and Start reads "Start new game". After a finished game the card reads "Last game" ("Name won · Format · m:ss", "Name won the match 2-1 · m:ss" once a match is decided, or "No winner · Format · m:ss") with a Summary button that opens the table behind the final summary.
+- **Play**: format cards (Standard 20 / Commander 40), player count 2-4, Start. It starts on Commander with 4 players; changing the format clamps the count to its range (Standard locks 2). With Standard, a 172x64 **Best of 3** card ("Match play" caption and a switch; the whole card toggles `match_play`) sits right of the player circles; Commander hides it. Start begins a best-of-three match when it shows and is on ([match](../domain/match.md)). Its eyebrow, like the Settings page's, is the 16 px logo and LIFEPAD (`lpui_brand_eyebrow`). While a game is in progress, a Resume card ("Format · N players · turn T", or "Best of 3 · game N · turn T" in a match) replaces the eyebrow and Start reads "Start new game". After a finished game the card reads "Last game" ("Name won · Format · m:ss", "Name won the match 2-1 · m:ss" once a match is decided, or "No winner · Format · m:ss") with a Summary button that opens the table behind the final summary.
 - **Dice / Coin**: see Tools. **Layout**: one choice for 2 players and one for 3-4. **Settings**: rows that open the sub-screens.
 
 ## Tables
@@ -108,7 +118,7 @@ The Settings page rows, in order: Players, Table, Game rules, Display, About. Ea
 - **Table**: hold step segmented control (1 / 5 / 10), turn counter on the hub, turn timer, and the Monarch crown placement (Chip / Name / Corner).
 - **Game rules**: poison, commander damage, commander damage lowers life, Monarch ("Reminds the Monarch to draw a card"), commander tax ("Commander games only").
 - **Display**: brightness slider, sleep segmented control, dim when idle, stay awake during a game.
-- **About**: version, MIT license, author Enol Iglesias, credits for LVGL, Montserrat and the Mana font's symbols, and Wizards of the Coast's Fan Content notice (the coin's mana symbols).
+- **About**: the 64 px logo left of the name and version, then the version, MIT license, author Enol Iglesias, credits for LVGL, Montserrat and the Mana font's symbols, and Wizards of the Coast's Fan Content notice (the coin's mana symbols).
 
 ## Battery
 
@@ -127,4 +137,4 @@ Indicators only, never controls; the rule is in [battery](../domain/battery.md).
 
 ## Theme
 
-Tokens and the player palette are the ones in the `ui-design` skill. Fonts: generated Montserrat ExtraBold (life 84/104/120, titles 34, values 28) and Bold (14/16/18); the text fonts include `Ñ` for names, with the built-in Montserrat for captions and `LV_SYMBOL_*`; `sim/lv_conf.h` enables the built-ins 12, 14, 16, 18 and 28. `lpui_theme_init` sets the fallback of the generated label fonts to the built-in of the same size (28, 14, 16, 18) at startup, because under MSVC LVGL is a DLL and its fonts' addresses are not constant initializers. The circle cache (`LV_DRAW_SW_CIRCLE_CACHE_SIZE`) holds 12 radii, sized for what one screen draws (about ten); the UI as a whole uses more, and a screen with more than 12 would only redraw its corners more slowly.
+Tokens and the player palette are the ones in the `ui-design` skill. Fonts: generated Montserrat ExtraBold (life 84/104/120, titles 34, values 28, and the boot wordmark 46 with only its letters) and Bold (14/16/18); the text fonts include `Ñ` for names, with the built-in Montserrat for captions and `LV_SYMBOL_*`; `sim/lv_conf.h` enables the built-ins 12, 14, 16, 18 and 28. `lpui_theme_init` sets the fallback of the generated label fonts to the built-in of the same size (28, 14, 16, 18) at startup, because under MSVC LVGL is a DLL and its fonts' addresses are not constant initializers. The circle cache (`LV_DRAW_SW_CIRCLE_CACHE_SIZE`) holds 12 radii, sized for what one screen draws (about ten); the UI as a whole uses more, and a screen with more than 12 would only redraw its corners more slowly.

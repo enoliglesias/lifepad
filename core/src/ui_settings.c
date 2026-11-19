@@ -610,10 +610,14 @@ static void build_rules(lv_obj_t *screen)
 static void build_about(lv_obj_t *screen)
 {
     lpui_sub_header(screen, "About", on_back);
+    /* Centered on the name and version beside it. */
+    lv_obj_t *logo = lv_image_create(screen);
+    lv_image_set_src(logo, &lp_logo_64);
+    lv_obj_set_pos(logo, 40, 100);
     lv_obj_t *name = lpui_label(screen, &lp_font_value_28, UI_TEXT, "Lifepad");
-    lv_obj_set_pos(name, 40, 104);
+    lv_obj_set_pos(name, 120, 104);
     lv_obj_t *version = lpui_label(screen, &lp_font_bold_14, UI_TEXT_2, "Version " UI_VERSION);
-    lv_obj_set_pos(version, 40, 142);
+    lv_obj_set_pos(version, 120, 142);
 
     static const char *const k_lines[] = {
         "A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.",
@@ -623,12 +627,13 @@ static void build_about(lv_obj_t *screen)
         "Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. "
         "Portions of the materials used are property of Wizards of the Coast. (c) Wizards of the Coast LLC.",
     };
-    lv_obj_t *above = version;
+    lv_obj_t *above = logo;
     for (size_t i = 0; i < sizeof k_lines / sizeof k_lines[0]; i++) {
         lv_obj_t *line = lpui_label(screen, &lp_font_bold_14, UI_TEXT, k_lines[i]);
         lv_obj_set_width(line, CONTENT_W);
         lv_label_set_long_mode(line, LV_LABEL_LONG_WRAP);
-        lv_obj_align_to(line, above, LV_ALIGN_OUT_BOTTOM_LEFT, 0, i == 0 ? 28 : 16);
+        /* The first line keeps its place under the version, now beside the logo. */
+        lv_obj_align_to(line, above, LV_ALIGN_OUT_BOTTOM_LEFT, 0, i == 0 ? 24 : 16);
         above = line;
     }
 }

@@ -239,9 +239,7 @@ static void on_resume(lv_event_t *e)
 
 static void build_play(lv_obj_t *page)
 {
-    s_eyebrow = lpui_label(page, &lv_font_montserrat_12, UI_TEXT_2, "LIFEPAD");
-    lv_obj_set_style_text_letter_space(s_eyebrow, 3, 0);
-    lv_obj_set_pos(s_eyebrow, 40, 40);
+    s_eyebrow = lpui_brand_eyebrow(page);
     s_title = lpui_label(page, &lp_font_title_34, UI_TEXT, "Play");
     lv_obj_set_pos(s_title, 40, 56);
 
@@ -387,7 +385,9 @@ static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_scree
 
 static void build_settings(lv_obj_t *page)
 {
-    lpui_page_header(page, "LIFEPAD", "Settings");
+    lpui_brand_eyebrow(page);
+    lv_obj_t *title = lpui_label(page, &lp_font_title_34, UI_TEXT, "Settings");
+    lv_obj_set_pos(title, 40, 56);
     lv_obj_t *colors_sub = add_settings_row(page, 114, &s_settings_ctx[UI_SETTINGS_PLAYERS], "Players",
                                             "Names and colors per seat");
     lv_obj_t *colors_row = lv_obj_get_parent(colors_sub);

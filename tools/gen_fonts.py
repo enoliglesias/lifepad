@@ -18,6 +18,8 @@ OUT_DIR = ROOT / "core" / "assets"
 ASCII = "".join(chr(c) for c in range(0x20, 0x7F))
 TEXT_EXTRA = "·−Ñ"  # middle dot, minus sign, N with tilde (player names)
 DIGITS = "-0123456789"
+# The boot screen's "Lıfepad": a dotless i, whose dot is a heart image.
+WORDMARK = "Lfepad\u0131"
 
 # name, ttf, pixel size, characters, tight (line box = glyph box), needs a built-in fallback for LV_SYMBOL_*
 FONTS = [
@@ -25,6 +27,7 @@ FONTS = [
     ("lp_font_life_104", "Montserrat-ExtraBold.ttf", 104, DIGITS, True, False),
     ("lp_font_life_120", "Montserrat-ExtraBold.ttf", 120, DIGITS, True, False),
     ("lp_font_title_34", "Montserrat-ExtraBold.ttf", 34, ASCII, False, False),
+    ("lp_font_wordmark_46", "Montserrat-ExtraBold.ttf", 46, WORDMARK, False, False),
     ("lp_font_value_28", "Montserrat-ExtraBold.ttf", 28, ASCII + TEXT_EXTRA, False, True),
     ("lp_font_bold_14", "Montserrat-Bold.ttf", 14, ASCII + TEXT_EXTRA, False, True),
     ("lp_font_bold_16", "Montserrat-Bold.ttf", 16, ASCII + TEXT_EXTRA, False, True),

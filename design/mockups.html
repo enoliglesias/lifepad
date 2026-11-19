@@ -99,6 +99,17 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 /* ---------- Menus ---------- */
 .page { position: relative; width: 480px; height: 480px; padding: 40px 40px 0; display: flex; flex-direction: column; gap: 14px; }
 .page.sub { padding-top: 24px; }
+/* ---------- Logo ---------- */
+.boot { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; }
+.wordmark { font-size: 46px; font-weight: 800; letter-spacing: -.5px; line-height: 1; white-space: nowrap; }
+.wordmark .i { position: relative; display: inline-block; }
+.wordmark .i svg { position: absolute; left: 50%; transform: translateX(-50%); top: -.02em; width: .3em; height: .3em; }
+.boot-ver { position: absolute; bottom: 28px; left: 0; right: 0; text-align: center; font-size: 14px; font-weight: 700; letter-spacing: 3px; color: var(--text-2); }
+.eyebrow.brand { display: flex; align-items: center; gap: 8px; }
+.about-head { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
+.about-head b { display: block; font-size: 28px; font-weight: 800; }
+.about-head span { display: block; font-size: 14px; font-weight: 700; color: var(--text-2); margin-top: 4px; }
+.about-p { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.4; }
 .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 3px; color: var(--text-2); }
 .title { font-size: 34px; font-weight: 800; margin: -10px 0 0; display: flex; align-items: center; gap: 12px; }
 .label { font-size: 13px; font-weight: 600; color: var(--text-2); margin-bottom: -6px; }
@@ -351,6 +362,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 <section>
   <h2>1. Main menu: vertical pager</h2>
   <div class="row" id="menu-row"></div>
+</section>
+
+<section>
+  <h2>Logo</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The split heart of a player panel (the minus and plus halves) on a rounded square like the screen, all in crimson, the heart set apart by a dark outline that also runs down the split. Our own drawing: Wizards of the Coast&rsquo;s lifelink symbol would make the device look like an official product, which the Fan Content Policy does not allow. The name is <b>Lifepad</b>, one word, in Montserrat ExtraBold, with a small heart for the dot of the &ldquo;i&rdquo;. The logo shows on the boot screen, beside LIFEPAD on the main menu and on the About screen; off the screen, on the case, the Wi-Fi page and as the Bluetooth name. Never on the table: there the life totals come first. On LVGL it is an ARGB image drawn by <code>tools/gen_icons.py</code> at each size used.</p>
+  <div class="row" id="logo-row"></div>
 </section>
 
 <section>
@@ -1593,6 +1610,43 @@ figure('battery-row', 'States', [
 ], `<div class="page sub"><div class="eyebrow">BATTERY</div><div class="title">States</div><div class="batt-states">
   ${[[82, false, 'On battery'], [47, true, 'Charging'], [12, false, 'Low (15 % or less)'], [9, true, 'Charging from low']].map(([l, c, s]) => `<div class="rowi"><span class="grow">${s}</span>${batt(l, c)}</div>`).join('')}
 </div></div>`);
+
+/* ================= Logo ================= */
+const HEART = 'M50 88C20 66 6 48 6 32C6 18 17 8 30 8C39 8 46 13 50 20C54 13 61 8 70 8C83 8 94 18 94 32C94 48 80 66 50 88Z';
+const CRIMSON = '#b23a48';
+let logoId = 0;
+/* A player panel's split heart on a rounded square like the screen, set apart from it by a dark outline that
+   also runs down the split. */
+function logo(s) {
+  const k = ++logoId;
+  return `<svg viewBox="0 0 100 100" width="${s}" height="${s}"><defs>
+    <clipPath id="la${k}"><rect x="-10" y="-10" width="57.5" height="120"/></clipPath><clipPath id="lb${k}"><rect x="52.5" y="-10" width="57.5" height="120"/></clipPath></defs>
+    <rect x="4" y="4" width="92" height="92" rx="22" fill="${CRIMSON}"/>
+    <g transform="translate(14 16.5) scale(.72)"><path d="${HEART}" fill="#0c0d10" stroke="#0c0d10" stroke-width="11" stroke-linejoin="round"/>
+    <path d="${HEART}" fill="${CRIMSON}" clip-path="url(#la${k})"/><path d="${HEART}" fill="${CRIMSON}" clip-path="url(#lb${k})"/>
+    <g fill="#fff" fill-opacity=".9"><rect x="16" y="34" width="23" height="8" rx="4"/><rect x="60" y="34" width="23" height="8" rx="4"/><rect x="67.5" y="26.5" width="8" height="23" rx="4"/></g></g></svg>`;
+}
+const wordmark = () => `<div class="wordmark">L<span class="i">&#305;<svg viewBox="0 0 100 100"><path d="${HEART}" fill="${CRIMSON}"/></svg></span>fepad</div>`;
+figure('logo-row', 'Boot screen', [
+  'The logo at 150 px, the name and the version, on <code>bg</code>, while the other screens are built and for at least 1 s, so it does not flash; then the main menu. It takes no touches.',
+  'The name is text in the title font with a dotless &ldquo;i&rdquo; (&#305;, to add to <code>tools/gen_fonts.py</code>) and a small crimson heart image over it.',
+], `<div class="boot">${logo(150)}${wordmark()}</div><div class="boot-ver">LIFE COUNTER &middot; v0.1.0</div>`);
+{
+  const page = el(pages[0]());
+  const eyebrow = page.querySelector('.eyebrow');
+  eyebrow.classList.add('brand');
+  eyebrow.innerHTML = `${logo(16)}LIFEPAD`;
+  wire(figure('logo-row', 'Main menu', [
+    'A 16 px logo before LIFEPAD on the eyebrow line of the Play and Settings pages, the pages whose eyebrow is the name. The line keeps its height, so nothing below moves.',
+  ], page).parentElement);
+}
+figure('logo-row', 'About', [
+  'The logo at 64 px left of the name and version, which move right beside it; the text below keeps its place.',
+], sub('About', `<div class="about-head">${logo(64)}<div><b>Lifepad</b><span>Version 0.1.0</span></div></div>
+  <p class="about-p">A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.</p>
+  <p class="about-p">Made by Enol Iglesias. MIT License.</p>
+  <p class="about-p">Built with LVGL (MIT), the Montserrat font and the Mana font&rsquo;s symbols by Andrew Gioia (both SIL Open Font License 1.1).</p>
+  <p class="about-p">Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. &copy; Wizards of the Coast LLC.</p>`));
 
 /* ================= Color tokens ================= */
 const uiTokens = [['bg', '#0c0d10'], ['surface', '#17191e'], ['surface-2', '#22252c'], ['line', '#30343d'], ['text', '#f4f6f8'], ['text-2', '#a5adb9'], ['accent', '#f0b94d'], ['danger', '#ec7a70'], ['gain', '#4ade80'], ['loss', '#f87171']];

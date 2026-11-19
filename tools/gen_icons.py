@@ -147,6 +147,40 @@ def history_icon(c):
     c.line([(12, 8), (12, 12), (15, 14)], width=2)
 
 
+# ---------- Logo ----------
+
+HEART = "M50 88C20 66 6 48 6 32C6 18 17 8 30 8C39 8 46 13 50 20C54 13 61 8 70 8C83 8 94 18 94 32C94 48 80 66 50 88Z"
+LOGO_RED = 0xb23a48  # the crimson of the player palette
+LOGO_DARK = 0x0c0d10  # the bg token
+
+
+def heart(c):
+    c.polygon(svg_subpaths(HEART)[0])
+
+
+def logo(c):
+    """A player panel's split heart, with its minus and plus, on a rounded square like the screen; a dark
+    outline sets the heart apart from the square and runs down the split."""
+    def at(x, y):
+        return 14 + x * .72, 16.5 + y * .72
+
+    def rect(x, y, w, h, color):
+        (x0, y0), (x1, y1) = at(x, y), at(x + w, y + h)
+        c.rect(x0, y0, x1 - x0, y1 - y0, radius=(min(w, h) / 2) * .72, alpha=color)
+
+    red, dark, glyph = _mix(LOGO_RED, 0, 0), _mix(LOGO_DARK, 0, 0), _mix(LOGO_RED, 0xffffff, .9)
+    c.rect(4, 4, 92, 92, radius=22, alpha=red)
+    pts = [at(x, y) for x, y in svg_subpaths(HEART)[0]]
+    # As an SVG stroke under its fill: only the outer half of the outline shows.
+    c.outline(pts, 11 * .72, dark)
+    c.polygon(pts, red)
+    (x0, y0), (x1, y1) = at(47.5, 20), at(52.5, 88)
+    c.rect(x0, y0, x1 - x0, y1 - y0, alpha=dark)
+    rect(16, 34, 23, 8, glyph)
+    rect(60, 34, 23, 8, glyph)
+    rect(67.5, 26.5, 8, 23, glyph)
+
+
 def battery_icon(c):
     # Outline and nub only: the UI draws the fill as a box as wide as the level.
     c.rect(1, 1, 21, 12, radius=3, width=2)
@@ -335,6 +369,7 @@ ICONS = [
     ("lp_icon_history_24", history_icon, 24, 24, 24, 24),
     ("lp_icon_battery_26", battery_icon, 26, 14, 26, 14),
     ("lp_icon_bolt_14", bolt_icon, 10, 14, 10, 14),
+    ("lp_icon_heart_14", heart, 14, 14, 100, 100),
     ("lp_coin_beads", coin_beads, 180, 180, 180, 180),
     ("lp_mana_b_88", mana(MANA_B), 88, 88, 32, 32),
     ("lp_mana_w_88", mana(MANA_W), 88, 88, 32, 32),
@@ -346,7 +381,7 @@ ICONS = [
 COLOR_IMAGES = [(f"lp_die_d{s}", die(s), 110, 116) + DIE_VIEW[2:] + DIE_VIEW[:2] for s in DIE_COLOR] + [
     # Tighter than DIE_VIEW (no shadow or outline) and 4 units per pixel both ways.
     (f"lp_die_mini_d{s}", die(s, shadow=False), 26, 27, 104, 108, -2, -4) for s in DIE_COLOR
-]
+] + [(f"lp_logo_{s}", logo, s, s, 100, 100) for s in (16, 64, 150)]
 
 
 def main():

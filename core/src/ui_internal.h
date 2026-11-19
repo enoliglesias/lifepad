@@ -107,6 +107,8 @@ lv_obj_t *lpui_button_text(lv_obj_t *button, const lv_font_t *font, const char *
 lv_obj_t *lpui_image(lv_obj_t *parent, const lv_image_dsc_t *src, uint32_t color);
 lv_obj_t *lpui_switch(lv_obj_t *parent, bool on);
 void lpui_page_header(lv_obj_t *page, const char *eyebrow, const char *title);
+/* The 16 px logo and LIFEPAD on a page's eyebrow line, as one object to hide or show. */
+lv_obj_t *lpui_brand_eyebrow(lv_obj_t *page);
 lv_obj_t *lpui_sub_header(lv_obj_t *screen, const char *title, lv_event_cb_t back_cb);
 lv_obj_t *lpui_bar(lv_obj_t *parent, int32_t w, int32_t h);
 void lpui_set_flag(lv_obj_t *obj, lv_obj_flag_t flag, bool on);
