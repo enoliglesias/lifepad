@@ -21,6 +21,7 @@ static bool s_dimmed;
 
 static lp_stats_t s_stats;
 static lp_history_t s_history;
+static lp_match_t s_match;
 
 /* The last state stored or loaded; a save happens only when the packed state differs from it. */
 static lp_save_t s_saved;
@@ -93,6 +94,8 @@ void lpui_start_game(lp_format_t format, uint8_t players)
     lpui_state.in_game = true;
     lp_stats_reset(lpui_state.stats, lpui_state.game);
     lp_history_clear(lpui_state.history);
+    lp_match_start(lpui_state.match, format == LP_FORMAT_STANDARD && players == LP_MATCH_PLAYERS &&
+                                         lpui_state.settings->match_play);
     lpui_sheets_reset_game();
     lpui_table_reset_tallies();
     lpui_resume_game();
@@ -173,7 +176,7 @@ static void on_save_check(lv_timer_t *timer)
     (void)timer;
     static lp_save_t s_current;
     if (!lp_save_pack(&s_current, lpui_state.settings, lpui_state.game, lpui_state.stats, lpui_state.history,
-                      lpui_state.format, lpui_state.in_game) ||
+                      lpui_state.match, lpui_state.format, lpui_state.in_game) ||
         memcmp(&s_current, &s_saved, sizeof s_current) == 0) {
         return;
     }
@@ -198,21 +201,24 @@ static void load_saved_state(void)
     static lp_game_t s_game;
     static lp_stats_t s_loaded_stats;
     static lp_history_t s_loaded_history;
+    lp_match_t match;
     lp_format_t format;
     bool in_game;
-    if (!lp_save_unpack(&s_saved, &s_settings, &s_game, &s_loaded_stats, &s_loaded_history, &format, &in_game)) {
+    if (!lp_save_unpack(&s_saved, &s_settings, &s_game, &s_loaded_stats, &s_loaded_history, &match, &format,
+                        &in_game)) {
         return;
     }
     *lpui_state.settings = s_settings;
     *lpui_state.game = s_game;
     *lpui_state.stats = s_loaded_stats;
     *lpui_state.history = s_loaded_history;
+    *lpui_state.match = match;
     lpui_state.format = format;
     lpui_state.in_game = in_game;
     /* Compare later saves with the state as restored (a finished game's bytes are dropped on load),
      * so an unchanged state is not written again at every boot. */
     lp_save_pack(&s_saved, lpui_state.settings, lpui_state.game, lpui_state.stats, lpui_state.history,
-                 lpui_state.format, lpui_state.in_game);
+                 lpui_state.match, lpui_state.format, lpui_state.in_game);
     s_saved_at = lv_tick_get();
 }
 
@@ -228,6 +234,7 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
         .settings = settings,
         .stats = &s_stats,
         .history = &s_history,
+        .match = &s_match,
         .platform = platform,
         .format = LP_FORMAT_COMMANDER,
         .in_game = false,

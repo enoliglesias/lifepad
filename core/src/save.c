@@ -8,9 +8,16 @@
 
 /* The blob is raw struct bytes: any layout change must bump LP_SAVE_VERSION, and these asserts make
  * such a change fail to build until the expected size is updated along with the version. */
-_Static_assert(sizeof(lp_save_t) == 852, "lp_save_t layout changed: bump LP_SAVE_VERSION and update this size");
+_Static_assert(sizeof(lp_save_t) == 860, "lp_save_t layout changed: bump LP_SAVE_VERSION and update this size");
 _Static_assert(offsetof(lp_save_t, checksum) + sizeof(uint32_t) == sizeof(lp_save_t),
                "the checksum must be the last bytes of lp_save_t");
+
+/* A match is played only in a Standard game, which always has LP_MATCH_PLAYERS players. */
+static bool match_fits(const lp_match_t *match, const lp_game_t *game, lp_format_t format)
+{
+    return lp_match_is_valid(match) &&
+           (!lp_match_on(match) || (format == LP_FORMAT_STANDARD && lp_game_players(game) == LP_MATCH_PLAYERS));
+}
 
 /* A saved game must be one its format can start: player count in range and its starting life. */
 static bool fits_format(const lp_game_t *game, lp_format_t format)
@@ -34,9 +41,9 @@ uint32_t lp_save_checksum(const lp_save_t *save)
 }
 
 bool lp_save_pack(lp_save_t *save, const lp_settings_t *settings, const lp_game_t *game, const lp_stats_t *stats,
-                  const lp_history_t *history, lp_format_t format, bool in_game)
+                  const lp_history_t *history, const lp_match_t *match, lp_format_t format, bool in_game)
 {
-    if (save == NULL || settings == NULL || game == NULL || stats == NULL || history == NULL) {
+    if (save == NULL || settings == NULL || game == NULL || stats == NULL || history == NULL || match == NULL) {
         return false;
     }
     /* memcpy rather than struct assignment: it copies the sources' padding too, which is then
@@ -49,6 +56,7 @@ bool lp_save_pack(lp_save_t *save, const lp_settings_t *settings, const lp_game_
     memcpy(&save->game, game, sizeof *game);
     memcpy(&save->stats, stats, sizeof *stats);
     memcpy(&save->history, history, sizeof *history);
+    memcpy(&save->match, match, sizeof *match);
     save->format = format;
     save->in_game = in_game;
     save->checksum = lp_save_checksum(save);
@@ -56,10 +64,10 @@ bool lp_save_pack(lp_save_t *save, const lp_settings_t *settings, const lp_game_
 }
 
 bool lp_save_unpack(const lp_save_t *save, lp_settings_t *settings, lp_game_t *game, lp_stats_t *stats,
-                    lp_history_t *history, lp_format_t *format, bool *in_game)
+                    lp_history_t *history, lp_match_t *match, lp_format_t *format, bool *in_game)
 {
-    if (save == NULL || settings == NULL || game == NULL || stats == NULL || history == NULL || format == NULL ||
-        in_game == NULL) {
+    if (save == NULL || settings == NULL || game == NULL || stats == NULL || history == NULL || match == NULL ||
+        format == NULL || in_game == NULL) {
         return false;
     }
     /* Read the flag as a byte: a corrupted bool would be undefined behavior to use directly. */
@@ -72,7 +80,8 @@ bool lp_save_unpack(const lp_save_t *save, lp_settings_t *settings, lp_game_t *g
     const bool playing = in_game_byte == 1;
     if (playing && (!lp_game_is_valid(&save->game) || !fits_format(&save->game, save->format) ||
                     !lp_stats_is_valid(&save->stats, &save->game) ||
-                    !lp_history_is_valid(&save->history, &save->game))) {
+                    !lp_history_is_valid(&save->history, &save->game) ||
+                    !match_fits(&save->match, &save->game, save->format))) {
         return false;
     }
     memcpy(settings, &save->settings, sizeof *settings);
@@ -80,10 +89,12 @@ bool lp_save_unpack(const lp_save_t *save, lp_settings_t *settings, lp_game_t *g
         memcpy(game, &save->game, sizeof *game);
         memcpy(stats, &save->stats, sizeof *stats);
         memcpy(history, &save->history, sizeof *history);
+        memcpy(match, &save->match, sizeof *match);
     } else {
         memset(game, 0, sizeof *game);
         memset(stats, 0, sizeof *stats);
         lp_history_clear(history);
+        lp_match_start(match, false);
     }
     *format = playing ? save->format : LP_FORMAT_COMMANDER;
     *in_game = playing;

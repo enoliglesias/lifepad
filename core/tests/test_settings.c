@@ -33,6 +33,7 @@ static void defaults_match_the_design(void)
     CHECK(s.sleep_minutes == 15);
     CHECK(s.dim_when_idle);
     CHECK(!s.stay_awake_in_game);
+    CHECK(!s.match_play);
 }
 
 static void picking_a_used_color_swaps_seats(void)
@@ -413,6 +414,10 @@ static void bool_bytes_other_than_0_or_1_are_invalid(void)
 
     lp_settings_defaults(&s);
     poke(&s.stay_awake_in_game, 2);
+    CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    poke(&s.match_play, 2);
     CHECK(!lp_settings_is_valid(&s));
 }
 

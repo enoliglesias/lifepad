@@ -70,6 +70,7 @@ typedef struct {
     uint8_t sleep_minutes;    /* 0 = never */
     bool dim_when_idle;
     bool stay_awake_in_game;
+    bool match_play;          /* Standard games start a best-of-three match (the Play page's switch) */
     char names[LP_NAME_SLOTS][LP_NAME_SIZE];
     uint8_t seat_name[LP_MAX_PLAYERS]; /* slot in `names`, or LP_NO_NAME */
 } lp_settings_t;

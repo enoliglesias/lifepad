@@ -55,6 +55,7 @@ void lp_settings_defaults(lp_settings_t *settings)
         .sleep_minutes = 15,
         .dim_when_idle = true,
         .stay_awake_in_game = false,
+        .match_play = false,
         .seat_name = {LP_NO_NAME, LP_NO_NAME, LP_NO_NAME, LP_NO_NAME},
     };
 }
@@ -151,7 +152,8 @@ static bool bools_are_valid(const lp_settings_t *settings)
             return false;
         }
     }
-    return is_bool_byte(&settings->dim_when_idle) && is_bool_byte(&settings->stay_awake_in_game);
+    return is_bool_byte(&settings->dim_when_idle) && is_bool_byte(&settings->stay_awake_in_game) &&
+           is_bool_byte(&settings->match_play);
 }
 
 static bool seat_names_are_valid(const lp_settings_t *settings)

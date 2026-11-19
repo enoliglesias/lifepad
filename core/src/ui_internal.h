@@ -9,6 +9,7 @@
 #include "lifepad/format.h"
 #include "lifepad/game.h"
 #include "lifepad/history.h"
+#include "lifepad/match.h"
 #include "lifepad/settings.h"
 #include "lifepad/stats.h"
 #include "lifepad/ui.h"
@@ -81,6 +82,7 @@ typedef struct {
     lp_settings_t *settings;
     lp_stats_t *stats;     /* owned by ui.c, saved with the game */
     lp_history_t *history; /* owned by ui.c, saved with the game; every life and counter change goes through it */
+    lp_match_t *match;     /* owned by ui.c, saved with the game; kept across Next game */
     const lp_ui_platform_t *platform;
     lp_rng_t rng;
     lp_format_t format;
