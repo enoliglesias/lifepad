@@ -21,7 +21,7 @@ status: active
 - After init, player 0 is both the **first player** and the **active player**, and the turn is 1.
 - `lp_game_end_turn`: the next player in seat order (wrapping) who is not out becomes active; if everyone else is out, play simply moves on by one seat. Every time play passes the first player's seat, the turn goes up by one (up to `LP_TURN_MAX`, 999), even when the first player is out. The turn is therefore each player's own turn number, as players count it.
 - `lp_game_set_turn(game, turn)`: corrects the turn, 1..999; false for a game never initialized.
-- `lp_game_set_first_player(game, player)`: that player becomes first and active and the turn restarts at 1. The UI picks the player at random among those who are not out (among all of them if everyone is).
+- `lp_game_set_first_player(game, player)`: that player becomes first and active and the turn restarts at 1. The game menu's First player picks the player at random among those who are not out (among all of them if everyone is); Rematch and New match pick at random among all players, and Next game in a best-of-three match gives it to the loser of the game.
 
 ## Monarch
 

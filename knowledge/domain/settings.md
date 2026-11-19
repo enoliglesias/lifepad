@@ -19,6 +19,7 @@ status: active
 | `sleep_minutes` | 15 | One of 0 (never), 5, 15, 30 (`lp_settings_sleep_option(index)` lists them). |
 | `dim_when_idle` | true | Lower the backlight after 1 min without touches. |
 | `stay_awake_in_game` | false | Never sleep while a table is shown. |
+| `match_play` | false | The Play page's **Best of 3** switch for Standard: Start begins a best-of-three match ([match](match.md)). Kept between games, so the last choice stays. |
 | `names[8]` | all empty | The playgroup's saved names, `LP_NAME_SLOTS` (8) slots. |
 | `seat_name[4]` | `LP_NO_NAME` | Saved-name slot shown for each seat, or `LP_NO_NAME` for the default "Player N". |
 

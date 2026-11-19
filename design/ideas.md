@@ -99,10 +99,10 @@ The dice tool already has six dice. Add the planar die (planeswalk face, chaos f
 
 ## Tier 3: competitive and playgroup play
 
-### 16. Match play for 1v1 (M)
-Standard and Limited are played as best-of-three:
-- A match score on the hub (1-0), "Next game" instead of Rematch, and the **loser of the previous game chooses play or draw** (a two-button prompt facing that player).
-- The summary keeps each game and the match result.
+### 16. Match play for 1v1 (M) — done
+Standard and Limited are played as best-of-three.
+- Built (`lp_match_t`, see `knowledge/domain/match.md`): a **Best of 3** switch next to the player count for Standard, a chip with two circles on each panel that fill on their own when a game ends (a tap opens a sheet to fix them), and **Next game** / **New match** instead of Rematch; the loser of a game starts the next one.
+- Possible follow-ups: a play-or-draw prompt for the loser instead of always playing first, a summary that keeps each game of the match, and a way to fix a wrong winner of the deciding game (today the table is read-only after the end, so only New match moves on).
 
 ### 17. Round timer with extra turns (S/M)
 Tournament rounds: 50 minutes, then 5 extra turns.
@@ -169,4 +169,4 @@ Deal secret roles (Leader, Guardian, Assassin, Traitor) and let each player peek
 2. Format presets (8): small, and it covers most real tables.
 3. "This turn" figures (9) and reminders (11): cheap, and unique to Lifepad.
 4. Partner commanders (4), Initiative (10).
-5. Match play (16) and the round timer (17) for 1v1 players; playgroup records (19) for Commander groups.
+5. The round timer (17) for 1v1 players; playgroup records (19) for Commander groups.

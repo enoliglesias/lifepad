@@ -12,10 +12,11 @@ Built with C and [LVGL](https://lvgl.io/). The UI can be developed on a PC with 
 - Tap the darker or brighter half of a panel to lose or gain life; hold for steps of 5 (or 1 or 10, in Settings). A pill shows the running change.
 - Turns that pass clockwise, a random first player, the Monarch, commander damage, commander tax (a tap per cast) and optional poison.
 - Players at 0 life, 10 poison or 21 commander damage fade out and are skipped, with a tap to keep them in.
+- Best of three for Standard 1v1: a switch on the Play page, two circles per player that fill as games are won, and Next game with the loser starting.
 - Hold a player's name to concede, lose another way, or win with an alternate win; the Monarch passes on when its holder leaves.
 - A turn timer on the center hub (on by default).
 - A history of the last life and counter changes (32 entries; a group change takes one per player) with Undo, and group life changes in one step: drain, each opponent loses, everyone loses or gains.
-- A game summary (time per player and turn, life lost and gained, commander damage, eliminations), a winner card when one player is left, End game, and Rematch with a new random first player.
+- A game summary (time per player and turn, life lost and gained, commander damage, eliminations), a winner card when one player is left, End game, and Rematch with a new random first player (Next game or New match in a best of three).
 - Player names from a saved list of up to 8, typed once on an on-screen keyboard.
 - Layouts facing each other around the table or all on the same side.
 - Dice (d4 to d20, up to five at once) and a coin.

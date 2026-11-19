@@ -9,7 +9,7 @@ Lifepad is a life counter for Magic: The Gathering (Commander, Standard, ...) th
 
 ## C4 level 1: context
 
-- **Players** tap the touch screen to track life, turns, counters and the Monarch, to roll dice or flip a coin, and to review a game summary and declare the winner. No network or accounts are involved; the game, its statistics, its change history and the settings are kept in local storage (a file in the simulator, NVS on the board; see [persistence](../domain/persistence.md)).
+- **Players** tap the touch screen to track life, turns, counters and the Monarch, to roll dice or flip a coin, and to review a game summary and declare the winner. No network or accounts are involved; the game, its statistics, its change history, the best-of-three score and the settings are kept in local storage (a file in the simulator, NVS on the board; see [persistence](../domain/persistence.md)).
 - **Lifepad** is the only system. It has no external services.
 
 ## C4 level 2: containers
@@ -24,12 +24,12 @@ The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a 
 
 ## Repository layout
 
-- `core/include/lifepad/`: public headers `game.h`, `format.h`, `settings.h`, `dice.h`, `stats.h`, `history.h`, `save.h`, `ui.h` (also `LP_SCREEN_W` / `LP_SCREEN_H`, 480x480).
-- `core/src/`: logic in `game.c`, `format.c`, `settings.c`, `dice.c`, `stats.c`, `history.c`, `save.c`; screens in `ui*.c` (see [screens](screens.md)).
+- `core/include/lifepad/`: public headers `game.h`, `format.h`, `settings.h`, `dice.h`, `stats.h`, `history.h`, `match.h`, `save.h`, `ui.h` (also `LP_SCREEN_W` / `LP_SCREEN_H`, 480x480).
+- `core/src/`: logic in `game.c`, `format.c`, `settings.c`, `dice.c`, `stats.c`, `history.c`, `match.c`, `save.c`; screens in `ui*.c` (see [screens](screens.md)).
 - `core/assets/`: generated fonts and icons (`lp_assets.h`) and the Montserrat license `OFL.txt`.
 - `tools/`: `gen_fonts.py` and `gen_icons.py`, which regenerate `core/assets/` ([ADR 0003](../adr/0003-generated-fonts-and-icons.md)).
 - `design/mockups.html`: screen sketches and the user guide.
-- `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, `test_stats.c`, `test_history.c`, `test_save.c`, CTest tests named `game`, `format`, `settings`, `dice`, `stats`, `history`, `save`.
+- `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, `test_stats.c`, `test_history.c`, `test_match.c`, `test_save.c`, CTest tests named `game`, `format`, `settings`, `dice`, `stats`, `history`, `match`, `save`.
 - `sim/`: `main.c`, `lv_conf.h`, `CMakeLists.txt` (the top-level CMake project of the simulator build).
 - `scripts/sim.ps1`: configure, build, test and launch the simulator from any PowerShell.
 
@@ -42,6 +42,6 @@ The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a 
 
 ## Build targets and tests
 
-- `lifepad_core` and `lifepad_ui` (static libraries; `lifepad_ui` also compiles `core/assets/`), `lifepad_sim` (executable), `test_game`, `test_format`, `test_settings`, `test_dice`, `test_stats`, `test_history`, `test_save` (executables).
+- `lifepad_core` and `lifepad_ui` (static libraries; `lifepad_ui` also compiles `core/assets/`), `lifepad_sim` (executable), `test_game`, `test_format`, `test_settings`, `test_dice`, `test_stats`, `test_history`, `test_match`, `test_save` (executables).
 - The project's own targets build with warnings as errors (`/W4 /WX` on MSVC, `-Wall -Wextra -Werror` elsewhere). LVGL and SDL2 are not held to that.
-- Tests cover the logic modules (game, formats, settings, dice, stats, history, save) only; the UI is checked by running the simulator.
+- Tests cover the logic modules (game, formats, settings, dice, stats, history, match, save) only; the UI is checked by running the simulator.

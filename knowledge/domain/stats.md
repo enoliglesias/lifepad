@@ -23,7 +23,7 @@ status: active
 
 ## Events
 
-- `lp_stats_reset(stats, game)`: zeroes everything and sets each lowest life to the current total. Called for a new game, a restart and a rematch.
+- `lp_stats_reset(stats, game)`: zeroes everything and sets each lowest life to the current total. Called for a new game, a restart, a rematch, Next game and New match.
 - `lp_stats_tick(stats, game, ms)`: adds `ms` to the game time, the turn in progress and the Monarch's time (saturating). Ignored once the game has ended.
 - `lp_stats_end_turn(stats, game)`: closes the active player's turn (count, total, longest; counts saturate) and starts a new one at 0. Call it before `lp_game_end_turn`. Ignored for a game never started or once the game has ended.
 - `lp_stats_restart_turn(stats)`: drops the time of the turn in progress, for example when the first player is picked. Turns already played stay, so picking the first player mid-game can show fewer rounds than turns played.
