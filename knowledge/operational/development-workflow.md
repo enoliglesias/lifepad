@@ -21,6 +21,8 @@ All must pass with zero warnings in the project's own code:
 ## Building and running the simulator (Windows)
 `.\scripts\sim.ps1` from any PowerShell loads the MSVC environment (through a temporary batch file, because nested quotes break `cmd /c` on paths with spaces), configures on first run, builds, runs the tests and launches `build\bin\lifepad_sim.exe`. First configure downloads LVGL and SDL2.
 
+Ninja tracks header dependencies through the compiler's `/showIncludes` prefix, which CMake detects when it first configures. A localized MSVC prints it in the console's code page ("Nota: inclusión del archivo:" in Spanish), so configure and build from the same kind of console, as the script does in one batch file. When they differ the prefix never matches, a header change does not rebuild the files that include it, old struct layouts get linked and MSVC's run-time checks stop the tests (`rules.ninja` shows the detected `msvc_deps_prefix`, and `ninja -C build -t deps <object>` lists no headers). Fix it by deleting `build\CMakeFiles\<cmake version>` and configuring again from the console that builds.
+
 By hand, from a Developer PowerShell: `cmake -S sim -B build -G Ninja`, `cmake --build build`, `ctest --test-dir build`.
 
 ## Regenerating fonts and icons
