@@ -9,7 +9,7 @@ extern const lv_font_t lp_font_life_84;
 extern const lv_font_t lp_font_life_104;
 extern const lv_font_t lp_font_life_120;
 extern const lv_font_t lp_font_title_34;
-/* The boot screen's wordmark: only the letters of "Lifepad" and a dotless i. */
+/* The boot screen's wordmark: only the letters of "Lifepad". */
 extern const lv_font_t lp_font_wordmark_46;
 /* Writable: lpui_theme_init sets their built-in fallback for LV_SYMBOL_* at startup. */
 extern lv_font_t lp_font_value_28;
@@ -43,7 +43,6 @@ extern const lv_image_dsc_t lp_icon_bell_14;
 /* Battery outline and nub (26x14; the UI draws the fill) and a charging bolt (10x14). */
 extern const lv_image_dsc_t lp_icon_battery_26;
 extern const lv_image_dsc_t lp_icon_bolt_14;
-extern const lv_image_dsc_t lp_icon_heart_14;
 
 /* Coin parts: the ring of beads (180x180) and the black and white mana symbols (Mana font, SIL OFL
  * 1.1; the symbols are (c) Wizards of the Coast). */

@@ -170,36 +170,45 @@ def bell_icon(c):
 
 # ---------- Logo ----------
 
-HEART = "M50 88C20 66 6 48 6 32C6 18 17 8 30 8C39 8 46 13 50 20C54 13 61 8 70 8C83 8 94 18 94 32C94 48 80 66 50 88Z"
-LOGO_RED = 0xb23a48  # the crimson of the player palette
-LOGO_DARK = 0x0c0d10  # the bg token
-
-
-def heart(c):
-    c.polygon(svg_subpaths(HEART)[0])
+# Each seat's default color in that seat's quarter of the four-player table (seats go clockwise from the bottom
+# left: indigo, crimson, emerald, violet), listed top left, top right, bottom left, bottom right, with the quarter's
+# corner and its sign, crossed: minus top left and bottom right, plus in the other two. Then the bg and accent tokens.
+LOGO_SEATS = ((0xb23a48, 4, 4, False), (0x1d7a5f, 52, 4, True), (0x3d4fb0, 4, 52, True), (0x7b45a6, 52, 52, False))
+LOGO_DARK = 0x0c0d10
+LOGO_HUB = 0xf0b94d
 
 
 def logo(c):
-    """A player panel's split heart, with its minus and plus, on a rounded square like the screen; a dark
-    outline sets the heart apart from the square and runs down the split."""
-    def at(x, y):
-        return 14 + x * .72, 16.5 + y * .72
+    """The four-player table from above: the seat colors in their quarters of a rounded square like the screen,
+    dark gaps, a gold hub ringed in the background color, and crossed signs: a minus top left and bottom right, a
+    plus in the other two."""
+    for color, x, y, plus in LOGO_SEATS:
+        fill = _mix(color, 0, 0)
+        # Only the quarter's outer corner is rounded: two square-cornered bands cover the other three.
+        c.rect(x, y, 44, 44, radius=22, alpha=fill)
+        c.rect(x + (0 if x > 50 else 22), y, 22, 44, alpha=fill)
+        c.rect(x, y + (0 if y > 50 else 22), 44, 22, alpha=fill)
+        # White at 92 % over the quarter, as an opaque color: the canvas does not blend.
+        glyph = _mix(color, 0xffffff, .92)
+        cx, cy = x + 22, y + 22
+        c.rect(cx - 9, cy - 3, 18, 6, radius=3, alpha=glyph)
+        if plus:
+            c.rect(cx - 3, cy - 9, 6, 18, radius=3, alpha=glyph)
+    c.circle(50, 50, 13, alpha=_mix(LOGO_DARK, 0, 0))
+    c.circle(50, 50, 9, alpha=_mix(LOGO_HUB, 0, 0))
 
-    def rect(x, y, w, h, color):
-        (x0, y0), (x1, y1) = at(x, y), at(x + w, y + h)
-        c.rect(x0, y0, x1 - x0, y1 - y0, radius=(min(w, h) / 2) * .72, alpha=color)
 
-    red, dark, glyph = _mix(LOGO_RED, 0, 0), _mix(LOGO_DARK, 0, 0), _mix(LOGO_RED, 0xffffff, .9)
-    c.rect(4, 4, 92, 92, radius=22, alpha=red)
-    pts = [at(x, y) for x, y in svg_subpaths(HEART)[0]]
-    # As an SVG stroke under its fill: only the outer half of the outline shows.
-    c.outline(pts, 11 * .72, dark)
-    c.polygon(pts, red)
-    (x0, y0), (x1, y1) = at(47.5, 20), at(52.5, 88)
-    c.rect(x0, y0, x1 - x0, y1 - y0, alpha=dark)
-    rect(16, 34, 23, 8, glyph)
-    rect(60, 34, 23, 8, glyph)
-    rect(67.5, 26.5, 8, 23, glyph)
+def logo_small(c):
+    """The logo for 16 px, on whole pixels: 7 px quarters with 1 px gaps (15 px, one row and column left empty) and
+    the gold hub, without the signs, which would only be smudges at this size."""
+    for color, x, y, _ in LOGO_SEATS:
+        fill = _mix(color, 0, 0)
+        qx, qy = (0 if x < 50 else 8), (0 if y < 50 else 8)
+        c.rect(qx, qy, 7, 7, radius=3, alpha=fill)
+        c.rect(qx + (0 if qx else 3), qy, 4, 7, alpha=fill)
+        c.rect(qx, qy + (0 if qy else 3), 7, 4, alpha=fill)
+    c.circle(7.5, 7.5, 3.3, alpha=_mix(LOGO_DARK, 0, 0))
+    c.circle(7.5, 7.5, 2.3, alpha=_mix(LOGO_HUB, 0, 0))
 
 
 def battery_icon(c):
@@ -395,7 +404,6 @@ ICONS = [
     ("lp_icon_bell_14", bell_icon, 14, 14, 24, 24),
     ("lp_icon_battery_26", battery_icon, 26, 14, 26, 14),
     ("lp_icon_bolt_14", bolt_icon, 10, 14, 10, 14),
-    ("lp_icon_heart_14", heart, 14, 14, 100, 100),
     ("lp_coin_beads", coin_beads, 180, 180, 180, 180),
     ("lp_mana_b_88", mana(MANA_B), 88, 88, 32, 32),
     ("lp_mana_w_88", mana(MANA_W), 88, 88, 32, 32),
@@ -407,7 +415,7 @@ ICONS = [
 COLOR_IMAGES = [(f"lp_die_d{s}", die(s), 110, 116) + DIE_VIEW[2:] + DIE_VIEW[:2] for s in DIE_COLOR] + [
     # Tighter than DIE_VIEW (no shadow or outline) and 4 units per pixel both ways.
     (f"lp_die_mini_d{s}", die(s, shadow=False), 26, 27, 104, 108, -2, -4) for s in DIE_COLOR
-] + [(f"lp_logo_{s}", logo, s, s, 100, 100) for s in (16, 64, 150)]
+] + [("lp_logo_16", logo_small, 16, 16, 16, 16)] + [(f"lp_logo_{s}", logo, s, s, 100, 100) for s in (64, 150)]
 
 
 def main():

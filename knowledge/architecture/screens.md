@@ -41,12 +41,12 @@ Symbols shared between these files use the `lpui_` prefix (`lpui_state`, `lpui_b
 ## Boot screen
 
 - Built and drawn first (`lv_refr_now`) by `lp_ui_create`, before the other screens and before the brightness is applied, so it shows while they are built and the backlight never lights an old frame: the 150 px logo (`lp_logo_150`) and the wordmark centered on `bg`, and "LIFE COUNTER · v" + `UI_VERSION` at the bottom (Bold 14, which has the "·" the built-in fonts lack, letter space 3, `text-2`). It takes no touches.
-- The wordmark is "Lıfepad" in `lp_font_wordmark_46` (a dotless "ı", so the dot can be a heart) with the 14 px heart (`lp_icon_heart_14`, crimson) resting on the stem of the "ı", placed from the font's glyph metrics.
+- The wordmark is "Lifepad" in `lp_font_wordmark_46` (`text`), which holds only its letters.
 - The menu loads once the screens are built and at least `BOOT_MIN_MS` (1 s) after the boot screen showed, so it never just flashes; a one-shot LVGL timer waits out the rest.
 
 ## Logo
 
-The split heart of a player panel (minus and plus halves, with their glyphs) on a crimson rounded square, set apart by a dark outline that also runs down the split; our own drawing, not Wizards of the Coast's lifelink symbol. ARGB8888 images at the sizes used: `lp_logo_16` (the eyebrow of the Play and Settings pages), `lp_logo_64` (About) and `lp_logo_150` (boot screen). Never on the table.
+The four-player table seen from above: the rounded square of the screen split into four quarters, each seat's default color in that seat's quarter of the four-player table (indigo bottom left, crimson top left, emerald top right, violet bottom right, clockwise as the seats go), with dark gaps between them and a gold hub (`accent` with a `bg` ring) in the middle, the accent of the active player and the turn. The signs are crossed: a − top left and bottom right, a + in the other two, all white. Our own drawing, nothing of Wizards of the Coast. ARGB8888 images at the sizes used: `lp_logo_16` (the eyebrow of the Play and Settings pages), `lp_logo_64` (About) and `lp_logo_150` (boot screen). At 16 px the signs would only be smudges and the gaps a blur, so `lp_logo_16` is a simpler copy on whole pixels: 7 px quarters with 1 px gaps (15 px, one row and column left empty) and the gold hub, without the signs. Never on the table.
 
 ## Main menu
 

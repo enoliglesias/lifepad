@@ -18,8 +18,8 @@ OUT_DIR = ROOT / "core" / "assets"
 ASCII = "".join(chr(c) for c in range(0x20, 0x7F))
 TEXT_EXTRA = "·−Ñ"  # middle dot, minus sign, N with tilde (player names)
 DIGITS = "-0123456789"
-# The boot screen's "Lıfepad": a dotless i, whose dot is a heart image.
-WORDMARK = "Lfepad\u0131"
+# The boot screen's "Lifepad": only its letters.
+WORDMARK = "Lifepad"
 
 # name, ttf, pixel size, characters, tight (line box = glyph box), needs a built-in fallback for LV_SYMBOL_*
 FONTS = [
