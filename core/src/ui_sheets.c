@@ -845,6 +845,7 @@ void lpui_sheets_end_game(uint8_t winner)
 {
     if (lp_stats_end(lpui_state.stats, lpui_state.game, lpui_state.settings, winner)) {
         lp_match_record_win(lpui_state.match, winner);
+        lpui_records_game_ended();
     }
     lpui_table_reset_tallies();
     lpui_sheet_open_summary();
@@ -858,6 +859,7 @@ static void make_winner(uint8_t seat)
     lp_match_t *match = lpui_state.match;
     const uint8_t was = lpui_state.stats->winner;
     const bool in_match = lp_match_on(match);
+    const bool match_was_decided = lp_match_winner(match) != LP_NO_PLAYER;
     if (in_match && !lp_match_move_win(match, was, seat)) {
         return;
     }
@@ -867,6 +869,7 @@ static void make_winner(uint8_t seat)
         }
         return;
     }
+    lpui_records_winner_fixed(match_was_decided);
     lpui_table_refresh();
     lpui_sheet_open_summary();
 }

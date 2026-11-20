@@ -175,11 +175,11 @@ static bool only_clocks_differ(const lp_save_t *a, const lp_save_t *b)
     return memcmp(&s_a, &s_b, sizeof s_a) == 0;
 }
 
-static void on_save_check(lv_timer_t *timer)
+static void save_game_check(void)
 {
-    (void)timer;
     static lp_save_t s_current;
-    if (!lp_save_pack(&s_current, lpui_state.settings, lpui_state.game, lpui_state.stats, lpui_state.history,
+    if (lpui_state.platform->save == NULL ||
+        !lp_save_pack(&s_current, lpui_state.settings, lpui_state.game, lpui_state.stats, lpui_state.history,
                       lpui_state.match, lpui_state.format, lpui_state.in_game) ||
         memcmp(&s_current, &s_saved, sizeof s_current) == 0) {
         return;
@@ -192,6 +192,13 @@ static void on_save_check(lv_timer_t *timer)
         s_saved = s_current;
         s_saved_at = lv_tick_get();
     }
+}
+
+static void on_save_check(lv_timer_t *timer)
+{
+    (void)timer;
+    save_game_check();
+    lpui_records_save_check();
 }
 
 /* Restores the stored state, if any. Unpacks into copies first so a rejected blob changes nothing. */
@@ -324,10 +331,12 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
     const uint32_t boot_shown_at = show_boot();
     /* After the boot screen's first frame, so the backlight never lights an old or blank framebuffer. */
     lpui_apply_brightness();
+    lpui_records_load();
     lpui_menu_create();
     lpui_tools_create();
     lpui_tables_create();
     lpui_settings_create();
+    lpui_records_create();
     lpui_sheets_create();
     lpui_battery_start();
 
@@ -336,7 +345,7 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
     lv_obj_add_flag(s_sleep_overlay, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(s_sleep_overlay, on_wake, LV_EVENT_CLICKED, NULL);
     lv_timer_create(on_idle_check, IDLE_CHECK_MS, NULL);
-    if (platform != NULL && platform->save != NULL) {
+    if (platform != NULL && (platform->save != NULL || platform->save_records != NULL)) {
         lv_timer_create(on_save_check, SAVE_CHECK_MS, NULL);
     }
 

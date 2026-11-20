@@ -5,7 +5,7 @@ status: active
 
 # Persistence
 
-The game in progress and the settings survive a power loss. `core/` only packs and validates the data; the host stores the bytes.
+The game in progress, the settings and the playgroup records survive a power loss. `core/` only packs and validates the data; the host stores the bytes.
 
 ## Save blob
 
@@ -19,12 +19,16 @@ The game in progress and the settings survive a power loss. `core/` only packs a
 
 - `lp_ui_platform_t` has optional `load` and `save` callbacks. `lp_ui_create` calls `load` once; if it returns true and the blob unpacks, the settings, game, statistics, history, match, format and "game in progress" are restored (the Play page then offers Resume, or Last game for a finished game). Otherwise the settings passed in are used (reset to the defaults if invalid).
 - After a successful load, the restored state is packed again as the reference, so an unchanged state is not written at the next boot.
-- A 3 s UI timer, created only when `platform->save` is set, packs the current state and compares it with the reference. A change other than the statistics' clocks (`lp_stats_clear_clocks` blanks them for the comparison) is saved at the next check; when only the clocks moved, the save waits until 30 s after the last successful one. The reference moves only when `save` returns true, so a failed save is retried 3 s later. A power loss loses up to about 3 s of play and about 33 s of timing, plus the host's write latency. While an unfinished game is on an awake table the store is written at least every 30 s; nothing is written from the menu, while the screen sleeps, or after the game has ended (except once after a Make winner fix, or a setting changed).
+- A 3 s UI timer, created when `platform->save` or `platform->save_records` is set, packs the current state (the game part only when `save` is set) and compares it with the reference. A change other than the statistics' clocks (`lp_stats_clear_clocks` blanks them for the comparison) is saved at the next check; when only the clocks moved, the save waits until 30 s after the last successful one. The reference moves only when `save` returns true, so a failed save is retried 3 s later. A power loss loses up to about 3 s of play and about 33 s of timing, plus the host's write latency. While an unfinished game is on an awake table the store is written at least every 30 s; nothing of the game blob is written from the menu, while the screen sleeps, or after the game has ended (except once after a Make winner fix, or a setting changed). The records blob is written about 3 s after a game is counted, a winner fixed, or the last game deleted or the records reset (the last two from the menu).
 - `save` runs in LVGL context and must not block: the pointer is valid only during the call, so the host copies the bytes (on the board, to a persistence task).
 - Not saved: delta pills, the Monarch's draw reminder, the battery reading, a Monarch or winner pick in progress, whether the winner card was already shown, dice and coin results and the current screen. After a restore the UI opens on the main menu, whose Play page offers Resume (or Last game for a finished game).
 - A version change discards the whole blob, saved names and other settings included. Before the first firmware release, settings and game should be stored separately, with a migration step for the settings.
 
+## Records
+
+The playgroup records ([records](records.md)) are a second blob, `lp_records_save_t`, with their own magic and `LP_RECORDS_VERSION`, stored through `platform->load_records` and `platform->save_records` (same contract as `load` and `save`). Neither blob's version change touches the other. `lp_ui_create` loads them once; the same 3 s timer packs them and saves only when the bytes differ from the last stored ones, retrying a failed save. They change only when a game is counted, a winner is fixed, the last game is deleted or the records are reset.
+
 ## Hosts
 
-- Simulator: `sim/main.c` stores the blob in `lifepad.sav` in the working directory (the repository root with `scripts/sim.ps1`; git ignores it). It writes `lifepad.sav.tmp` and replaces the old file in one step (`MoveFileExA` with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` on Windows, `rename` elsewhere); `load` ignores a file of any other size.
-- Firmware (not written yet): `save` queues a copy for a persistence task that writes one NVS blob; `load` checks the stored length first (see `firmware/README.md`).
+- Simulator: `sim/main.c` stores the records in `lifepad_records.sav` the same way, and the game blob in `lifepad.sav` in the working directory (the repository root with `scripts/sim.ps1`; git ignores both). It writes `lifepad.sav.tmp` (`lifepad_records.sav.tmp`) and replaces the old file in one step (`MoveFileExA` with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` on Windows, `rename` elsewhere); `load` ignores a file of any other size.
+- Firmware (not written yet): `save` and `save_records` queue a copy for a persistence task that writes each blob under its own NVS key; `load` and `load_records` check the stored length first (see `firmware/README.md`).

@@ -7,6 +7,7 @@
 
 #include "lifepad/battery.h"
 #include "lifepad/game.h"
+#include "lifepad/records.h"
 #include "lifepad/save.h"
 #include "lifepad/settings.h"
 
@@ -35,6 +36,19 @@ typedef struct {
      * copy its reading atomically, it may be written from another core). `battery` may be left untouched on
      * false. May be NULL. */
     bool (*read_battery)(lp_battery_t *battery);
+    /* Like `load`, for the playgroup records, stored apart from the game so that neither blob's version change
+     * touches the other. Called once, from lp_ui_create. May be NULL (the records then start empty). */
+    bool (*load_records)(lp_records_save_t *save);
+    /* Like `save`, for the records (sizeof(lp_records_save_t) raw bytes): from LVGL context, at most every 3 s
+     * and only after they changed (a game counted, a winner fixed, the last game deleted, a reset); it must not
+     * block, and `save` is valid only during the call. On false the UI tries again 3 s later. May be NULL. */
+    bool (*save_records)(const lp_records_save_t *save);
+    /* Writes the current local time (the wall clock where the table is) as seconds since 1970-01-01 00:00 of
+     * that same clock, and returns true; returns false when the clock is not set. The UI shows dates from it
+     * with no time zone of its own. Called from LVGL context when a game ends or its winner is fixed: it must
+     * not block (on the board, the RTC is read by another task, or kept by the system clock). May be NULL:
+     * games are then numbered, not dated. */
+    bool (*read_time)(uint32_t *unix_seconds);
 } lp_ui_platform_t;
 
 /* Builds every screen once on the active LVGL display and shows the main menu. Call it once, after

@@ -1,6 +1,6 @@
 #include "ui_internal.h"
 
-#define PAGE_COUNT 5
+#define PAGE_COUNT 6
 #define PAGE_W 400
 #define RESUME_SHIFT 54
 #define CIRCLE_STEP 76
@@ -12,6 +12,7 @@ typedef enum {
     PAGE_DICE,
     PAGE_COIN,
     PAGE_LAYOUT,
+    PAGE_RECORDS,
     PAGE_SETTINGS,
 } page_t;
 
@@ -26,7 +27,7 @@ typedef struct {
     uint8_t count;
 } thumb_t;
 
-static const char *const k_page_names[PAGE_COUNT] = {"Play", "Dice", "Coin", "Layout", "Settings"};
+static const char *const k_page_names[PAGE_COUNT] = {"Play", "Dice", "Coin", "Layout", "Records", "Settings"};
 
 static lv_obj_t *s_screen;
 static lv_obj_t *s_pager;
@@ -56,7 +57,7 @@ static lv_obj_t *s_table_sub;
 /* LVGL keeps user_data pointers, so the values they point to are static. */
 static lp_format_t s_format_ctx[2] = {LP_FORMAT_STANDARD, LP_FORMAT_COMMANDER};
 static uint8_t s_players_ctx[LP_MAX_PLAYERS - 1] = {2, 3, 4};
-static uint8_t s_page_ctx[PAGE_COUNT] = {PAGE_PLAY, PAGE_DICE, PAGE_COIN, PAGE_LAYOUT, PAGE_SETTINGS};
+static uint8_t s_page_ctx[PAGE_COUNT] = {PAGE_PLAY, PAGE_DICE, PAGE_COIN, PAGE_LAYOUT, PAGE_RECORDS, PAGE_SETTINGS};
 static layout_choice_t s_layout_ctx[2][LP_LAYOUT_COUNT] = {
     {{2, LP_LAYOUT_FACING}, {2, LP_LAYOUT_SAME_SIDE}},
     {{4, LP_LAYOUT_FACING}, {4, LP_LAYOUT_SAME_SIDE}},
@@ -409,6 +410,7 @@ static void build_settings(lv_obj_t *page)
 void lpui_menu_refresh(void)
 {
     refresh_play();
+    lpui_records_refresh();
 
     for (int group = 0; group < 2; group++) {
         const uint8_t players = s_layout_ctx[group][0].players;
@@ -465,6 +467,7 @@ void lpui_menu_create(void)
     lpui_page_header(pages[PAGE_COIN], "TOOLS", "Coin");
     lpui_coin_create(pages[PAGE_COIN], 114, 0);
     build_layout(pages[PAGE_LAYOUT]);
+    lpui_records_page_create(pages[PAGE_RECORDS]);
     build_settings(pages[PAGE_SETTINGS]);
     for (uint8_t i = 0; i < PAGE_COUNT; i++) {
         add_hints(pages[i], i);

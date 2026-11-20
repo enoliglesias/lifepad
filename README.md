@@ -19,10 +19,11 @@ Built with C and [LVGL](https://lvgl.io/). The UI can be developed on a PC with 
 - A history of the last life and counter changes (32 entries; a group change takes one per player) with Undo, and group life changes in one step: drain, each opponent loses, everyone loses or gains.
 - A game summary (time per player and turn, life lost and gained, commander damage, eliminations), a winner card when one player is left, End game, and Rematch with a new random first player (Next game or New match in a best of three).
 - Player names from a saved list of up to 8, typed once on an on-screen keyboard.
+- Playgroup records per saved name: games, wins and win rate, wins per format, average turn, how each player goes out, who beats them most and their streak, plus the group's totals; a best of three counts once.
 - Layouts facing each other around the table or all on the same side.
 - Dice (d4 to d20, up to five at once) and a coin.
 - Player colors, hold step, brightness, dim and sleep settings.
-- The game and the settings are saved a few seconds after each change, so a game survives a power loss (the simulator keeps them in `lifepad.sav` in its working directory).
+- The game and the settings are saved a few seconds after each change, so a game survives a power loss, and the records apart from them (the simulator keeps them in `lifepad.sav` and `lifepad_records.sav` in its working directory).
 
 [`design/mockups.html`](design/mockups.html) has interactive sketches of every screen and the full guide to the gestures.
 

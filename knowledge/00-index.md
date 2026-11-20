@@ -11,14 +11,15 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
 
 - **`architecture/`**
   - [`system-context.md`](architecture/system-context.md): C4 context and containers, repository layout, dependencies, build targets, tests.
-  - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager, the six tables, player panels (out overlay, names, the Monarch's crown and draw reminder), hub and turn timer, sheets (game menu, counters, summary, player detail, leave, match, history, drain, winner card), tools, settings (saved names and keyboard), battery indicators, dim and sleep, loading and saving.
+  - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager, the six tables, player panels (out overlay, names, the Monarch's crown and draw reminder), hub and turn timer, sheets (game menu, counters, summary, player detail, leave, match, history, drain, winner card), tools, settings (saved names and keyboard), records, battery indicators, dim and sleep, loading and saving.
 - **`domain/`**
   - [`game-state.md`](domain/game-state.md): `lp_game_t`: life, turns, the Monarch, poison and commander damage, players out of the game, validation, and formats (Standard, Commander).
   - [`settings.md`](domain/settings.md): `lp_settings_t`: seat colors and names, layouts, rules, Monarch crown placement, hold step, brightness and sleep.
   - [`stats.md`](domain/stats.md): `lp_stats_t`: turn times, life totals, eliminations, the end of the game and the winner.
   - [`history.md`](domain/history.md): `lp_history_t`: the log of life and counter changes and of players leaving, undo, and group life changes (drain, each opponent, everyone).
   - [`match.md`](domain/match.md): `lp_match_t`: the score of a best-of-three match (Standard 1v1).
-  - [`persistence.md`](domain/persistence.md): the save blob, its validation, and when the UI loads and saves it.
+  - [`records.md`](domain/records.md): `lp_records_t`: the playgroup's records per saved name, what counts, Delete last game and their own save blob.
+  - [`persistence.md`](domain/persistence.md): the save blobs (game and records), their validation, and when the UI loads and saves them.
   - [`randomness.md`](domain/randomness.md): the seeded generator, dice and coin.
   - [`battery.md`](domain/battery.md): `lp_battery_t`: the battery reading from the host and what the screens show (hidden, normal, charging, low).
 - **`adr/`**

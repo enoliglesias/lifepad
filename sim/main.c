@@ -14,10 +14,12 @@
 #include "lifepad/ui.h"
 #include "lvgl.h"
 
-/* The saved game and settings, in the working directory: the repository root when launched with
- * scripts/sim.ps1 (ignored by git). Delete the file to start from the defaults. */
+/* The saved game and settings, and the playgroup records, in the working directory: the repository root when
+ * launched with scripts/sim.ps1 (ignored by git). Delete them to start from the defaults. */
 #define SAVE_FILE "lifepad.sav"
 #define SAVE_TEMP "lifepad.sav.tmp"
+#define RECORDS_FILE "lifepad_records.sav"
+#define RECORDS_TEMP "lifepad_records.sav.tmp"
 
 static lv_obj_t *s_backlight;
 
@@ -28,15 +30,15 @@ static void set_backlight(uint8_t percent)
     lv_obj_set_style_bg_opa(s_backlight, (lv_opa_t)((100 - clamped) * 230 / 100), 0);
 }
 
-static bool load_state(lp_save_t *save)
+static bool read_blob(const char *path, void *blob, size_t size)
 {
-    SDL_RWops *file = SDL_RWFromFile(SAVE_FILE, "rb");
+    SDL_RWops *file = SDL_RWFromFile(path, "rb");
     if (file == NULL) {
         return false;
     }
     /* A file of another size comes from a build with a different layout. */
-    const Sint64 size = SDL_RWsize(file);
-    const size_t read = size == (Sint64)sizeof *save ? SDL_RWread(file, save, sizeof *save, 1) : 0;
+    const Sint64 stored = SDL_RWsize(file);
+    const size_t read = stored == (Sint64)size ? SDL_RWread(file, blob, size, 1) : 0;
     SDL_RWclose(file);
     return read == 1;
 }
@@ -52,23 +54,76 @@ static bool replace_file(const char *from, const char *to)
 }
 
 /* Written to a temporary file first, so a crash mid-write never leaves a half-written save. */
+static bool write_blob(const char *path, const char *temp, const void *blob, size_t size)
+{
+    SDL_RWops *file = SDL_RWFromFile(temp, "wb");
+    if (file == NULL) {
+        SDL_Log("Could not write %s: %s", temp, SDL_GetError());
+        return false;
+    }
+    const size_t written = SDL_RWwrite(file, blob, size, 1);
+    if (SDL_RWclose(file) != 0 || written != 1) {
+        SDL_Log("Could not write %s", temp);
+        remove(temp);
+        return false;
+    }
+    if (!replace_file(temp, path)) {
+        SDL_Log("Could not replace %s", path);
+        return false;
+    }
+    return true;
+}
+
+static bool load_state(lp_save_t *save)
+{
+    return read_blob(SAVE_FILE, save, sizeof *save);
+}
+
 static bool save_state(const lp_save_t *save)
 {
-    SDL_RWops *file = SDL_RWFromFile(SAVE_TEMP, "wb");
-    if (file == NULL) {
-        SDL_Log("Could not write %s: %s", SAVE_TEMP, SDL_GetError());
+    return write_blob(SAVE_FILE, SAVE_TEMP, save, sizeof *save);
+}
+
+static bool load_records(lp_records_save_t *save)
+{
+    return read_blob(RECORDS_FILE, save, sizeof *save);
+}
+
+static bool save_records(const lp_records_save_t *save)
+{
+    return write_blob(RECORDS_FILE, RECORDS_TEMP, save, sizeof *save);
+}
+
+/* Days from 1970-01-01 to a date of the proleptic Gregorian calendar (Howard Hinnant's days_from_civil). */
+static int64_t days_from_civil(int64_t year, int64_t month, int64_t day)
+{
+    year -= month <= 2;
+    const int64_t era = (year >= 0 ? year : year - 399) / 400;
+    const int64_t yoe = year - era * 400;
+    const int64_t doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+    const int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+/* The computer's local wall clock, as seconds since 1970-01-01 00:00 of that clock; it fits 32 bits until 2106. */
+static bool read_time(uint32_t *seconds)
+{
+    const time_t now = time(NULL);
+    struct tm local = {0};
+#ifdef _WIN32
+    const bool ok = now > 0 && localtime_s(&local, &now) == 0;
+#else
+    const bool ok = now > 0 && localtime_r(&now, &local) != NULL;
+#endif
+    if (!ok) {
         return false;
     }
-    const size_t written = SDL_RWwrite(file, save, sizeof *save, 1);
-    if (SDL_RWclose(file) != 0 || written != 1) {
-        SDL_Log("Could not write %s", SAVE_TEMP);
-        remove(SAVE_TEMP);
+    const int64_t days = days_from_civil(local.tm_year + 1900, local.tm_mon + 1, local.tm_mday);
+    const int64_t wall = days * 86400 + local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec;
+    if (wall <= 0 || wall > UINT32_MAX) {
         return false;
     }
-    if (!replace_file(SAVE_TEMP, SAVE_FILE)) {
-        SDL_Log("Could not replace %s", SAVE_FILE);
-        return false;
-    }
+    *seconds = (uint32_t)wall;
     return true;
 }
 
@@ -122,6 +177,9 @@ int main(void)
         .load = load_state,
         .save = save_state,
         .read_battery = read_battery,
+        .load_records = load_records,
+        .save_records = save_records,
+        .read_time = read_time,
     };
     lp_settings_defaults(&settings);
     if (!lp_ui_create(&game, &settings, &platform, (uint32_t)time(NULL) ^ SDL_GetTicks())) {

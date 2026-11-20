@@ -111,9 +111,9 @@ Tournament rounds: 50 minutes, then 5 extra turns.
 ### 18. Mulligan helper (S)
 A pre-game step after "First player": each player taps their panel to count mulligans; the panel shows "Bottom 2". The first mulligan is free in multiplayer games (check the current rule), so Commander shows "Free mulligan" first.
 
-### 19. Playgroup records (M)
+### 19. Playgroup records (M) — done
 The saved names make a small league possible:
-- Keep the last N finished games (e.g. 20 summaries of about 40 bytes each in NVS), or every game when a microSD card is in (29).
+- Built as running totals per saved name, plus the records before the last game so it can be deleted (about 3 KB, a blob of its own); every game in full would wait for a microSD card (29).
 - Per-name records: games, wins, win rate, average turn time, longest game, most common way out.
 - A "Records" page in the main menu.
 

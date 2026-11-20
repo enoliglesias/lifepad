@@ -198,6 +198,20 @@ void lpui_settings_create(void);
 lv_obj_t *lpui_settings_screen(lpui_settings_screen_t screen);
 void lpui_settings_refresh(lpui_settings_screen_t screen);
 
+/* lpui_records.c: the playgroup records, which it owns and saves, and the Records page with its Player and
+ * Group screens. Load the records before building the menu, whose Records page lpui_records_page_create fills. */
+void lpui_records_load(void);
+void lpui_records_page_create(lv_obj_t *page);
+void lpui_records_create(void);
+void lpui_records_refresh(void);
+/* Counts the game that just ended (lp_stats_end done), when it counts. */
+void lpui_records_game_ended(void);
+/* After a winner fix on the ended game: counts it again in place of the count it had; `match_was_decided`
+ * tells whether its match had a winner before the fix, so a match the fix decides counts once. */
+void lpui_records_winner_fixed(bool match_was_decided);
+/* From the save timer: stores the records when they changed since the last successful save. */
+void lpui_records_save_check(void);
+
 /* lpui_battery.c: indicators only, refreshed together from one reading. Build them first, then call
  * lpui_battery_start. */
 /* The percentage and battery (with a bolt on external power), hidden without a reading; position it with

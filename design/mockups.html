@@ -170,6 +170,25 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .rowi .sub { font-size: 12px; font-weight: 600; color: var(--text-2); display: block; }
 .rowi .grow { flex: 1; }
 .chev { color: var(--text-2); font-size: 22px; }
+/* Records */
+.rec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rec { height: 58px; border-radius: 14px; background: var(--surface); display: flex; align-items: center; gap: 10px; padding: 0 14px 0 12px; cursor: pointer; }
+.rec .rk { width: 14px; font-size: 14px; font-weight: 800; color: var(--text-2); text-align: center; }
+.rec.lead .rk { color: var(--accent); }
+.rec .nm { flex: 1; font-size: 16px; font-weight: 800; line-height: 1.15; }
+.rec .nm small { display: block; font-size: 14px; font-weight: 700; color: var(--text-2); }
+.rec .pct { font-size: 18px; font-weight: 700; }
+.rowi .sub.rec-sub { font-size: 14px; font-weight: 700; }
+.rec-empty { margin-top: 8px; padding: 18px; border-radius: 14px; background: var(--surface); font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--text-2); }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { height: 72px; border-radius: 14px; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.stat b { font-size: 28px; font-weight: 800; } .stat span { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.kv { display: flex; flex-direction: column; }
+.kv div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 700; }
+.kv div:last-child { border-bottom: 0; }
+.kv span { color: var(--text-2); font-weight: 600; }
+.danger { height: 60px; border-radius: 14px; background: var(--surface-2); color: var(--danger); display: grid; place-items: center; font-size: 16px; font-weight: 700; cursor: pointer; }
+.danger.armed { background: var(--danger); color: var(--on-danger, #210806); }
 .sw { width: 18px; height: 18px; border-radius: 50%; display: inline-block; flex: none; }
 .toggle { width: 52px; height: 30px; border-radius: 15px; background: var(--line); position: relative; flex: none; }
 .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--text); transition: left .15s; }
@@ -349,6 +368,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Finish a game</td><td>When only one player is left, a card announces the winner: <b>End game</b> finishes it, <b>Keep playing</b> goes back to the table (for example if someone is kept in). To finish earlier, for example when a player concedes, open Summary &rarr; <b>End game</b> and tap the winner's panel. The finished game shows its final summary; the hub turns into a trophy that opens it again.</td></tr>
     <tr><td>Play again</td><td>Final summary &rarr; <b>Rematch</b>: same format, players, names and colors, everything reset, and a new random first player (in a best of three: <b>Next game</b> or <b>New match</b>). <b>Main menu</b> keeps the summary: the Play page shows <b>Last game</b> until a new game starts.</td></tr>
     <tr><td>Restart</td><td>Game menu &rarr; <b>Restart</b>, then tap it again within 3 s. Life, counters, the Monarch, turns, the statistics and the history reset; format and players stay.</td></tr>
+    <tr><td>See the playgroup&rsquo;s records</td><td>Main menu &rarr; <b>Records</b> (between Layout and Settings). Games count when they end with a winner, for the players with a saved name; a best of three counts once. Tap a player for their detail, or the row on top for the group, where you can delete the last game or reset the records.</td></tr>
     <tr><td>Check the battery</td><td>The main menu shows the level at the top right and the game menu next to its title, with a bolt while it charges. During a game, a red battery on the hub means 15 % or less: plug it in. With no battery nothing shows.</td></tr>
     <tr><td>Dice or coin mid-game</td><td>Game menu &rarr; <b>Dice</b> or <b>Coin</b>. The tool opens with a Back button that returns to the table.</td></tr>
     <tr><td>Read the game menu from your seat</td><td>It opens facing the bottom edge; the &#8635; button turns it 90&deg; per tap.</td></tr>
@@ -362,6 +382,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 <section>
   <h2>1. Main menu: vertical pager</h2>
   <div class="row" id="menu-row"></div>
+</section>
+
+<section>
+  <h2>Playgroup records</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">A small league for the players with a saved name. A game counts only when it ends with a winner; Restart and games left unfinished never count. Seats still called &ldquo;Player N&rdquo; are left out (the game still counts for the named players in it). Records follow the name&rsquo;s text, not its slot: renaming a slot starts a new record. A best of three counts once, as one match won by the match winner; its single games do not count. Saved apart from the game, so a new save format never loses them: running totals per name, plus the records as they were before the last game so it can be deleted (about 3 KB); keeping every game in full waits for a microSD card (idea 29). Dates show when the board&rsquo;s clock is set (its PCF85063 real-time clock, with a rechargeable backup cell), otherwise games are numbered.</p>
+  <div class="row" id="records-row"></div>
 </section>
 
 <section>
@@ -1072,7 +1098,18 @@ function makeTable(o) {
 }
 
 /* ================= Menu pages ================= */
-const PAGE_NAMES = ['Play', 'Dice', 'Coin', 'Layout', 'Settings'];
+/* Records: name, games, wins (a best of three counts once, as a match). */
+const REC_DEMO = [['ANA', 14, 7], ['LUIS', 12, 5], ['MARTA', 13, 4], ['PABLO', 9, 3], ['IRENE', 6, 2], ['SARA', 4, 1], ['DANI', 3, 1], ['MARIO', 2, 0]]
+  .sort((a, b) => b[2] - a[2] || b[2] / b[1] - a[2] / a[1]);
+const recPct = (g, w) => Math.round(100 * w / g);
+/* Best first: most wins, then the higher win rate, then the saved name's slot (the order of REC_DEMO). */
+function recordsPage(rows) {
+  const body = rows.length ? `<div class="rowi" data-rec="group"><span class="grow">23 games<span class="sub rec-sub">First player won 38 % &middot; average game 52:10</span></span><span class="chev">&rsaquo;</span></div>
+    <div class="rec-grid">${rows.map(([n, g, w], i) => `<div class="rec${i ? '' : ' lead'}"><span class="rk">${i + 1}</span><span class="nm">${n}<small>${w} of ${g} won</small></span><span class="pct">${recPct(g, w)}%</span></div>`).join('')}</div>`
+    : '<div class="rec-empty">No records yet. A game counts here when it ends with a winner, for each player with a saved name (Settings, Players, Name).</div>';
+  return `<div class="page" data-page="records"><div class="eyebrow">PLAYGROUP</div><div class="title">Records</div>${body}${hints(4)}</div>`;
+}
+const PAGE_NAMES = ['Play', 'Dice', 'Coin', 'Layout', 'Records', 'Settings'];
 function hints(i) {
   return (i > 0 ? `<div class="hint up">${PAGE_NAMES[i - 1]}</div>` : '') + (i < PAGE_NAMES.length - 1 ? `<div class="hint down">${PAGE_NAMES[i + 1]}</div>` : '');
 }
@@ -1112,6 +1149,7 @@ const pages = [
       <div class="card sel">${thumb('around4')}<div><b>Around</b><span>Top row flipped</span></div></div>
       <div class="card">${thumb('same4')}<div><b>Same side</b><span>All upright</span></div></div></div>
     ${hints(3)}</div>`,
+  () => recordsPage(REC_DEMO),
   () => `<div class="page" data-page="settings">
     <div class="eyebrow">LIFEPAD</div><div class="title">Settings</div>
     <div class="rows">
@@ -1120,7 +1158,7 @@ const pages = [
       <div class="rowi"><span class="grow">Game rules<span class="sub">Poison, commander damage, Monarch</span></span><span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">Display<span class="sub">Brightness 70 %, sleep after 15 min</span></span><span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">About<span class="sub">Version, license, credits</span></span><span class="chev">&rsaquo;</span></div>
-    </div>${hints(4)}</div>`,
+    </div>${hints(5)}</div>`,
 ];
 
 function wire(root) {
@@ -1307,6 +1345,7 @@ const pageNotes = [
   ['Choose the die type: the stage shows that die right away. Set how many (1 to 5) and tap Roll or the dice: they spin for 0.9 s, then land. A die that rolls its maximum gets a gold outline and number; with several dice the total appears in the corner. More in section "Dice and coin".'],
   ['Tap the coin to flip it: the black mana skull is heads, the white mana sun tails. The last 8 results stay as chips below.'],
   ['One choice for 2 players and one for 3 to 4. "Face to face" and "Around" flip the far side; "Same side" keeps every panel upright, for players sitting along one edge.'],
+  ['The playgroup&rsquo;s records: one card per saved name with a finished game, best first. A card opens that player&rsquo;s detail; the row above opens the group&rsquo;s figures. More in section "Playgroup records".'],
   ['Top-level rows only, so the page never scrolls inside the pager. Each row opens a sub-screen (section 4).'],
 ];
 pages.forEach((p, i) => {
@@ -1647,6 +1686,68 @@ figure('logo-row', 'About', [
   <p class="about-p">Made by Enol Iglesias. MIT License.</p>
   <p class="about-p">Built with LVGL (MIT), the Montserrat font and the Mana font&rsquo;s symbols by Andrew Gioia (both SIL Open Font License 1.1).</p>
   <p class="about-p">Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. &copy; Wizards of the Coast LLC.</p>`));
+
+/* ================= Playgroup records ================= */
+/* Sample figures for one player, derived from their games and wins so every card opens a consistent detail. */
+function recDetail(i) {
+  const [name, g, w] = REC_DEMO[i], lost = g - w;
+  const bo3 = g >= 9 ? 2 : g >= 4 ? 1 : 0, std = g >= 6 ? 1 : 0, cmd = g - bo3 - std;
+  const bo3Won = Math.min(bo3, Math.floor(w / 4)), stdWon = std && w > 2 ? 1 : 0, cmdWon = w - bo3Won - stdWon;
+  const life = Math.ceil(lost * .6), cmdr = Math.floor((lost - life) * .7), poison = lost - life - cmdr;
+  const out = [['Life', life], ['Commander', cmdr], ['Poison', poison]].filter(([, n]) => n).map(([s, n]) => `${s} ${n}`).join(' &middot; ') || 'Never';
+  const nemesis = lost ? `${i ? REC_DEMO[0][0] : REC_DEMO[1][0]} &middot; ${Math.max(1, Math.round(lost / 3))}` : 'Nobody';
+  const streak = !w ? `${g} losses` : i % 2 ? '1 loss' : `${2 + (i % 3)} wins`;
+  const time = s => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const rows = [['Commander', `${cmdWon} of ${cmd} won`], std ? ['Standard', `${stdWon} of ${std} won`] : null, bo3 ? ['Best of three', `${bo3Won} of ${bo3} matches won`] : null,
+    ['Average turn', `1:${String(4 + i * 7).padStart(2, '0')}`], ['Longest game', time(4350 + i * 337)], ['Out by', out], ['Beaten most by', nemesis], ['Streak', streak]].filter(Boolean);
+  return el(sub(name, `<div class="stats3"><div class="stat"><b>${g}</b><span>Played</span></div><div class="stat"><b>${w}</b><span>Won</span></div><div class="stat"><b>${recPct(g, w)}%</b><span>Win rate</span></div></div>
+    <div class="kv">${rows.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join('')}</div>`));
+}
+function recGroup() {
+  const screen = el(sub('Group', `<div class="stats3"><div class="stat"><b>23</b><span>Games</span></div><div class="stat"><b>52:10</b><span>Average</span></div><div class="stat"><b>1:48:02</b><span>Longest</span></div></div>
+    <div class="kv">
+      <div><span>Commander</span>19 games</div>
+      <div><span>Standard</span>2 games</div>
+      <div><span>Best of three</span>2 matches</div>
+      <div><span>First player won</span>8 of 21 (38 %)</div>
+      <div><span>Last game</span>Wed 19 Nov &middot; Commander</div>
+      <div><span>Won by</span>ANA</div>
+    </div>
+    <div class="btnrow" style="margin-bottom:24px"><div class="secondary" data-del>Delete last game</div><div class="danger" data-reset>Reset records</div></div>`));
+  const reset = screen.querySelector('[data-reset]');
+  reset.onclick = () => { if (reset.classList.toggle('armed')) { reset.textContent = 'Tap again'; setTimeout(() => { reset.classList.remove('armed'); reset.textContent = 'Reset records'; }, 3000); } else reset.textContent = 'Reset records'; };
+  return screen;
+}
+/* Live everywhere Records shows (its figures and the pager): a card opens that player's detail, the top row the
+   group screen, both over the page; their Back returns to Records. */
+document.addEventListener('click', e => {
+  const back = e.target.closest('.recov .back');
+  if (back) { back.closest('.recov').remove(); return; }
+  const card = e.target.closest('.rec'), group = e.target.closest('[data-rec="group"]');
+  const host = (card || group) && (card || group).closest('.screen');
+  if (!host) return;
+  const overlay = el('<div class="recov" style="position:absolute;inset:0;z-index:6;background:var(--bg)"></div>');
+  overlay.append(card ? recDetail([...card.parentElement.children].indexOf(card)) : recGroup());
+  host.append(overlay);
+});
+{
+  const withDots = (html, i) => { const page = el(html); page.insertAdjacentHTML('beforeend', `<div class="dots">${PAGE_NAMES.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>`); return page; };
+  figure('records-row', 'Records &middot; eight names', [
+    'A page of the main menu, between Layout and Settings. One card per saved name with at least one counted game, two columns, best first: most wins, then the higher win rate, then the saved name&rsquo;s slot. The leader&rsquo;s rank is gold. Up to 8 cards, one per saved name, so the page never scrolls.',
+    'Cards are 58 px tall: tap one for that player&rsquo;s detail. The row above (60 px) gives the group&rsquo;s total: tap it for the group screen. Back returns here.',
+  ], withDots(recordsPage(REC_DEMO), 4), true);
+  figure('records-row', 'Records &middot; nothing yet', [
+    'Before any counted game the page explains what counts and where names come from, instead of an empty grid.',
+  ], withDots(recordsPage([]), 4));
+  figure('records-row', 'Player detail', [
+    'Opened from a card. Games, wins and win rate on top (a best of three counts as one), then: wins per format (Commander, single Standard games, best-of-three matches; a format the player never played is left out), the average turn and the longest game (left out for a player with only matches), the three most frequent ways the player went out when they did not win, the player who won most of the games they lost, and the current streak.',
+    '&ldquo;Beaten most by&rdquo; is the winner of the games this player lost, not who dealt the damage: only commander damage knows its source.',
+  ], recDetail(0));
+  figure('records-row', 'Group', [
+    'Opened from the row on top of Records: games played, average and longest game, games per format, how often the first player won (single games only: a best of three has no first player of its own), and the last counted game (its date when the clock is set, otherwise &ldquo;Game 23&rdquo;) with its winner, left out when the winner had no saved name.',
+    '<b>Delete last game</b> takes back the last counted game (the one in the rows above), for a game ended by mistake; it is one tap because it only removes one game, and it is disabled once used until another game counts. <b>Reset records</b> clears them all: it arms on the first tap and fires on a second tap within 3 s.',
+  ], recGroup(), true);
+}
 
 /* ================= Color tokens ================= */
 const uiTokens = [['bg', '#0c0d10'], ['surface', '#17191e'], ['surface-2', '#22252c'], ['line', '#30343d'], ['text', '#f4f6f8'], ['text-2', '#a5adb9'], ['accent', '#f0b94d'], ['danger', '#ec7a70'], ['gain', '#4ade80'], ['loss', '#f87171']];
