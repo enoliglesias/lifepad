@@ -163,6 +163,33 @@ static void show_group(history_row_t *row, const lp_history_t *h, size_t head_in
     show_change(row, 0, UI_TEXT, "");
 }
 
+/* "ANA swaps life with LUIS", with "ANA +15 · LUIS −15" from the changes it made. */
+static void show_swap(history_row_t *row, const lp_history_t *h, size_t head_index)
+{
+    const lp_change_t *head = lp_history_entry(h, head_index);
+    char name[UI_SEAT_LABEL_SIZE];
+    char other[UI_SEAT_LABEL_SIZE];
+    char title[48];
+    char detail[64] = "";
+    size_t len = 0;
+    for (size_t i = head_index; i-- > 0;) {
+        const lp_change_t *c = lp_history_entry(h, i);
+        if ((c->flags & LP_CHANGE_IN_GROUP) == 0) {
+            break;
+        }
+        char change[12];
+        len += (size_t)lv_snprintf(detail + len, sizeof detail - len, "%s%s %s", len > 0 ? " \xC2\xB7 " : "",
+                                   lpui_seat_label(c->player, name), signed_text(c->life, change, sizeof change));
+        len = len < sizeof detail ? len : sizeof detail - 1;
+    }
+    lv_snprintf(title, sizeof title, "%s swaps life with %s", lpui_seat_label(head->player, name),
+                lpui_seat_label(head->source, other));
+    lpui_set_flag(row->dot, LV_OBJ_FLAG_HIDDEN, false);
+    lv_obj_set_width(row->title, ROW_W - TEXT_X - 12);
+    show_text(row, title, detail);
+    show_change(row, 0, UI_TEXT, "");
+}
+
 static void show_change_row(history_row_t *row, const lp_change_t *c)
 {
     char name[UI_SEAT_LABEL_SIZE];
@@ -213,7 +240,8 @@ static void refresh_history(void)
     size_t shown = 0;
     for (size_t i = 0; i < lp_history_count(h); i++) {
         const lp_change_t *c = lp_history_entry(h, i);
-        /* A group shows as one row from its head (a change whose head was dropped is no longer in a group). */
+        /* A group or a swap shows as one row from its head (a change whose head was dropped is no longer in a
+         * group). */
         if ((c->flags & LP_CHANGE_IN_GROUP) != 0) {
             continue;
         }
@@ -224,6 +252,8 @@ static void refresh_history(void)
         lv_obj_set_style_bg_color(row->dot, lpui_seat_color(c->player), 0);
         if (c->kind == LP_CHANGE_GROUP) {
             show_group(row, h, i);
+        } else if (c->kind == LP_CHANGE_SWAP) {
+            show_swap(row, h, i);
         } else {
             show_change_row(row, c);
         }

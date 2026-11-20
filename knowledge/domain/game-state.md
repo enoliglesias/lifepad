@@ -5,11 +5,11 @@ status: active
 
 # Game State
 
-`lp_game_t` (`core/include/lifepad/game.h`) holds everything about one game: life, counters, the Monarch and turns for up to `LP_MAX_PLAYERS` (4) players. It has no knowledge of the UI or the hardware. Every function validates its arguments (including a `NULL` game) and changes nothing when it returns false.
+`lp_game_t` (`core/include/lifepad/game.h`) holds everything about one game: life, counters, the Monarch, turns and each player's reminders for up to `LP_MAX_PLAYERS` (4) players. It has no knowledge of the UI or the hardware. Every function validates its arguments (including a `NULL` game) and changes nothing when it returns false.
 
 ## Players and life
 
-- `lp_game_init(game, players, starting_life)`: valid only for 1..4 players. Resets life (every slot, clamped), poison, commander damage, commander casts, the Monarch, turns, "keep playing" flags and players who left, and remembers `starting_life` for restarts.
+- `lp_game_init(game, players, starting_life)`: valid only for 1..4 players. Resets life (every slot, clamped), poison, commander damage, commander casts, the Monarch, turns, "keep playing" flags, players who left and the players' reminders, and remembers `starting_life` for restarts.
 - `lp_game_players(game)`: the player count, 0 for a game never initialized or `NULL`. The UI reads it through this function, not the struct.
 - `lp_game_restart(game)`: `lp_game_init` with the same player count and starting life. False for a game that was never initialized.
 - `lp_game_adjust(game, player, delta)`: adds `delta` to one player's life, clamped to `LP_LIFE_MIN` (-999) .. `LP_LIFE_MAX` (999). `lp_game_life` returns 0 for an inactive player.
@@ -47,6 +47,16 @@ status: active
 - `lp_game_out_reason(game, player, &source)`: for a player who left, `LP_OUT_CONCEDED` or `LP_OUT_LOST`; otherwise the first reason, in the order above, that was not accepted; if all were, the first current one; `LP_OUT_NONE` otherwise or for an invalid player. For `LP_OUT_COMMANDER`, `source` (may be `NULL`) gets the commander's seat; otherwise it is left as is.
 - Counters are checked whether or not their rule is on. Turning a rule off hides its counter but keeps the value, so a lethal count set earlier still puts the player out.
 
+## Reminders
+
+Each player's own reminders for triggers that repeat every turn (lose 1 life each upkeep, draw an extra card at the end step), up to `LP_REMINDERS_MAX` (3) per player. They belong to the game: a restart, a rematch or a new game starts without them.
+
+- `lp_reminder_t`: `when` (`LP_REMINDER_UPKEEP`: when the player's turn begins; `LP_REMINDER_END_STEP`: when they end it), `what` (`LP_REMINDER_LOSE_LIFE`, `LP_REMINDER_GAIN_LIFE`, `LP_REMINDER_DRAW`, or `LP_REMINDER_OTHER`, a trigger with no text) and `amount` (1..`LP_REMINDER_AMOUNT_MAX`, 20, life or cards; 0 for `LP_REMINDER_OTHER`).
+- `lp_game_add_reminder(game, player, reminder)`: appends it. False for an invalid player, a full list, an unknown `when` or `what`, or an amount outside 1..20 for life and draw; the amount of `LP_REMINDER_OTHER` is ignored and stored as 0.
+- `lp_game_remove_reminder(game, player, index)`: removes one; the later ones move down. False for an invalid player or index.
+- `lp_game_reminder_count(game, player)` (0 for an invalid player) and `lp_game_reminder(game, player, index, &reminder)` (false for an invalid player or index, `reminder` untouched) read them.
+- Not logged in the [history](history.md): adding or removing one is not a change of the totals. The game itself never acts on them; the UI shows them and applies a life reminder through the history when the player taps Apply ([screens](../architecture/screens.md)).
+
 ## Helpers for the summary
 
 - `lp_game_last_player(game)`: with 2 or more players, the only one who is not out; `LP_NO_PLAYER` otherwise.
@@ -54,7 +64,7 @@ status: active
 
 ## Validation
 
-`lp_game_is_valid(game)` checks a whole struct loaded from storage: 1..4 players, life within the clamp, counters within 0..99, no commander damage from oneself, active and first player in range, turn 1..999, a Monarch that is a player or `LP_NO_PLAYER`, `kept_reasons` with only `LP_OUT_ALL` bits, commander casts within 0..49, and each `left` an `lp_leave_t`. `starting_life` is not checked (a restart clamps it).
+`lp_game_is_valid(game)` checks a whole struct loaded from storage: 1..4 players, life within the clamp, counters within 0..99, no commander damage from oneself, active and first player in range, turn 1..999, a Monarch that is a player or `LP_NO_PLAYER`, `kept_reasons` with only `LP_OUT_ALL` bits, commander casts within 0..49, each `left` an `lp_leave_t`, and for each player at most 3 reminders, each with a known `when` and `what` and an amount that fits it, and every slot past the count zeroed. `starting_life` is not checked (a restart clamps it).
 
 ## Formats
 

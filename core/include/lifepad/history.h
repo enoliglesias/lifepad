@@ -20,6 +20,7 @@ typedef enum {
     LP_CHANGE_TAX,       /* commander casts (each one +2 tax) */
     LP_CHANGE_GROUP,     /* the head of a group action; changes nothing itself */
     LP_CHANGE_LEAVE,     /* a player left the game or came back */
+    LP_CHANGE_SWAP,      /* the head of a life swap; changes nothing itself */
     LP_CHANGE_KIND_COUNT
 } lp_change_kind_t;
 
@@ -31,7 +32,7 @@ typedef enum {
     LP_GROUP_COUNT
 } lp_group_t;
 
-/* A change made by a group action: undone together with the group head before it. */
+/* A change made by a group action or a swap: undone together with the head before it. */
 #define LP_CHANGE_IN_GROUP 0x01u
 
 typedef struct {
@@ -42,17 +43,18 @@ typedef struct {
     uint16_t turn;   /* lp_game_turn when it happened */
     /* poison, commander damage or commander casts change applied; for LP_CHANGE_LEAVE, the new lp_leave_t */
     int8_t counter;
-    uint8_t player;  /* the player changed; for LP_CHANGE_GROUP, the one who did the action */
-    /* the commander's seat for LP_CHANGE_COMMANDER, the lp_group_t for LP_CHANGE_GROUP, the lp_leave_t before
-     * the change for LP_CHANGE_LEAVE */
+    uint8_t player;  /* the player changed; for LP_CHANGE_GROUP, the one who did the action; for LP_CHANGE_SWAP,
+                      * the one who asked for it */
+    /* the commander's seat for LP_CHANGE_COMMANDER, the lp_group_t for LP_CHANGE_GROUP, the other player for
+     * LP_CHANGE_SWAP, the lp_leave_t before the change for LP_CHANGE_LEAVE */
     uint8_t source;
     uint8_t kind;    /* lp_change_kind_t */
     uint8_t flags;   /* LP_CHANGE_IN_GROUP or 0 */
     uint8_t kept;    /* the player's accepted reasons to be out (lp_game_kept_in) before the change */
 } lp_change_t;
 
-/* When the head of a group is dropped from a full log, the changes it made lose LP_CHANGE_IN_GROUP and are
- * undone one at a time from then on. */
+/* When the head of a group or a swap is dropped from a full log, the changes it made lose LP_CHANGE_IN_GROUP
+ * and are undone one at a time from then on. */
 typedef struct {
     lp_change_t changes[LP_HISTORY_SIZE]; /* a ring; the newest is just before `next` */
     uint8_t count;
@@ -93,11 +95,17 @@ bool lp_history_commander(lp_history_t *history, lp_game_t *game, lp_stats_t *st
 bool lp_history_group(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t actor,
                       lp_group_t action, int amount);
 
+/* Exchanges the life totals of `player` and `other`: each gains or loses the difference. Logs a swap head
+ * (LP_CHANGE_SWAP), then one life change per player, undone together; with equal totals nothing changes and
+ * nothing is logged. Never merges. Also false when the two are the same player or either is out
+ * (lp_game_is_out). */
+bool lp_history_swap(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player, uint8_t other);
+
 /* Makes `player` leave the game or come back (lp_game_set_left) and logs it with the Monarch before the
  * change, so undoing the leave of a Monarch gives them the crown back. Never merges. Also false when lp_game_set_left is. */
 bool lp_history_leave(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player, lp_leave_t how);
 
-/* Removes the newest entry, or the newest group with all its changes, and applies the opposite changes
+/* Removes the newest entry, or the newest group or swap with all its changes, and applies the opposite changes
  * to `game` and `stats` (life lost or gained taken back, the lowest life and the kept-in reasons restored;
  * undoing a Monarch's leave also gives them the crown back).
  * Returns false with an empty log, NULL arguments or an ended game. Call lp_stats_update_out afterwards. */
@@ -111,7 +119,8 @@ const lp_change_t *lp_history_entry(const lp_history_t *history, size_t index);
 
 /* Whether a log loaded from storage fits `game`: count and ring position in range; every entry with a
  * known kind, a player of the game, a valid source (another player's commander, or a group action),
- * known flags and kept reasons, a turn in 1..LP_TURN_MAX, a lowest life in the life range, a counter
+ * known flags and kept reasons (a swap head: another player as its source, no life or counter change and no
+ * flags), a turn in 1..LP_TURN_MAX, a lowest life in the life range, a counter
  * change within LP_COUNTER_MAX (LP_COMMANDER_CASTS_MAX for tax), no life change on poison and tax
  * entries, a leave between two different lp_leave_t values with a Monarch that is a player or LP_NO_PLAYER
  * and no flags, a life change the life range allows (a group's amount in 1..LP_GROUP_AMOUNT_MAX); and an

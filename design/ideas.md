@@ -20,10 +20,11 @@ Built as one table-wide log of the last 32 entries (`lp_history_t`, see `knowled
 ### 2. Group life actions: "each opponent loses X" (M) — done
 Built as the Drain sheet in the game menu: drain, each opponent loses, everyone loses, everyone gains, one undo each.
 
-### 3. Set or type a life total (S)
+### 3. Set or type a life total (S) — done
 "Your life total becomes 20", Magus of the Mirror swaps, or a +37 combo: holding a half for that is tedious.
-- A numeric keypad sheet (reusing the button matrix from the name keyboard): set, add or subtract an exact amount.
-- A **Swap life totals** action between two players.
+- Built: holding a name pill opens a **player sheet** facing that player: Change life, Swap life, Reminders (11) and Leave game (the Leave sheet).
+- **Change life**: a keypad (1-9, 0, backspace, clear) and three actions that apply and close: lose N, gain N, set to N. One history entry, so Undo works.
+- **Swap life**: one row per other player (disabled when out or with the same total); a tap swaps both totals, one Undo.
 
 ### 4. Commander tax and partner commanders (M) — tax done
 - **Tax** (built): a TAX chip on each Commander panel, a tap per cast (+2), held for the counters sheet (−2 / +2, Reset); Settings → Game rules turns it off. One count per player.
@@ -32,7 +33,7 @@ Built as the Drain sheet in the game menu: drain, each opponent loses, everyone 
 
 ### 5. Concede and other ways to leave (S) — done
 Players leave a multiplayer game for reasons Lifepad cannot see: conceding, decking out, Thassa's Oracle, Approach of the Second Sun.
-- Built: holding a name pill (or Summary → player → Leave game) opens a sheet with **Concede**, **Lost another way** and **Won the game** (ends the game for everyone). Leaving is in the History, a hold on the OUT scrim brings the player back, the summary reads "Round 7 · conceded", and a Monarch who leaves passes the crown on (CR 724.4).
+- Built: the player sheet's Leave game (hold a name pill) or Summary → player → Leave game opens a sheet with **Concede**, **Lost another way** and **Won the game** (ends the game for everyone). Leaving is in the History, a hold on the OUT scrim brings the player back, the summary reads "Round 7 · conceded", and a Monarch who leaves passes the crown on (CR 724.4).
 
 ### 6. Danger hints (S)
 A quiet warning before a player is out, so nobody is surprised by lethal:
@@ -43,48 +44,17 @@ A quiet warning before a player is out, so nobody is surprised by lethal:
 ### 7. Touch lock (S)
 People rest cards, dice and elbows on the screen. A long press on the hub toggles a lock: life zones stop reacting, the hub shows a padlock, a long press unlocks. Also useful when the device travels in a bag (the screen wakes on touch).
 
-### 8. Format presets and custom starting life (S/M)
-Already listed as "starting life for house rules". Expanding it into presets covers most real tables:
-- Standard / Limited / Modern: 20.
-- Commander: 40, 21 commander damage.
-- Brawl: 25 for two players, 30 for multiplayer (check the current rules).
-- Oathbreaker: 20, no commander damage.
-- Pauper Commander (PDH): 30 (check its current commander damage rule).
-- Custom: starting life stepper, commander damage on/off and its threshold.
-- Two-Headed Giant is a separate item (teams), see 14.
-
 ---
 
 ## Tier 2: the mechanics Lifepad can automate
 
-### 9. "This turn" figures on the panel (S)
-Lifepad already sees every life change and every End turn, so it can show what cards ask about:
-- **Life gained this turn** (Resplendent Angel, Ajani's Pridemate-style payoffs, "if you gained 3 or more life this turn").
-- **Life lost this turn** (spectacle, bloodthirst, revolt-style checks, Speed below).
-- A small line under the total that appears only when non-zero and resets at End turn. A setting turns it on.
-
-### 10. The Initiative and the Undercity (M)
-The Commander Legends: Battle for Baldur's Gate mechanic is a sibling of the Monarch: one player holds it, it is stolen by combat damage, and the holder ventures at upkeep.
-- A second token next to the Monarch (same three placement options), given from the game menu.
-- Dungeon progress per player (room by room, with the branches), advanced from the counters sheet.
-- **Reminder at turn start**: when the holder's turn begins, flash "Venture into the Undercity".
-
-### 11. End-step and upkeep reminders (S) — Monarch done
+### 11. End-step and upkeep reminders (S/M) — done
 Turn-based triggers everybody forgets:
 - Built for the Monarch: when the Monarch ends their turn, a gold "Draw a card" banner with the crown shows over their total for 4 s (the draw triggers at the beginning of their end step). It comes with the Monarch rule, with no setting of its own.
-- To do: Initiative at upkeep (10), and the Ring or other optional trackers below, each with the tracker that needs it.
+- Built: **reminders each player sets** for their own recurring triggers (lose 1 life each upkeep, draw an extra card, gain life at the end step), from the player sheet (3). Up to 3 per player, each a moment (upkeep or end step) and an effect (lose N life, gain N life, draw N cards, or another trigger). An upkeep reminder shows over the player's panel when their turn begins, an end-step one when they tap End turn. One card at a time; a life effect offers Apply (through the history, so Undo works) or Skip, the others OK, and the next End turn drops whatever is left. A Monarch with end-step reminders gets the draw as the first card.
 
 ### 12. Speed (Aetherdrift) (S)
 Speed goes from 1 to 4 and rises once per turn when an opponent loses life during your turn. Lifepad knows both facts, so it can **suggest the increase** automatically (or apply it, as a setting). A small gauge chip per player who has "started their engines".
-
-### 13. Optional per-player trackers (S each, M for the framework)
-A shared framework for small counters that only some decks use, chosen per game so the panel stays clean:
-- Energy, experience, rad counters, tickets.
-- **The Ring tempts you**: ring-bearer level 1-4.
-- **City's blessing**: a permanent flag.
-- **Storm count / spells cast this turn** for the active player, reset at End turn. It also enables automatic **Day/Night** (night when the active player cast no spells during their turn, day when a player cast two or more).
-- **Day/Night** as a global token on the hub, flipped by hand when spells are not counted.
-- UI: a "Trackers" sheet at game start or in the game menu; each enabled tracker becomes a chip in the counters row (which now handles overflow, as the crown does).
 
 ### 14. Teams and Two-Headed Giant (M/L)
 Two-Headed Giant: teams share a life total (30) and team poison (15); teammates sit together and take turns together.
@@ -153,7 +123,7 @@ The board has a buzzer, switched by `BEE_EN` on the TCA9554 I/O expander (Wavesh
 
 Where it helps, most useful first:
 1. **Timers**: a beep when a turn runs past a set time; for the round timer (17), warnings before the end of the round and at its end. The most useful one: it tells people what happens while nobody looks at the screen.
-2. **Reminders**: a short beep with the Monarch's "Draw a card" banner and the later reminders (11, Initiative), which are easy to miss.
+2. **Reminders**: a short beep with the Monarch's "Draw a card" banner and the players' own reminders (11), which are easy to miss.
 3. **Players out and the end of the game**: one pattern when a player goes out (life 0, 10 poison, 21 commander damage), another with the winner card.
 4. **Low battery**: one beep when the level becomes low, not repeated while it stays low.
 5. **Tools**: a tick when the dice land or the coin falls, a beep with the First player flash.
@@ -203,7 +173,6 @@ A cheap BLE button or presentation clicker on the table acts as **End turn** for
 ## A suggested order
 
 1. The keypad (3): with history, undo and group changes already built, it removes the last slow input.
-2. Format presets (8): small, and it covers most real tables.
-3. "This turn" figures (9) and reminders (11): cheap, and unique to Lifepad.
-4. Partner commanders (4), Initiative (10).
-5. The round timer (17) for 1v1 players; playgroup records (19) for Commander groups, with the microSD game archive and backup (29) once the board is running.
+2. Players' reminders (11): cheap, and unique to Lifepad.
+3. Partner commanders (4).
+4. The round timer (17) for 1v1 players; playgroup records (19) for Commander groups, with the microSD game archive and backup (29) once the board is running.

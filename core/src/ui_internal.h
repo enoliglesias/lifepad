@@ -144,6 +144,8 @@ void lpui_table_refresh(void);
 /* Clears the delta pills, stops a hold and hides the Monarch's reminder: for a new game, a restart, Undo, a
  * group action and the end of a game. */
 void lpui_table_reset_tallies(void);
+/* Drops every reminder card waiting on the panels: for a new game, a restart, a rematch and the end of a game. */
+void lpui_table_clear_reminders(void);
 void lpui_table_restart_clock(void);
 void lpui_table_start_pick(lpui_pick_t mode);
 void lpui_table_cancel_pick(void);
@@ -178,8 +180,16 @@ void lpui_history_sheets_create(void);
 void lpui_sheet_open_history(int32_t rotation);
 void lpui_sheet_open_group(int32_t rotation);
 
+/* lpui_player.c: the player sheet (Change life, Swap life, Reminders, Leave game), for a player still in while
+ * the game runs; it faces that player. */
+void lpui_player_sheets_create(void);
+/* False (nothing shown) for a player who is out, an invalid seat, or a game that has ended. */
+bool lpui_sheet_open_player(uint8_t seat);
+/* "Lose 1 life", "Draw 2 cards", "Upkeep trigger": what a reminder shows. */
+const char *lpui_reminder_text(const lp_reminder_t *reminder, char *buf, size_t size);
+
 /* lpui_leave.c: the Leave sheet, for a player still in while the game runs, turned by `rotation` (0.1 degree
- * units); `from_detail` gives it a Back to the player detail instead of Cancel. */
+ * units); its Back returns to the player detail with `from_detail`, else to the player sheet. */
 void lpui_leave_sheet_create(void);
 void lpui_sheet_open_leave(uint8_t seat, int32_t rotation, bool from_detail);
 /* Takes back a first tap on Won the game; lpui_sheets_close calls it. */

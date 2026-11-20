@@ -14,7 +14,7 @@ typedef enum {
     LEAVE_CONCEDE,
     LEAVE_LOST,
     LEAVE_WON,
-    LEAVE_CLOSE, /* Cancel, or Back to the player detail */
+    LEAVE_BACK, /* to the player sheet or the player detail */
     LEAVE_ACT_COUNT
 } leave_action_t;
 
@@ -28,7 +28,6 @@ typedef struct {
 static lv_obj_t *s_sheet;
 static lv_obj_t *s_dot;
 static lv_obj_t *s_title;
-static lv_obj_t *s_close_label;
 static leave_row_t s_won;
 static lv_timer_t *s_won_timer;
 static uint8_t s_seat;
@@ -89,10 +88,10 @@ static void on_action(lv_event_t *e)
             set_won_armed(true);
         }
         break;
-    case LEAVE_CLOSE:
+    case LEAVE_BACK:
         if (s_from_detail) {
             lpui_sheet_open_detail(s_seat);
-        } else {
+        } else if (!lpui_sheet_open_player(s_seat)) {
             lpui_sheets_close();
         }
         break;
@@ -138,9 +137,9 @@ void lpui_leave_sheet_create(void)
     build_row(&row, ROW_TOP + ROW_STEP, LEAVE_LOST, NULL, "Lost another way", "Empty library, or a card says so.");
     build_row(&s_won, ROW_TOP + 2 * ROW_STEP, LEAVE_WON, &lp_icon_trophy_24, "", "");
 
-    lv_obj_t *close = lpui_button(s_sheet, UI_BTN_SECONDARY, ROW_W, 56, on_action, &s_action_ctx[LEAVE_CLOSE]);
-    lv_obj_set_pos(close, 20, BUTTON_Y);
-    s_close_label = lpui_button_text(close, &lp_font_bold_16, "");
+    lv_obj_t *back = lpui_button(s_sheet, UI_BTN_SECONDARY, ROW_W, 56, on_action, &s_action_ctx[LEAVE_BACK]);
+    lv_obj_set_pos(back, 20, BUTTON_Y);
+    lpui_button_text(back, &lp_font_bold_16, "Back");
 
     s_won_timer = lv_timer_create(on_won_timeout, WON_ARM_MS, NULL);
     lv_timer_pause(s_won_timer);
@@ -166,7 +165,6 @@ void lpui_sheet_open_leave(uint8_t seat, int32_t rotation, bool from_detail)
     s_from_detail = from_detail;
     lv_obj_set_style_bg_color(s_dot, lpui_seat_color(seat), 0);
     lv_label_set_text_fmt(s_title, "%s leaves the game", lpui_seat_label(seat, name));
-    lv_label_set_text(s_close_label, from_detail ? "Back" : "Cancel");
     set_won_armed(false);
     lv_obj_set_style_transform_rotation(s_sheet, rotation, 0);
     lpui_sheet_show(s_sheet, false);

@@ -326,6 +326,78 @@ bool lp_game_set_kept_in(lp_game_t *game, uint8_t player, uint8_t reasons)
     return true;
 }
 
+static bool is_valid_reminder(const lp_reminder_t *reminder)
+{
+    if (reminder->when >= LP_REMINDER_WHEN_COUNT || reminder->what >= LP_REMINDER_WHAT_COUNT) {
+        return false;
+    }
+    if (reminder->what == LP_REMINDER_OTHER) {
+        return reminder->amount == 0;
+    }
+    return reminder->amount >= 1 && reminder->amount <= LP_REMINDER_AMOUNT_MAX;
+}
+
+bool lp_game_add_reminder(lp_game_t *game, uint8_t player, lp_reminder_t reminder)
+{
+    if (!is_player(game, player) || game->reminder_count[player] >= LP_REMINDERS_MAX) {
+        return false;
+    }
+    if (reminder.what == LP_REMINDER_OTHER) {
+        reminder.amount = 0;
+    }
+    if (!is_valid_reminder(&reminder)) {
+        return false;
+    }
+    game->reminders[player][game->reminder_count[player]++] = reminder;
+    return true;
+}
+
+bool lp_game_remove_reminder(lp_game_t *game, uint8_t player, uint8_t index)
+{
+    if (!is_player(game, player) || index >= game->reminder_count[player]) {
+        return false;
+    }
+    lp_reminder_t *list = game->reminders[player];
+    const uint8_t last = (uint8_t)(game->reminder_count[player] - 1u);
+    for (uint8_t i = index; i < last; i++) {
+        list[i] = list[i + 1];
+    }
+    list[last] = (lp_reminder_t){0};
+    game->reminder_count[player] = last;
+    return true;
+}
+
+uint8_t lp_game_reminder_count(const lp_game_t *game, uint8_t player)
+{
+    return is_player(game, player) ? game->reminder_count[player] : 0;
+}
+
+bool lp_game_reminder(const lp_game_t *game, uint8_t player, uint8_t index, lp_reminder_t *reminder)
+{
+    if (reminder == NULL || !is_player(game, player) || index >= game->reminder_count[player]) {
+        return false;
+    }
+    *reminder = game->reminders[player][index];
+    return true;
+}
+
+/* A player's reminders: a count in range, valid ones before it and zeroed slots after it. */
+static bool are_valid_reminders(const lp_game_t *game, uint8_t player)
+{
+    const uint8_t count = game->reminder_count[player];
+    if (count > LP_REMINDERS_MAX) {
+        return false;
+    }
+    for (uint8_t i = 0; i < LP_REMINDERS_MAX; i++) {
+        const lp_reminder_t *r = &game->reminders[player][i];
+        const bool valid = i < count ? is_valid_reminder(r) : r->when == 0 && r->what == 0 && r->amount == 0;
+        if (!valid) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool is_seat_or_nobody(const lp_game_t *game, uint8_t seat)
 {
     return seat < game->players || seat == LP_NO_PLAYER;
@@ -342,7 +414,8 @@ bool lp_game_is_valid(const lp_game_t *game)
         if (game->life[player] < LP_LIFE_MIN || game->life[player] > LP_LIFE_MAX ||
             game->poison[player] > LP_COUNTER_MAX || game->commander_damage[player][player] != 0 ||
             (game->kept_reasons[player] & ~LP_OUT_ALL) != 0 ||
-            game->commander_casts[player] > LP_COMMANDER_CASTS_MAX || game->left[player] >= LP_LEAVE_COUNT) {
+            game->commander_casts[player] > LP_COMMANDER_CASTS_MAX || game->left[player] >= LP_LEAVE_COUNT ||
+            !are_valid_reminders(game, player)) {
             return false;
         }
         for (uint8_t source = 0; source < LP_MAX_PLAYERS; source++) {

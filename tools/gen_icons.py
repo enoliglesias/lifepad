@@ -147,6 +147,27 @@ def history_icon(c):
     c.line([(12, 8), (12, 12), (15, 14)], width=2)
 
 
+def keypad_icon(c):
+    for row in range(3):
+        for col in range(3):
+            c.circle(6 + 6 * col, 5 + 6 * row, 2)
+    c.circle(12, 22, 1.8)
+
+
+def swap_icon(c):
+    c.line([(4, 8), (19, 8)], width=2.2)
+    c.line([(15, 4), (19, 8), (15, 12)], width=2.2)
+    c.line([(20, 16), (5, 16)], width=2.2)
+    c.line([(9, 12), (5, 16), (9, 20)], width=2.2)
+
+
+def bell_icon(c):
+    body = [(6, 17)] + bezier((6, 17), (6, 13), (6, 11), (6, 11)) + bezier((6, 11), (6, 7.7), (8.7, 5), (12, 5))         + bezier((12, 5), (15.3, 5), (18, 7.7), (18, 11)) + [(18, 17), (20, 19), (4, 19)]
+    c.polygon(body)
+    c.circle(12, 3.6, 1.6)
+    c.line([(10, 21.6), (14, 21.6)], width=2)
+
+
 # ---------- Logo ----------
 
 HEART = "M50 88C20 66 6 48 6 32C6 18 17 8 30 8C39 8 46 13 50 20C54 13 61 8 70 8C83 8 94 18 94 32C94 48 80 66 50 88Z"
@@ -367,6 +388,11 @@ ICONS = [
     ("lp_icon_summary_24", summary_icon, 24, 24, 24, 24),
     ("lp_icon_drain_24", drain_icon, 24, 24, 24, 24),
     ("lp_icon_history_24", history_icon, 24, 24, 24, 24),
+    ("lp_icon_keypad_24", keypad_icon, 24, 24, 24, 24),
+    ("lp_icon_swap_24", swap_icon, 24, 24, 24, 24),
+    ("lp_icon_swap_14", swap_icon, 14, 14, 24, 24),
+    ("lp_icon_bell_24", bell_icon, 24, 24, 24, 24),
+    ("lp_icon_bell_14", bell_icon, 14, 14, 24, 24),
     ("lp_icon_battery_26", battery_icon, 26, 14, 26, 14),
     ("lp_icon_bolt_14", bolt_icon, 10, 14, 10, 14),
     ("lp_icon_heart_14", heart, 14, 14, 100, 100),

@@ -862,6 +862,111 @@ static void keeping_in_survives_leaving_and_coming_back(void)
     CHECK(!lp_game_is_out(&g, 2));
 }
 
+static lp_reminder_t reminder(lp_reminder_when_t when, lp_reminder_what_t what, uint8_t amount)
+{
+    return (lp_reminder_t){.when = (uint8_t)when, .what = (uint8_t)what, .amount = amount};
+}
+
+static void reminders_are_added_read_and_removed(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 40);
+    CHECK(lp_game_reminder_count(&g, 1) == 0);
+    CHECK(lp_game_add_reminder(&g, 1, reminder(LP_REMINDER_UPKEEP, LP_REMINDER_LOSE_LIFE, 1)));
+    CHECK(lp_game_add_reminder(&g, 1, reminder(LP_REMINDER_END_STEP, LP_REMINDER_DRAW, 2)));
+    /* Another trigger has no amount: it is stored as 0. */
+    CHECK(lp_game_add_reminder(&g, 1, reminder(LP_REMINDER_UPKEEP, LP_REMINDER_OTHER, 7)));
+    CHECK(lp_game_reminder_count(&g, 1) == 3);
+    CHECK(lp_game_reminder_count(&g, 0) == 0);
+    lp_reminder_t r;
+    CHECK(lp_game_reminder(&g, 1, 2, &r));
+    CHECK(r.when == LP_REMINDER_UPKEEP && r.what == LP_REMINDER_OTHER && r.amount == 0);
+    CHECK(lp_game_is_valid(&g));
+
+    CHECK(!lp_game_add_reminder(&g, 1, reminder(LP_REMINDER_UPKEEP, LP_REMINDER_GAIN_LIFE, 1)));
+    CHECK(lp_game_reminder_count(&g, 1) == LP_REMINDERS_MAX);
+
+    CHECK(lp_game_remove_reminder(&g, 1, 0));
+    CHECK(lp_game_reminder_count(&g, 1) == 2);
+    CHECK(lp_game_reminder(&g, 1, 0, &r));
+    CHECK(r.when == LP_REMINDER_END_STEP && r.what == LP_REMINDER_DRAW && r.amount == 2);
+    CHECK(lp_game_is_valid(&g));
+    CHECK(lp_game_remove_reminder(&g, 1, 1));
+    CHECK(lp_game_remove_reminder(&g, 1, 0));
+    CHECK(lp_game_reminder_count(&g, 1) == 0);
+    CHECK(lp_game_is_valid(&g));
+}
+
+static void bad_reminders_are_rejected(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    CHECK(!lp_game_add_reminder(&g, 2, reminder(LP_REMINDER_UPKEEP, LP_REMINDER_LOSE_LIFE, 1)));
+    CHECK(!lp_game_add_reminder(NULL, 0, reminder(LP_REMINDER_UPKEEP, LP_REMINDER_LOSE_LIFE, 1)));
+    CHECK(!lp_game_add_reminder(&g, 0, reminder(LP_REMINDER_WHEN_COUNT, LP_REMINDER_LOSE_LIFE, 1)));
+    CHECK(!lp_game_add_reminder(&g, 0, reminder(LP_REMINDER_UPKEEP, LP_REMINDER_WHAT_COUNT, 1)));
+    CHECK(!lp_game_add_reminder(&g, 0, reminder(LP_REMINDER_UPKEEP, LP_REMINDER_LOSE_LIFE, 0)));
+    CHECK(!lp_game_add_reminder(&g, 0, reminder(LP_REMINDER_END_STEP, LP_REMINDER_DRAW, LP_REMINDER_AMOUNT_MAX + 1)));
+    CHECK(lp_game_add_reminder(&g, 0, reminder(LP_REMINDER_END_STEP, LP_REMINDER_GAIN_LIFE, LP_REMINDER_AMOUNT_MAX)));
+    CHECK(lp_game_reminder_count(&g, 0) == 1);
+
+    lp_reminder_t r = reminder(LP_REMINDER_UPKEEP, LP_REMINDER_OTHER, 9);
+    CHECK(!lp_game_reminder(&g, 0, 1, &r));
+    CHECK(!lp_game_reminder(&g, 2, 0, &r));
+    CHECK(!lp_game_reminder(NULL, 0, 0, &r));
+    CHECK(!lp_game_reminder(&g, 0, 0, NULL));
+    CHECK(r.amount == 9);
+    CHECK(!lp_game_remove_reminder(&g, 0, 1));
+    CHECK(!lp_game_remove_reminder(&g, 2, 0));
+    CHECK(!lp_game_remove_reminder(NULL, 0, 0));
+    CHECK(lp_game_reminder_count(&g, 0) == 1);
+    CHECK(lp_game_reminder_count(&g, 2) == 0);
+    CHECK(lp_game_reminder_count(NULL, 0) == 0);
+}
+
+static void a_restart_forgets_the_reminders(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    lp_game_add_reminder(&g, 0, reminder(LP_REMINDER_UPKEEP, LP_REMINDER_LOSE_LIFE, 1));
+    CHECK(lp_game_restart(&g));
+    CHECK(lp_game_reminder_count(&g, 0) == 0);
+    CHECK(lp_game_init(&g, 2, 20));
+    CHECK(lp_game_reminder_count(&g, 0) == 0);
+}
+
+static void corrupted_reminders_are_invalid(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    lp_game_add_reminder(&g, 1, reminder(LP_REMINDER_UPKEEP, LP_REMINDER_LOSE_LIFE, 1));
+    CHECK(lp_game_is_valid(&g));
+    lp_game_t bad = g;
+    bad.reminder_count[1] = LP_REMINDERS_MAX + 1;
+    CHECK(!lp_game_is_valid(&bad));
+    bad = g;
+    bad.reminders[1][0].when = LP_REMINDER_WHEN_COUNT;
+    CHECK(!lp_game_is_valid(&bad));
+    bad = g;
+    bad.reminders[1][0].what = LP_REMINDER_WHAT_COUNT;
+    CHECK(!lp_game_is_valid(&bad));
+    bad = g;
+    bad.reminders[1][0].amount = 0;
+    CHECK(!lp_game_is_valid(&bad));
+    bad = g;
+    bad.reminders[1][0].amount = LP_REMINDER_AMOUNT_MAX + 1;
+    CHECK(!lp_game_is_valid(&bad));
+    bad = g;
+    bad.reminders[1][0].what = LP_REMINDER_OTHER; /* with an amount */
+    CHECK(!lp_game_is_valid(&bad));
+    bad = g;
+    bad.reminders[1][1].amount = 1; /* past the count */
+    CHECK(!lp_game_is_valid(&bad));
+    bad = g;
+    bad.reminders[0][0].when = 1; /* a slot of a player with none */
+    CHECK(!lp_game_is_valid(&bad));
+}
+
 int main(void)
 {
     commander_casts_count_the_tax();
@@ -924,6 +1029,10 @@ int main(void)
     restart_brings_back_players_who_left();
     the_crown_passes_in_turn_order_from_the_active_player();
     keeping_in_survives_leaving_and_coming_back();
+    reminders_are_added_read_and_removed();
+    bad_reminders_are_rejected();
+    a_restart_forgets_the_reminders();
+    corrupted_reminders_are_invalid();
     puts("game tests passed");
     return 0;
 }

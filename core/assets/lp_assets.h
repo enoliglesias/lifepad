@@ -35,6 +35,11 @@ extern const lv_image_dsc_t lp_icon_trophy_64;
 extern const lv_image_dsc_t lp_icon_summary_24;
 extern const lv_image_dsc_t lp_icon_drain_24;
 extern const lv_image_dsc_t lp_icon_history_24;
+extern const lv_image_dsc_t lp_icon_keypad_24;
+extern const lv_image_dsc_t lp_icon_swap_24;
+extern const lv_image_dsc_t lp_icon_swap_14;
+extern const lv_image_dsc_t lp_icon_bell_24;
+extern const lv_image_dsc_t lp_icon_bell_14;
 /* Battery outline and nub (26x14; the UI draws the fill) and a charging bolt (10x14). */
 extern const lv_image_dsc_t lp_icon_battery_26;
 extern const lv_image_dsc_t lp_icon_bolt_14;

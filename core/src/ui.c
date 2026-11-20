@@ -101,6 +101,7 @@ void lpui_start_game(lp_format_t format, uint8_t players)
     lp_match_start(lpui_state.match, format == LP_FORMAT_STANDARD && players == LP_MATCH_PLAYERS &&
                                          lpui_state.settings->match_play);
     lpui_sheets_reset_game();
+    lpui_table_clear_reminders();
     lpui_table_reset_tallies();
     lpui_resume_game();
 }

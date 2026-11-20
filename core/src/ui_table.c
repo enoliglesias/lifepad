@@ -24,6 +24,13 @@
 #define CLOCK_TICK_MS 1000
 #define REMIND_H 40
 #define REMIND_MS 4000
+/* A player's reminder card: centered on the total, as wide as the panel less 12 px a side, up to a limit. */
+#define CARD_H 132
+#define CARD_MAX_W 260
+#define CARD_MAX_W_WIDE 300
+#define CARD_SIDE 12
+/* A player's own reminders, plus the Monarch's draw before their end-step ones. */
+#define DUE_MAX (LP_REMINDERS_MAX + 1)
 /* Gives the 36x24 corner crown a finger-sized target. It also takes 10 px of the life zone under it, and
  * where it meets the name pill's own area the pill wins, since the pill is created after the crown. */
 #define CORNER_EXT_CLICK 10
@@ -86,6 +93,7 @@ typedef struct {
     panel_kind_t kind;
     int32_t w;
     int32_t h;
+    int32_t life_y; /* vertical center of the total, in panel coordinates */
     bool flipped;
     bool corner_left; /* the corner crown sits in the panel's top-left corner, away from the hub */
 } panel_t;
@@ -124,6 +132,22 @@ static const seat_rect_t k_seats[TABLE_SIZES][LP_LAYOUT_COUNT][LP_MAX_PLAYERS] =
 #undef F
 #undef B
 
+/* One item of a reminder queue: a player's own reminder, or the Monarch's draw. */
+typedef struct {
+    lp_reminder_t reminder;
+    bool monarch;
+} due_t;
+
+/* The reminder card of a seat, built once and moved into the shown table's panel. */
+typedef struct {
+    lv_obj_t *card;
+    lv_obj_t *icon;
+    lv_obj_t *title;
+    lv_obj_t *text;
+    lv_obj_t *skip;
+    lv_obj_t *apply_label;
+} card_t;
+
 static table_t s_tables[TABLE_SIZES][LP_LAYOUT_COUNT];
 _Static_assert(TABLE_SIZES * LP_LAYOUT_COUNT == LPUI_TABLE_COUNT, "other modules size per-table pools by LPUI_TABLE_COUNT");
 static table_t *s_active;
@@ -134,11 +158,19 @@ static zone_ctx_t s_zone_ctx[LP_MAX_PLAYERS][2];
 static uint8_t s_seat_ctx[LP_MAX_PLAYERS] = {0, 1, 2, 3};
 
 static int s_tally[LP_MAX_PLAYERS];
+/* The pill shows a burst of taps or holds, which may merge into one History entry; a pill shown for a keypad
+ * change, a swap, an applied reminder or a group action must not take later taps into that entry. */
+static bool s_burst[LP_MAX_PLAYERS];
 static lv_timer_t *s_tally_timer[LP_MAX_PLAYERS];
 static lv_timer_t *s_repeat_timer;
 static const zone_ctx_t *s_repeat_zone;
 
 static bool s_picking;
+
+static card_t s_cards[LP_MAX_PLAYERS];
+static due_t s_due[LP_MAX_PLAYERS][DUE_MAX];
+static uint8_t s_due_count[LP_MAX_PLAYERS];
+static uint8_t s_due_next[LP_MAX_PLAYERS];
 
 static lpui_pick_t s_pick_mode;
 
@@ -247,8 +279,14 @@ static void change_life(uint8_t seat, int delta)
 {
     const int before = lp_game_life(game(), seat);
     /* While the delta pill shows, the burst adds up in one log entry. */
-    if (!lp_history_life(lpui_state.history, game(), lpui_state.stats, seat, delta, s_tally[seat] != 0)) {
+    if (!lp_history_life(lpui_state.history, game(), lpui_state.stats, seat, delta,
+                         s_tally[seat] != 0 && s_burst[seat])) {
         return;
+    }
+    /* A pill that did not come from taps gives way to a new burst. */
+    if (!s_burst[seat]) {
+        s_tally[seat] = 0;
+        s_burst[seat] = true;
     }
     s_tally[seat] += lp_game_life(game(), seat) - before;
     lv_timer_reset(s_tally_timer[seat]);
@@ -268,6 +306,7 @@ static void on_tally_timeout(lv_timer_t *timer)
     const uint8_t seat = *(const uint8_t *)lv_timer_get_user_data(timer);
     lv_timer_pause(timer);
     s_tally[seat] = 0;
+    s_burst[seat] = false;
     show_life(seat);
 }
 
@@ -313,11 +352,10 @@ static void on_zone(lv_event_t *e)
 
 /* ---------- Other panel events ---------- */
 
-/* Holding a name pill opens the Leave sheet for that player, facing them. */
+/* Holding a name pill opens the player sheet for that player, facing them. */
 static void on_name_hold(lv_event_t *e)
 {
-    const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
-    lpui_sheet_open_leave(seat, lpui_table_seat_flipped(seat) ? 1800 : 0, false);
+    lpui_sheet_open_player(*(const uint8_t *)lv_event_get_user_data(e));
 }
 
 /* A player who left comes back only with a hold, so a stray touch never undoes a concession. */
@@ -371,6 +409,191 @@ static void show_reminder(uint8_t seat)
     lv_timer_resume(s_remind_timer);
 }
 
+/* ---------- Players' reminder cards ---------- */
+
+static bool is_life_reminder(const due_t *due)
+{
+    return !due->monarch &&
+           (due->reminder.what == LP_REMINDER_LOSE_LIFE || due->reminder.what == LP_REMINDER_GAIN_LIFE);
+}
+
+static void fill_card(card_t *c, uint8_t seat)
+{
+    const due_t *due = &s_due[seat][s_due_next[seat]];
+    const char *when = due->monarch                                  ? "MONARCH"
+                       : due->reminder.when == LP_REMINDER_UPKEEP ? "UPKEEP"
+                                                                    : "END STEP";
+    if (s_due_count[seat] > 1) {
+        lv_label_set_text_fmt(c->title, "%s \xC2\xB7 %u of %u", when, (unsigned)s_due_next[seat] + 1u,
+                              (unsigned)s_due_count[seat]);
+    } else {
+        lv_label_set_text(c->title, when);
+    }
+    lv_image_set_src(c->icon, due->monarch ? &lp_icon_crown_14 : &lp_icon_bell_14);
+    char text[32];
+    lv_label_set_text(c->text, due->monarch ? "Draw a card" : lpui_reminder_text(&due->reminder, text, sizeof text));
+    const bool life = is_life_reminder(due);
+    lpui_set_flag(c->skip, LV_OBJ_FLAG_HIDDEN, !life);
+    if (life) {
+        /* U+2212 MINUS SIGN, as on the delta pills. */
+        lv_label_set_text_fmt(c->apply_label, due->reminder.what == LP_REMINDER_LOSE_LIFE ? "Apply \xE2\x88\x92%u"
+                                                                                          : "Apply +%u",
+                              (unsigned)due->reminder.amount);
+    } else {
+        lv_label_set_text(c->apply_label, "OK");
+    }
+}
+
+/* Shows the first waiting item of each seat on the shown table; a player who is out loses their queue. */
+static void show_cards(void)
+{
+    for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
+        card_t *c = &s_cards[seat];
+        if (s_active == NULL || seat >= s_active->players || ended() || lp_game_is_out(game(), seat)) {
+            s_due_count[seat] = 0;
+        }
+        if (s_due_next[seat] >= s_due_count[seat]) {
+            lv_obj_add_flag(c->card, LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        panel_t *p = &s_active->panels[seat];
+        if (lv_obj_get_parent(c->card) != p->panel) {
+            lv_obj_set_parent(c->card, p->panel);
+            /* Under the picker overlay and the flash, which come last. */
+            lv_obj_move_to_index(c->card, (int32_t)lv_obj_get_index(p->pick));
+        }
+        const int32_t max_w = p->kind == KIND_WIDE ? CARD_MAX_W_WIDE : CARD_MAX_W;
+        const int32_t room = p->w - 2 * CARD_SIDE;
+        lv_obj_set_width(c->card, room < max_w ? room : max_w);
+        lv_obj_align(c->card, LV_ALIGN_TOP_MID, 0, p->life_y - CARD_H / 2);
+        fill_card(c, seat);
+        lv_obj_remove_flag(c->card, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void queue(uint8_t seat, lp_reminder_when_t when)
+{
+    for (uint8_t i = 0; i < lp_game_reminder_count(game(), seat) && s_due_count[seat] < DUE_MAX; i++) {
+        lp_reminder_t r;
+        if (lp_game_reminder(game(), seat, i, &r) && r.when == when) {
+            s_due[seat][s_due_count[seat]++] = (due_t){.reminder = r, .monarch = false};
+        }
+    }
+}
+
+static bool has_reminder(uint8_t seat, lp_reminder_when_t when)
+{
+    for (uint8_t i = 0; i < lp_game_reminder_count(game(), seat); i++) {
+        lp_reminder_t r;
+        if (lp_game_reminder(game(), seat, i, &r) && r.when == when) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void drop_queues(void)
+{
+    for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
+        s_due_count[seat] = 0;
+        s_due_next[seat] = 0;
+    }
+}
+
+/* `was` just ended their turn and `next` begins theirs: the end-step reminders of one and the upkeep reminders
+ * of the other. A Monarch with end-step reminders gets the draw as their first card instead of the pill, so
+ * the two never cover each other. */
+static void queue_turn_reminders(uint8_t was, uint8_t next)
+{
+    drop_queues();
+    hide_reminders();
+    const bool draws = is_monarch(was) && !lp_game_is_out(game(), was);
+    if (!lp_game_is_out(game(), was) && has_reminder(was, LP_REMINDER_END_STEP)) {
+        if (draws) {
+            s_due[was][s_due_count[was]++] = (due_t){.monarch = true};
+        }
+        queue(was, LP_REMINDER_END_STEP);
+    } else if (draws) {
+        show_reminder(was);
+    }
+    if (next != was && !lp_game_is_out(game(), next)) {
+        queue(next, LP_REMINDER_UPKEEP);
+    }
+}
+
+static void next_card(uint8_t seat)
+{
+    if (s_due_next[seat] < s_due_count[seat]) {
+        s_due_next[seat]++;
+    }
+}
+
+static void on_card_skip(lv_event_t *e)
+{
+    next_card(*(const uint8_t *)lv_event_get_user_data(e));
+    show_cards();
+}
+
+/* Apply (a life reminder, one History entry of its own) or OK. */
+static void on_card_apply(lv_event_t *e)
+{
+    const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
+    if (s_due_next[seat] >= s_due_count[seat]) {
+        return;
+    }
+    const due_t due = s_due[seat][s_due_next[seat]];
+    next_card(seat);
+    if (is_life_reminder(&due)) {
+        const int amount = due.reminder.amount;
+        const int before = lp_game_life(game(), seat);
+        const int delta = due.reminder.what == LP_REMINDER_LOSE_LIFE ? -amount : amount;
+        if (lp_history_life(lpui_state.history, game(), lpui_state.stats, seat, delta, false)) {
+            /* A pill of its own, not added to a burst still showing. */
+            s_tally[seat] = 0;
+            lpui_table_show_change(seat, lp_game_life(game(), seat) - before);
+            lpui_after_change();
+        }
+    }
+    lpui_table_refresh();
+}
+
+static void build_card(uint8_t seat, lv_obj_t *parent)
+{
+    card_t *c = &s_cards[seat];
+    c->card = lpui_box(parent, CARD_MAX_W, CARD_H);
+    lpui_fill(c->card, UI_SURFACE, LV_OPA_COVER, 16);
+    lv_obj_set_style_border_width(c->card, 2, 0);
+    lv_obj_set_style_border_color(c->card, lv_color_hex(UI_ACCENT), 0);
+    lv_obj_set_style_pad_all(c->card, 10, 0);
+    lv_obj_set_style_pad_row(c->card, 6, 0);
+    lv_obj_set_flex_flow(c->card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(c->card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    /* Clickable, so a tap on it never reaches the life zone under it. */
+    lv_obj_add_flag(c->card, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t *head = lpui_box(c->card, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(head, 6, 0);
+    c->icon = lpui_image(head, &lp_icon_bell_14, UI_ACCENT);
+    c->title = lpui_label(head, &lp_font_bold_14, UI_ACCENT, "");
+    lv_obj_set_style_text_letter_space(c->title, 1, 0);
+
+    c->text = lpui_label(c->card, &lp_font_bold_18, UI_TEXT, "");
+    lv_obj_set_width(c->text, LV_PCT(100));
+    lv_label_set_long_mode(c->text, LV_LABEL_LONG_DOT);
+
+    lv_obj_t *buttons = lpui_box(c->card, LV_PCT(100), 56);
+    lv_obj_set_flex_flow(buttons, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(buttons, 8, 0);
+    c->skip = lpui_button(buttons, UI_BTN_SECONDARY, 10, 56, on_card_skip, &s_seat_ctx[seat]);
+    lv_obj_set_flex_grow(c->skip, 1);
+    lpui_button_text(c->skip, &lp_font_bold_16, "Skip");
+    lv_obj_t *apply = lpui_button(buttons, UI_BTN_PRIMARY, 10, 56, on_card_apply, &s_seat_ctx[seat]);
+    lv_obj_set_flex_grow(apply, 1);
+    c->apply_label = lpui_button_text(apply, &lp_font_bold_16, "");
+}
+
 static void on_crown(lv_event_t *e)
 {
     (void)e;
@@ -395,10 +618,8 @@ static void on_name_tap(lv_event_t *e)
     }
     lp_stats_end_turn(lpui_state.stats, game());
     if (lp_game_end_turn(game())) {
-        /* A Monarch who is out is not drawing, and the banner would cover their OUT scrim. */
-        if (is_monarch(seat) && !lp_game_is_out(game(), seat)) {
-            show_reminder(seat);
-        }
+        /* A player who is out is not drawing, and a banner or card would cover their OUT scrim. */
+        queue_turn_reminders(seat, lp_game_active(game()));
         lpui_table_refresh();
     }
 }
@@ -575,6 +796,7 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
 
     /* Vertical center of the life total in panel coordinates. */
     const int32_t life_y = p->kind == KIND_QUAD ? 112 : (p->kind == KIND_WIDE ? 122 : h / 2);
+    p->life_y = life_y;
     add_glyphs(p, panel, w, h, life_y);
 
     const lv_font_t *life_font = p->kind == KIND_QUAD ? &lp_font_life_84
@@ -635,7 +857,7 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     p->name = add_pill(panel, 36, 51);
     lv_obj_set_style_pad_hor(p->name, 14, 0);
     lv_obj_set_ext_click_area(p->name, 10);
-    /* Short click only, so the release of a hold that opens the Leave sheet does not end the turn. */
+    /* Short click only, so the release of a hold that opens the player sheet does not end the turn. */
     lv_obj_add_event_cb(p->name, on_name_tap, LV_EVENT_SHORT_CLICKED, &s_seat_ctx[seat]);
     lv_obj_add_event_cb(p->name, on_name_hold, LV_EVENT_LONG_PRESSED, &s_seat_ctx[seat]);
     lv_obj_set_style_pad_column(p->name, 6, 0);
@@ -965,6 +1187,7 @@ void lpui_table_refresh(void)
         lv_label_set_text(s_active->hub_value, LV_SYMBOL_LIST);
     }
     show_clock();
+    show_cards();
 }
 
 /* ---------- Public ---------- */
@@ -989,6 +1212,7 @@ void lpui_table_reset_tallies(void)
 {
     for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
         s_tally[seat] = 0;
+        s_burst[seat] = false;
         lv_timer_pause(s_tally_timer[seat]);
     }
     lv_timer_pause(s_repeat_timer);
@@ -997,12 +1221,19 @@ void lpui_table_reset_tallies(void)
     lpui_table_refresh();
 }
 
+void lpui_table_clear_reminders(void)
+{
+    drop_queues();
+    show_cards();
+}
+
 void lpui_table_show_change(uint8_t seat, int delta)
 {
     if (seat >= LP_MAX_PLAYERS || delta == 0) {
         return;
     }
     s_tally[seat] += delta;
+    s_burst[seat] = false;
     lv_timer_reset(s_tally_timer[seat]);
     lv_timer_resume(s_tally_timer[seat]);
     show_life(seat);
@@ -1070,5 +1301,9 @@ void lpui_tables_create(void)
         for (int layout = 0; layout < LP_LAYOUT_COUNT; layout++) {
             build_table(&s_tables[size][layout], (uint8_t)(size + 2), (lp_layout_t)layout);
         }
+    }
+    /* Parked on the first table until a reminder is due on a panel. */
+    for (uint8_t seat = 0; seat < LP_MAX_PLAYERS; seat++) {
+        build_card(seat, s_tables[0][0].screen);
     }
 }

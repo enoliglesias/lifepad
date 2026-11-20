@@ -26,6 +26,30 @@
 /* "Nobody", for example when there is no Monarch. */
 #define LP_NO_PLAYER UINT8_MAX
 
+/* Reminders each player keeps for triggers that repeat every turn, and the most life or cards one names. */
+#define LP_REMINDERS_MAX 3
+#define LP_REMINDER_AMOUNT_MAX 20
+
+typedef enum {
+    LP_REMINDER_UPKEEP,   /* when the player's turn begins */
+    LP_REMINDER_END_STEP, /* when the player ends their turn */
+    LP_REMINDER_WHEN_COUNT
+} lp_reminder_when_t;
+
+typedef enum {
+    LP_REMINDER_LOSE_LIFE,
+    LP_REMINDER_GAIN_LIFE,
+    LP_REMINDER_DRAW,
+    LP_REMINDER_OTHER, /* a trigger with no text and no amount */
+    LP_REMINDER_WHAT_COUNT
+} lp_reminder_what_t;
+
+typedef struct {
+    uint8_t when;   /* lp_reminder_when_t */
+    uint8_t what;   /* lp_reminder_what_t */
+    uint8_t amount; /* life or cards, 1..LP_REMINDER_AMOUNT_MAX; 0 for LP_REMINDER_OTHER */
+} lp_reminder_t;
+
 typedef struct {
     int life[LP_MAX_PLAYERS];
     uint8_t poison[LP_MAX_PLAYERS];
@@ -42,6 +66,9 @@ typedef struct {
      * clears as soon as its reason does. */
     uint8_t kept_reasons[LP_MAX_PLAYERS];
     uint8_t left[LP_MAX_PLAYERS]; /* lp_leave_t */
+    /* Each player's reminders, the first `reminder_count` slots in the order added; the rest stay zeroed. */
+    lp_reminder_t reminders[LP_MAX_PLAYERS][LP_REMINDERS_MAX];
+    uint8_t reminder_count[LP_MAX_PLAYERS];
 } lp_game_t;
 
 /* Why a player has lost: leaving first, then the totals in this order. */
@@ -67,7 +94,7 @@ typedef enum {
 #define LP_OUT_MASK(reason) ((uint8_t)(1u << (reason)))
 #define LP_OUT_ALL (LP_OUT_MASK(LP_OUT_LIFE) | LP_OUT_MASK(LP_OUT_POISON) | LP_OUT_MASK(LP_OUT_COMMANDER))
 
-/* Starts a game: every life slot at `starting_life` (clamped), counters and the Monarch cleared,
+/* Starts a game: every life slot at `starting_life` (clamped), counters, the Monarch and the reminders cleared,
  * player 0 first and active, turn 1. Returns false (and leaves `game` untouched) if `game` is
  * NULL or `players` is not in 1..LP_MAX_PLAYERS. */
 bool lp_game_init(lp_game_t *game, uint8_t players, int starting_life);
@@ -170,6 +197,21 @@ uint8_t lp_game_kept_in(const lp_game_t *game, uint8_t player);
  * are kept. Returns false for an invalid player or bits outside LP_OUT_ALL. */
 bool lp_game_set_kept_in(lp_game_t *game, uint8_t player, uint8_t reasons);
 
+/* Appends a reminder to `player`'s list. Returns false (nothing changed) for an invalid player, a full list
+ * (LP_REMINDERS_MAX), an unknown `when` or `what`, or an amount outside 1..LP_REMINDER_AMOUNT_MAX for life and
+ * draw; the amount of LP_REMINDER_OTHER is ignored and stored as 0. */
+bool lp_game_add_reminder(lp_game_t *game, uint8_t player, lp_reminder_t reminder);
+
+/* Removes `player`'s reminder `index`; the later ones move down. Returns false for an invalid player or index. */
+bool lp_game_remove_reminder(lp_game_t *game, uint8_t player, uint8_t index);
+
+/* How many reminders `player` has; 0 for an invalid player. */
+uint8_t lp_game_reminder_count(const lp_game_t *game, uint8_t player);
+
+/* Copies `player`'s reminder `index` to `reminder`. Returns false (`reminder` untouched) for an invalid player
+ * or index, or a NULL `reminder`. */
+bool lp_game_reminder(const lp_game_t *game, uint8_t player, uint8_t index, lp_reminder_t *reminder);
+
 /* With 2 or more players, the only player who is not out; LP_NO_PLAYER otherwise or for NULL. */
 uint8_t lp_game_last_player(const lp_game_t *game);
 
@@ -179,8 +221,9 @@ unsigned lp_game_commander_damage_dealt(const lp_game_t *game, uint8_t source);
 /* Total commander damage `victim` has taken from every commander; 0 for an invalid player. */
 unsigned lp_game_commander_damage_taken(const lp_game_t *game, uint8_t victim);
 
-/* Whether every field holds an allowed value for a started game (1..LP_MAX_PLAYERS players). Use it on
- * a game loaded from storage. `starting_life` is not checked (lp_game_init clamps it). False for NULL. */
+/* Whether every field holds an allowed value for a started game (1..LP_MAX_PLAYERS players), reminders
+ * included (every slot past a player's count zeroed). Use it on a game loaded from storage. `starting_life`
+ * is not checked (lp_game_init clamps it). False for NULL. */
 bool lp_game_is_valid(const lp_game_t *game);
 
 #endif

@@ -22,7 +22,7 @@ endforeach()
 # Screens and generated assets: depend on the `lvgl` target provided by the simulator or the firmware build.
 file(GLOB LIFEPAD_ASSETS CONFIGURE_DEPENDS assets/*.c)
 add_library(lifepad_ui STATIC
-    src/ui.c src/ui_theme.c src/ui_menu.c src/ui_tools.c src/ui_table.c src/ui_sheets.c src/ui_history.c src/ui_leave.c src/ui_match.c src/ui_settings.c src/ui_battery.c src/ui_records.c
+    src/ui.c src/ui_theme.c src/ui_menu.c src/ui_tools.c src/ui_table.c src/ui_sheets.c src/ui_history.c src/ui_player.c src/ui_leave.c src/ui_match.c src/ui_settings.c src/ui_battery.c src/ui_records.c
     ${LIFEPAD_ASSETS})
 target_include_directories(lifepad_ui PRIVATE assets)
 target_link_libraries(lifepad_ui PUBLIC lifepad_core lvgl)

@@ -36,8 +36,9 @@ static lp_change_t *newest(lp_history_t *history)
 
 static void push(lp_history_t *history, const lp_change_t *change)
 {
-    /* Dropping a group head: its changes stand alone from now on, so undo matches what the log shows. */
-    if (history->count == LP_HISTORY_SIZE && history->changes[history->next].kind == LP_CHANGE_GROUP) {
+    /* Dropping a group or swap head: its changes stand alone from now on, so undo matches what the log shows. */
+    const uint8_t oldest_kind = history->changes[history->next].kind;
+    if (history->count == LP_HISTORY_SIZE && (oldest_kind == LP_CHANGE_GROUP || oldest_kind == LP_CHANGE_SWAP)) {
         for (size_t i = 1; i < LP_HISTORY_SIZE; i++) {
             lp_change_t *member = &history->changes[ring(history->next, i)];
             if ((member->flags & LP_CHANGE_IN_GROUP) == 0) {
@@ -237,6 +238,30 @@ bool lp_history_group(lp_history_t *history, lp_game_t *game, lp_stats_t *stats,
     return true;
 }
 
+bool lp_history_swap(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player, uint8_t other)
+{
+    if (!can_change(history, game, stats) || !is_player(game, player) || !is_player(game, other) ||
+        player == other || lp_game_is_out(game, player) || lp_game_is_out(game, other)) {
+        return false;
+    }
+    const int difference = lp_game_life(game, other) - lp_game_life(game, player);
+    if (difference == 0) {
+        return true;
+    }
+    lp_change_t head = make_change(game, LP_CHANGE_SWAP, player, other);
+    lp_change_t mine = make_change(game, LP_CHANGE_LIFE, player, 0);
+    lp_change_t theirs = make_change(game, LP_CHANGE_LIFE, other, 0);
+    mine.flags = LP_CHANGE_IN_GROUP;
+    theirs.flags = LP_CHANGE_IN_GROUP;
+    /* Both totals are in range, so neither change is clamped. */
+    apply_life(game, stats, player, difference, &mine);
+    apply_life(game, stats, other, -difference, &theirs);
+    push(history, &head);
+    push(history, &mine);
+    push(history, &theirs);
+    return true;
+}
+
 bool lp_history_leave(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player, lp_leave_t how)
 {
     if (!can_change(history, game, stats) || !is_player(game, player)) {
@@ -346,6 +371,9 @@ static bool is_valid_change(const lp_change_t *change, const lp_game_t *game)
     case LP_CHANGE_GROUP:
         return change->source < LP_GROUP_COUNT && change->flags == 0 &&
                in_range(change->life, 1, LP_GROUP_AMOUNT_MAX);
+    case LP_CHANGE_SWAP:
+        return is_player(game, change->source) && change->source != change->player && change->life == 0 &&
+               change->counter == 0 && change->flags == 0;
     case LP_CHANGE_LEAVE:
         return change->source < LP_LEAVE_COUNT && in_range(change->counter, 0, LP_LEAVE_COUNT - 1) &&
                change->counter != change->source && change->flags == 0 &&

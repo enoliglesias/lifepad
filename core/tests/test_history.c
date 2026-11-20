@@ -744,6 +744,151 @@ static void group_actions_skip_players_who_left(void)
     CHECK(!lp_history_group(&t.history, &t.game, &t.stats, 1, LP_GROUP_DRAIN, 2));
 }
 
+static void a_swap_exchanges_life_totals_in_one_undo(void)
+{
+    table_t t;
+    start(&t, 4, 40);
+    lp_history_life(&t.history, &t.game, &t.stats, 3, -28, false); /* 12 */
+    CHECK(lp_history_swap(&t.history, &t.game, &t.stats, 3, 0));
+    CHECK(lp_game_life(&t.game, 3) == 40 && lp_game_life(&t.game, 0) == 12);
+    CHECK(lp_history_count(&t.history) == 4);
+    const lp_change_t *head = lp_history_entry(&t.history, 2);
+    CHECK(head->kind == LP_CHANGE_SWAP && head->player == 3 && head->source == 0);
+    CHECK(head->life == 0 && head->counter == 0 && head->flags == 0);
+    CHECK(lp_history_entry(&t.history, 1)->flags == LP_CHANGE_IN_GROUP);
+    CHECK(lp_history_entry(&t.history, 0)->flags == LP_CHANGE_IN_GROUP);
+    /* Exchanging life totals is a gain and a loss of the difference. */
+    CHECK(t.stats.life_gained[3] == 28 && t.stats.life_lost[0] == 28);
+    CHECK(t.stats.lowest_life[0] == 12);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_count(&t.history) == 1);
+    CHECK(lp_game_life(&t.game, 3) == 12 && lp_game_life(&t.game, 0) == 40);
+    CHECK(t.stats.life_gained[3] == 0 && t.stats.life_lost[0] == 0);
+    CHECK(t.stats.lowest_life[0] == 40);
+}
+
+static void a_swap_of_equal_totals_changes_nothing(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(lp_history_swap(&t.history, &t.game, &t.stats, 0, 1));
+    CHECK(lp_history_count(&t.history) == 0);
+}
+
+static void a_swap_puts_a_player_out_and_undo_brings_them_back(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 1, -20, false); /* 0: out */
+    CHECK(lp_game_keep_in(&t.game, 1));
+    CHECK(lp_history_swap(&t.history, &t.game, &t.stats, 1, 0));
+    CHECK(lp_game_is_out(&t.game, 0) && !lp_game_is_out(&t.game, 1));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_life(&t.game, 1) == 0 && !lp_game_is_out(&t.game, 1));
+    CHECK(lp_game_kept_in(&t.game, 1) == LP_OUT_MASK(LP_OUT_LIFE));
+}
+
+static void bad_swaps_are_rejected(void)
+{
+    table_t t;
+    start(&t, 3, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 2, -5, false);
+    CHECK(!lp_history_swap(&t.history, &t.game, &t.stats, 0, 0));
+    CHECK(!lp_history_swap(&t.history, &t.game, &t.stats, 0, 3));
+    CHECK(!lp_history_swap(&t.history, &t.game, &t.stats, 3, 0));
+    CHECK(!lp_history_swap(NULL, &t.game, &t.stats, 0, 2));
+    CHECK(!lp_history_swap(&t.history, NULL, &t.stats, 0, 2));
+    CHECK(!lp_history_swap(&t.history, &t.game, NULL, 0, 2));
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 1, LP_LEAVE_CONCEDED));
+    CHECK(!lp_history_swap(&t.history, &t.game, &t.stats, 0, 1));
+    CHECK(!lp_history_swap(&t.history, &t.game, &t.stats, 1, 2));
+    CHECK(lp_history_count(&t.history) == 2);
+    t.stats.ended = true;
+    CHECK(!lp_history_swap(&t.history, &t.game, &t.stats, 0, 2));
+    CHECK(lp_game_life(&t.game, 0) == 20 && lp_game_life(&t.game, 2) == 15);
+}
+
+static void a_swap_whose_head_was_dropped_becomes_ordinary_changes(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -3, false);
+    lp_history_swap(&t.history, &t.game, &t.stats, 0, 1); /* head and 2 changes */
+    for (int i = 0; i < LP_HISTORY_SIZE - 2; i++) {
+        lp_history_life(&t.history, &t.game, &t.stats, 1, -1, false);
+    }
+    CHECK(lp_history_count(&t.history) == LP_HISTORY_SIZE);
+    CHECK(lp_history_entry(&t.history, LP_HISTORY_SIZE - 1)->kind == LP_CHANGE_LIFE);
+    CHECK(lp_history_entry(&t.history, LP_HISTORY_SIZE - 1)->flags == 0);
+    CHECK(lp_history_entry(&t.history, LP_HISTORY_SIZE - 2)->flags == 0);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    for (int i = 0; i < LP_HISTORY_SIZE - 2; i++) {
+        CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    }
+    /* Each change the swap made is now undone on its own: the other player's first. */
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_count(&t.history) == 1);
+    CHECK(lp_game_life(&t.game, 0) == 20 && lp_game_life(&t.game, 1) == 20);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_count(&t.history) == 0);
+    CHECK(lp_game_life(&t.game, 0) == 17 && lp_game_life(&t.game, 1) == 20);
+}
+
+static void a_change_after_a_swap_never_merges_into_it(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -5, false);
+    CHECK(lp_history_swap(&t.history, &t.game, &t.stats, 0, 1)); /* player 1 loses 5 */
+    CHECK(lp_history_life(&t.history, &t.game, &t.stats, 1, -1, true));
+    CHECK(lp_history_count(&t.history) == 5);
+    CHECK(lp_history_entry(&t.history, 0)->life == -1 && lp_history_entry(&t.history, 0)->flags == 0);
+    CHECK(lp_history_entry(&t.history, 1)->life == -5);
+}
+
+static void a_swap_at_the_life_limits_is_exact(void)
+{
+    table_t t;
+    start(&t, 2, 0);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, LP_LIFE_MAX, false);
+    lp_history_life(&t.history, &t.game, &t.stats, 1, LP_LIFE_MIN, false);
+    CHECK(lp_game_keep_in(&t.game, 1));
+    CHECK(lp_history_swap(&t.history, &t.game, &t.stats, 0, 1));
+    CHECK(lp_game_life(&t.game, 0) == LP_LIFE_MIN && lp_game_life(&t.game, 1) == LP_LIFE_MAX);
+    CHECK(lp_history_entry(&t.history, 1)->life == LP_LIFE_MIN - LP_LIFE_MAX);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_life(&t.game, 0) == LP_LIFE_MAX && lp_game_life(&t.game, 1) == LP_LIFE_MIN);
+}
+
+static void corrupted_swaps_are_invalid(void)
+{
+    table_t t;
+    start(&t, 3, 20);
+    lp_history_life(&t.history, &t.game, &t.stats, 0, -3, false);
+    lp_history_swap(&t.history, &t.game, &t.stats, 0, 2);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    const size_t head = (size_t)(t.history.next + LP_HISTORY_SIZE - 3) % LP_HISTORY_SIZE;
+    CHECK(t.history.changes[head].kind == LP_CHANGE_SWAP);
+    lp_history_t h = t.history;
+    h.changes[head].source = 0; /* with oneself */
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[head].source = 3; /* not a player */
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[head].life = 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[head].counter = 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[head].flags = LP_CHANGE_IN_GROUP;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+}
+
 int main(void)
 {
     a_cleared_history_is_empty();
@@ -778,6 +923,14 @@ int main(void)
     undoing_a_leave_moves_only_the_crown_it_passed_on();
     undoing_a_leave_keeps_the_turn();
     group_actions_skip_players_who_left();
+    a_swap_exchanges_life_totals_in_one_undo();
+    a_swap_of_equal_totals_changes_nothing();
+    a_swap_puts_a_player_out_and_undo_brings_them_back();
+    bad_swaps_are_rejected();
+    a_swap_whose_head_was_dropped_becomes_ordinary_changes();
+    corrupted_swaps_are_invalid();
+    a_change_after_a_swap_never_merges_into_it();
+    a_swap_at_the_life_limits_is_exact();
     puts("history tests passed");
     return 0;
 }

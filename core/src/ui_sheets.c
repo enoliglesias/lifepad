@@ -12,7 +12,8 @@
 #define DETAIL_ROWS 10
 #define CARD_W 360
 #define CARD_H 240
-#define MAX_SHEETS 8
+/* 12 in use: room for a few more before one would no longer close with the others. */
+#define MAX_SHEETS 16
 #define TILE_W 92
 #define TILE_STEP (TILE_W + 8)
 
@@ -257,6 +258,7 @@ static void on_action(lv_event_t *e)
         lp_history_clear(lpui_state.history);
         lpui_sheets_reset_game();
         lpui_sheets_close();
+        lpui_table_clear_reminders();
         lpui_table_reset_tallies();
         break;
     case ACT_MENU:
@@ -820,6 +822,7 @@ static void play_again(uint8_t first)
     lp_history_clear(lpui_state.history);
     lpui_sheets_reset_game();
     lpui_sheets_close();
+    lpui_table_clear_reminders();
     lpui_table_reset_tallies();
     lpui_table_flash(lp_game_active(g));
 }
@@ -847,6 +850,7 @@ void lpui_sheets_end_game(uint8_t winner)
         lp_match_record_win(lpui_state.match, winner);
         lpui_records_game_ended();
     }
+    lpui_table_clear_reminders();
     lpui_table_reset_tallies();
     lpui_sheet_open_summary();
 }
@@ -1066,6 +1070,7 @@ void lpui_sheets_create(void)
     build_detail_sheet();
     build_winner_card();
     lpui_history_sheets_create();
+    lpui_player_sheets_create();
     lpui_leave_sheet_create();
     lpui_match_sheet_create();
 }
