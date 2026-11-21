@@ -26,10 +26,8 @@ Built as the Drain sheet in the game menu: drain, each opponent loses, everyone 
 - **Change life**: a keypad (1-9, 0, backspace, clear) and three actions that apply and close: lose N, gain N, set to N. One history entry, so Undo works.
 - **Swap life**: one row per other player (disabled when out or with the same total); a tap swaps both totals, one Undo.
 
-### 4. Commander tax and partner commanders (M) — tax done
-- **Tax** (built): a TAX chip on each Commander panel, a tap per cast (+2), held for the counters sheet (−2 / +2, Reset); Settings → Game rules turns it off. One count per player.
-- **Partners** (to do; Partner, Friends forever, Doctor's companion; Background has only one commander that deals damage): commander damage is tracked **per commander**, not per player (21 from one commander), and each commander has its own tax. Today Lifepad tracks one source per player. A per-player "two commanders" toggle at game start would split that opponent's dot into two in every damage chip.
-- Core: `lp_game_t` grows a commander index in the damage matrix; save format bump.
+### 4. Commander tax (S) — done
+Built as a TAX chip on each Commander panel, a tap per cast (+2), held for the counters sheet (−2 / +2, Reset); Settings → Game rules turns it off. One count per player.
 
 ### 5. Concede and other ways to leave (S) — done
 Players leave a multiplayer game for reasons Lifepad cannot see: conceding, decking out, Thassa's Oracle, Approach of the Second Sun.
@@ -56,14 +54,6 @@ Turn-based triggers everybody forgets:
 ### 12. Speed (Aetherdrift) (S)
 Speed goes from 1 to 4 and rises once per turn when an opponent loses life during your turn. Lifepad knows both facts, so it can **suggest the increase** automatically (or apply it, as a setting). A small gauge chip per player who has "started their engines".
 
-### 14. Teams and Two-Headed Giant (M/L)
-Two-Headed Giant: teams share a life total (30) and team poison (15); teammates sit together and take turns together.
-- A team layout: two wide halves, each with two names, one shared total.
-- Also useful for casual team Commander (shared victory, separate life).
-
-### 15. Planechase planar die (S)
-The dice tool already has six dice. Add the planar die (planeswalk face, chaos face, four blanks) and the rule that each roll after the first in a turn costs one more mana, shown as "Next roll costs 2" and reset at End turn.
-
 ---
 
 ## Tier 3: competitive and playgroup play
@@ -77,9 +67,6 @@ Standard and Limited are played as best-of-three.
 Tournament rounds: 50 minutes, then 5 extra turns.
 - A countdown on the hub instead of the turn timer; at time, it switches to "Turn 1/5" of extra turns and counts them with End turn.
 - Optionally a **chess clock** mode for 1v1 (each player's total time, paused on End turn), for players who practice for timed events.
-
-### 18. Mulligan helper (S)
-A pre-game step after "First player": each player taps their panel to count mulligans; the panel shows "Bottom 2". The first mulligan is free in multiplayer games (check the current rule), so Commander shows "Free mulligan" first.
 
 ### 19. Playgroup records (M) — done
 The saved names make a small league possible:
@@ -102,9 +89,6 @@ LVGL ships a QR code widget. Encode the game summary (names, winner, turns, time
 ---
 
 ## Tier 4: bigger bets
-
-### 23. Five or six players (L)
-Commander pods of five happen. On a 480x480 screen the panels get small; a hexagon-like layout with smaller life fonts could work for 5. Sketch first; it may not be worth it.
 
 ### 24. Wi-Fi: companion page, updates and export (L)
 The ESP32-S3 has 2.4 GHz Wi-Fi (and Bluetooth LE, see 30).
@@ -169,10 +153,12 @@ A cheap BLE button or presentation clicker on the table acts as **End turn** for
 - **Tracking the board** (creatures, tokens, the mana pool): too much input for a shared screen; the cards on the table already do it.
 - **Card text, card art or set symbols**: licensing (see the Wizards of the Coast fan content policy note in `CLAUDE.md`), and storage.
 - **Card scanning**: needs a camera and a card database.
+- **Partner commanders**: commander damage and tax stay one per player.
+- **Teams and Two-Headed Giant**, and **five or six players**: the screen is laid out for two to four separate players.
+- **The Planechase planar die** and a **mulligan helper**.
 
 ## A suggested order
 
-1. The keypad (3): with history, undo and group changes already built, it removes the last slow input.
-2. Players' reminders (11): cheap, and unique to Lifepad.
-3. Partner commanders (4).
-4. The round timer (17) for 1v1 players; playgroup records (19) for Commander groups, with the microSD game archive and backup (29) once the board is running.
+1. Danger hints (6) and the touch lock (7): small, and felt in every game.
+2. Speed (12): cheap, and it uses what only Lifepad knows.
+3. The round timer (17) for 1v1 players; the microSD game archive and backup (29) once the board is running.
