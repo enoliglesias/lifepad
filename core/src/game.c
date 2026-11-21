@@ -113,6 +113,11 @@ bool lp_game_end_turn(lp_game_t *game)
     if (game == NULL || game->players == 0) {
         return false;
     }
+    if (game->extra_turns > 0 && !lp_game_is_out(game, game->active)) {
+        game->extra_turns--;
+        return true;
+    }
+    game->extra_turns = 0;
     /* Seats to move: up to the next player still in, or just one if nobody else is. */
     uint8_t steps = 1;
     for (uint8_t seat = next_seat(game, game->active); seat != game->active && lp_game_is_out(game, seat);
@@ -148,6 +153,42 @@ bool lp_game_set_first_player(lp_game_t *game, uint8_t player)
     game->first = player;
     game->active = player;
     game->turn = 1;
+    game->extra_turns = 0;
+    return true;
+}
+
+bool lp_game_add_extra_turn(lp_game_t *game)
+{
+    if (game == NULL || game->players == 0 || game->extra_turns >= LP_EXTRA_TURNS_MAX ||
+        lp_game_is_out(game, game->active)) {
+        return false;
+    }
+    game->extra_turns++;
+    return true;
+}
+
+bool lp_game_remove_extra_turn(lp_game_t *game)
+{
+    if (game == NULL || game->extra_turns == 0) {
+        return false;
+    }
+    game->extra_turns--;
+    return true;
+}
+
+uint8_t lp_game_extra_turns(const lp_game_t *game)
+{
+    return game != NULL ? game->extra_turns : 0;
+}
+
+bool lp_game_take_back_turn(lp_game_t *game, uint8_t player, uint16_t turn, uint8_t extra_turns)
+{
+    if (!is_player(game, player) || turn < 1 || turn > LP_TURN_MAX || extra_turns > LP_EXTRA_TURNS_MAX) {
+        return false;
+    }
+    game->active = player;
+    game->turn = turn;
+    game->extra_turns = extra_turns;
     return true;
 }
 
@@ -407,7 +448,7 @@ bool lp_game_is_valid(const lp_game_t *game)
 {
     if (game == NULL || game->players < 1 || game->players > LP_MAX_PLAYERS || game->active >= game->players ||
         game->first >= game->players || !is_seat_or_nobody(game, game->monarch) || game->turn < 1 ||
-        game->turn > LP_TURN_MAX) {
+        game->turn > LP_TURN_MAX || game->extra_turns > LP_EXTRA_TURNS_MAX) {
         return false;
     }
     for (uint8_t player = 0; player < LP_MAX_PLAYERS; player++) {

@@ -75,6 +75,8 @@ const char *lpui_format_duration(uint32_t ms, char buf[UI_DURATION_SIZE])
 /* After any change to life or counters: record who went out and announce a decided game. */
 void lpui_after_change(void)
 {
+    /* Undo would now take back this change, not the pass. */
+    lpui_table_end_take_back();
     lp_stats_update_out(lpui_state.stats, lpui_state.game);
     lpui_sheets_check_decided();
 }

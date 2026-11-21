@@ -346,6 +346,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .crow .mini { height: 40px; padding: 0 12px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--text-2); cursor: pointer; }
 .name .pillcrown { display: inline-flex; color: var(--accent); margin-right: 6px; }
 .name.active .pillcrown { color: var(--on-accent); }
+/* A queued extra turn: a small arrow in the pill, with the count from two. */
+.name .xt { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; }
+.name .xt svg { width: 15px; height: 15px; }
+/* For 3 s after End turn, the previous player's pill offers the turn back. */
+.name.takeback { color: var(--accent); cursor: pointer; box-shadow: inset 0 0 0 2px var(--accent); }
+.name.takeback .bk { font-size: 16px; margin-right: 2px; }
 .cornercrown { position: absolute; top: 16px; color: var(--accent); z-index: 2; cursor: pointer; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
 .cornercrown.l { left: 16px; } .cornercrown.r { right: 16px; }
 .life { display: flex; justify-content: center; }
@@ -378,12 +384,14 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Lose or gain 5</td><td>Hold the half. After 0.5 s it changes by the hold step, and again every 0.4 s while held. The step is 5 by default; Settings &rarr; <b>Table</b> sets it to 1, 5 or 10.</td></tr>
     <tr><td>Check what changed</td><td>A pill adds up a burst of taps: <b style="color:var(--gain);background:#000;padding:0 6px;border-radius:8px">+N</b> in green for gains, <b style="color:var(--loss);background:#000;padding:0 6px;border-radius:8px">&minus;N</b> in red for losses. It shows on the plus half for a net gain and on the minus half for a net loss, and disappears 1.5 s after the last tap.</td></tr>
     <tr><td>End your turn</td><td>The active player's name pill is gold, with a <b>&#9656;</b> after the name. Tap it: the turn passes clockwise (to the left, as in Magic) and the gold outline moves to the next player.</td></tr>
-    <tr><td>Read the turn number</td><td>The center hub shows each player's own turn number: it goes up when play comes back to the first player.</td></tr>
+    <tr><td>Take back a mistaken End turn</td><td>Within 3 s, tap the previous player's pill (it shows <b>&#8630;</b> with a gold outline): the turn is theirs again, with its clock. Later, Game menu &rarr; <b>History</b> &rarr; <b>Undo</b> does the same once the changes after it are undone.</td></tr>
+    <tr><td>Take an extra turn</td><td>When Time Warp or the like resolves in your turn, hold your gold pill &rarr; <b>Extra turn</b>. A &#8635; in the pill shows it is queued; your next End turn keeps the turn with you instead of passing it on. Several queue up. History &rarr; Undo removes one.</td></tr>
+    <tr><td>Read the turn number</td><td>The center hub shows each player's own turn number: it goes up when play comes back to the first player (extra turns do not count).</td></tr>
     <tr><td>Open the game menu</td><td>Tap the center hub. It holds the turn number, dice, coin, first player, Monarch, Drain, History (undo), Summary, Restart and the way back to the main menu. Nothing in it is a long press.</td></tr>
     <tr><td>Undo a mistake</td><td>Game menu &rarr; <b>History</b> &rarr; <b>Undo</b>. The list shows the last changes, newest first; each Undo takes back the newest one (a whole burst of taps, a whole drain, or a whole swap).</td></tr>
     <tr><td>Drain or hit everyone</td><td>Game menu &rarr; <b>Drain</b>: drain (each opponent loses X, you gain what they lost), each opponent loses X, everyone loses X or everyone gains X, in one step.</td></tr>
     <tr><td>Fix a turn mistake</td><td>Game menu &rarr; <b>Turn</b> &minus; / +.</td></tr>
-    <tr><td>Pick who starts</td><td>Game menu &rarr; <b>First player</b>. A random player flashes, becomes active, and the turn count restarts at 1.</td></tr>
+    <tr><td>Pick who starts</td><td>Game menu &rarr; <b>First player</b>. A random player flashes, becomes active, and the turn count restarts at 1; queued extra turns and the End turn rows in the History are dropped.</td></tr>
     <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A gold crown appears on their panel: in the name pill by default, or as a chip next to the counters or in the outer top corner (Settings &rarr; Table &rarr; <b>Monarch crown</b>). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel. Shortcut: tap the crown (the chip, the corner crown, or the Monarch's name pill when it is not their turn). When the Monarch ends their turn, their panel reminds them to draw a card.</td></tr>
     <tr><td>Pay commander tax</td><td>Tap the <b>TAX</b> chip at the bottom of your panel each time you cast your commander from the command zone: the tax to pay goes up by 2. A mistake? Hold the chip for the counters sheet (&minus;2 / +2 and Reset) or use History &rarr; Undo. Settings &rarr; Game rules &rarr; <b>Commander tax</b> hides it.</td></tr>
     <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
@@ -393,7 +401,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Concede or win another way</td><td>Hold the player's name &rarr; <b>Leave game</b> (or Summary &rarr; the player &rarr; <b>Leave game</b>): <b>Concede</b>, <b>Lost another way</b> (an empty library, a card that says so) or <b>Won the game</b> (Thassa's Oracle, Approach of the Second Sun), which takes a second tap and ends the game. A player who left stays out whatever their life; hold their panel to bring them back, or use History &rarr; Undo. If they were the Monarch, the crown goes to the player whose turn it is, or to the next player still in after them.</td></tr>
     <tr><td>Play a best of three</td><td>Standard only: switch on <b>Best of 3</b> next to the player count before Start. Each panel shows two circles; the winner of each game gets a gold one on its own. Tap a player's circles to fix them by hand (the deciding win only comes from playing). After a game, <b>Next game</b> keeps the score and lets the loser start; after the match, <b>New match</b> starts again at 0-0. A wrong winner? Final summary &rarr; tap the real winner &rarr; <b>Make winner</b>.</td></tr>
     <tr><td>See who is out</td><td>A player at 0 life or less, with 10 or more poison, or with 21 or more commander damage from one commander fades out behind <b>OUT</b> and the reason. End turn skips them. If a card keeps them alive, tap the panel: it lights up again and stays in until that reason clears and comes back, or a different one appears. First player never picks someone who is out. Gaining life above 0 or lowering the counter also brings them back.</td></tr>
-    <tr><td>Time turns</td><td>On by default: a gold clock under the turn number on the hub (switch it off in Settings &rarr; Table &rarr; <b>Turn timer</b>). It restarts at every End turn, First player, restart, rematch or new game, and counts while the table is shown and the screen is awake.</td></tr>
+    <tr><td>Time turns</td><td>On by default: a gold clock under the turn number on the hub (switch it off in Settings &rarr; Table &rarr; <b>Turn timer</b>). It restarts at every End turn, First player, restart, rematch or new game (taking an End turn back gives the turn its time back), and counts while the table is shown and the screen is awake.</td></tr>
     <tr><td>Name the players</td><td>Settings &rarr; <b>Players</b> &rarr; pick a seat &rarr; <b>Name</b>. Choose one of up to 8 saved names (your playgroup) or keep "Player N". Add or change a saved name with the on-screen keyboard (up to 8 letters). Names replace "Player N" on the panels and in the sheets.</td></tr>
     <tr><td>Turn it off</td><td>Just switch it off. The game and the settings are saved a few seconds after every change, so after power returns <b>Resume game</b> is still on the Play page. The turn timer, the summary statistics and the history (so Undo still works) are kept too (the times to within about 30 s).</td></tr>
     <tr><td>Track poison</td><td>Off by default. Settings &rarr; Game rules &rarr; <b>Poison counters</b> adds a poison chip to each panel and a Poison row to the counters sheet.</td></tr>
@@ -466,8 +474,14 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <section>
   <h2>Player sheet: exact life, swap and reminders</h2>
-  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Holding a name pill opens that player's own actions, facing them: <b>Change life</b> (a keypad for "lose 17", "gain 37" or "your life total becomes 20"), <b>Swap life</b> with another player, <b>Reminders</b> for their recurring triggers, and <b>Leave game</b>. Every life change goes through the History, so Undo takes it back.</p>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Holding a name pill opens that player's own actions, facing them: <b>Change life</b> (a keypad for "lose 17", "gain 37" or "your life total becomes 20"), <b>Swap life</b> with another player, <b>Extra turn</b>, <b>Reminders</b> for their recurring triggers, and <b>Leave game</b>. Every life change goes through the History, so Undo takes it back.</p>
   <div class="row" id="player-row"></div>
+</section>
+
+<section>
+  <h2>Extra turns and taking a turn back</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Lifepad knows whose turn it is, so it must follow extra turns and forgive a stray End turn. An <b>extra turn</b> is queued from the active player's sheet when the spell resolves, and their next End turn keeps the turn with them. A <b>mistaken End turn</b> is taken back with one tap on the previous player's pill within 3 s, or later with History &rarr; Undo.</p>
+  <div class="row" id="turns-row"></div>
 </section>
 
 <section>
@@ -573,6 +587,9 @@ function makeTable(o) {
     reminders: o.reminders ? o.reminders.map(r => r.map(x => ({ ...x }))) : Array.from({ length: n }, () => []),
     due: o.due ? o.due.map(r => r.map(x => ({ ...x }))) : Array.from({ length: n }, () => []),
     redit: o.redit ? { ...o.redit } : null,
+    /* Extra turns the active player has queued (only they can queue them, on their own turn) and the seat
+     * that can take its turn back. */
+    extra: o.extra ?? 0, back: o.back ?? -1,
   };
   /* Game statistics, as lp_stats_t will keep them: times in ms, life totals, eliminations. */
   const S = o.stats ?? {};
@@ -587,7 +604,7 @@ function makeTable(o) {
   };
   st.decided = st.sheet === 'winner';
   const root = el('<div style="position:absolute;inset:0"></div>');
-  let toastTimer, remindTimer;
+  let toastTimer, remindTimer, backTimer;
   let stopHold = () => {};
   const name = p => st.names[p] ?? `Player ${p + 1}`;
   /* Why a player is out, or '' while they are in. */
@@ -643,6 +660,10 @@ function makeTable(o) {
     for (let j = 0; j < n; j++) if (j !== p) parts.push(`<span class="dot" style="background:${SEAT_COLORS[j]}"></span><span class="${st.cmd[p][j] >= 21 ? 'lethal' : ''}">${st.cmd[p][j]}</span>`);
     return `<span class="chip" data-counters="${p}">${parts.join('<span class="sep"></span>')}</span>`;
   }
+  /* The previous player can take the turn back while the pass is the newest change. Not after an extra turn:
+   * the same player is active and their gold pill still ends the turn. */
+  const takeBack = p => st.back === p && p !== st.active && !st.ended && st.log.length > 0 && st.log[st.log.length - 1].kind === 'turn' && st.log[st.log.length - 1].p === p;
+  const extraBadge = p => p === st.active && st.extra ? `<span class="xt">${EXTRA}${st.extra > 1 ? st.extra : ''}</span>` : '';
   function panelHTML(p) {
     const s = seats[p], kind = s.w > 300 ? 'wide' : s.h > 300 ? 'tall' : 'quad';
     const monarch = st.monarch === p, style = o.crown ?? 'pill';
@@ -657,7 +678,7 @@ function makeTable(o) {
       <div class="in">
         <div class="half minus" data-p="${p}" data-d="-1"></div><div class="half plus" data-p="${p}" data-d="1"></div>
         <span class="sym s-minus">&minus;</span><span class="sym s-plus">+</span>
-        <div class="name${active ? ' active' : ''}" ${active ? 'data-end' : monarch && style === 'pill' ? 'data-crowntap' : ''} data-namehold="${p}">${monarch && style === 'pill' ? `<span class="pillcrown">${CROWN(21, 14)}</span>` : ''}${name(p)}${active ? ' &#9656;' : ''}</div>
+        <div class="name${active ? ' active' : ''}${takeBack(p) ? ' takeback' : ''}" ${active ? 'data-end' : takeBack(p) ? 'data-takeback' : monarch && style === 'pill' ? 'data-crowntap' : ''} data-namehold="${p}">${takeBack(p) ? '<span class="bk">&#8630;</span>' : ''}${monarch && style === 'pill' ? `<span class="pillcrown">${CROWN(21, 14)}</span>` : ''}${name(p)}${extraBadge(p)}${active ? ' &#9656;' : ''}</div>
         ${monarch && style === 'corner' ? `<div class="cornercrown ${cornerSide}" data-crowntap>${CROWN(36, 24)}</div>` : ''}
         <div class="life" data-life="${p}"><span class="num">${st.life[p]}</span></div>
         <div class="delta" data-delta="${p}"></div>
@@ -720,20 +741,21 @@ function makeTable(o) {
   const KEYPAD = '<svg viewBox="0 0 24 24" width="26" height="26"><g fill="currentColor"><circle cx="6" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="6" cy="11" r="2"/><circle cx="12" cy="11" r="2"/><circle cx="18" cy="11" r="2"/><circle cx="6" cy="17" r="2"/><circle cx="12" cy="17" r="2"/><circle cx="18" cy="17" r="2"/><circle cx="12" cy="23" r="1.6"/></g></svg>';
   const SWAP = '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>';
   const FLAG = ICON.first.replace('class="ico"', 'width="26" height="26"');
+  const EXTRA = '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/></svg>';
   const facing = p => seats[p].flip ? 180 : 0;
   const sheetHead = (p, title, right) => `<h4><span class="sw" style="background:${SEAT_COLORS[p]}"></span><span class="grow">${title}</span>${right ?? ''}</h4>`;
   /* Holding a name pill: the player's own actions, facing them. */
   function playerSheet(p) {
-    const r = (act, icon, title, note) => `<div class="lrow tight" data-pact="${act}"><span class="ico">${icon}</span><div class="grow"><b>${title}</b><small>${note}</small></div><span class="chev">&rsaquo;</span></div>`;
-    const count = st.reminders[p].length;
+    const r = (act, icon, title, note, off) => `<div class="lrow tight${off ? ' off' : ''}" data-pact="${act}"><span class="ico">${icon}</span><div class="grow"><b>${title}</b><small>${note}</small></div><span class="chev">&rsaquo;</span></div>`;
+    const count = st.reminders[p].length, mine = p === st.active;
     return `<div class="scrim" data-close></div>
       <div class="sheet" style="left:12px;top:12px;width:456px;height:456px;transform:rotate(${facing(p)}deg)">
-        ${sheetHead(p, name(p))}
+        ${sheetHead(p, name(p), '<div class="secondary" data-close style="width:104px;height:56px;font-size:16px">Close</div>')}
         ${r('keypad', KEYPAD, 'Change life', 'Lose, gain or set an exact amount.')}
         ${r('swap', SWAP, 'Swap life', 'Exchange totals with another player.')}
+        ${r('extra', EXTRA, 'Extra turn', !mine ? 'Only on your own turn.' : st.extra >= 9 ? `${st.extra} queued, the most at once.` : st.extra ? `${st.extra} queued &middot; tap to add another` : 'Another turn after this one.', !mine || st.extra >= 9)}
         ${r('reminders', BELL, 'Reminders', count ? `${count} set &middot; ${remText(st.reminders[p][0])}${count > 1 ? ', &hellip;' : ''}` : 'Upkeep and end-step triggers.')}
-        ${r('leave', FLAG, 'Leave game', 'Concede, lost another way, or won.')}
-        <div class="btnrow"><div class="secondary" data-close>Cancel</div></div></div>`;
+        ${r('leave', FLAG, 'Leave game', 'Concede, lost another way, or won.')}</div>`;
   }
   /* The keypad: type an amount, then pick what it does; each action applies and closes. */
   function keypadSheet(p) {
@@ -843,6 +865,12 @@ function makeTable(o) {
     } else if (e.kind === 'leave') {
       who = `${dot(e.p)}<span>${name(e.p)}<small>${e.how === 'conceded' ? 'Conceded' : e.how === 'lost' ? 'Lost another way' : 'Back in the game'}</small></span>`;
       chg = '';
+    } else if (e.kind === 'turn') {
+      who = `${dot(e.p)}<span>${name(e.p)} ended their turn<small>${e.used ? 'Extra turn' : `${name(e.to)}&rsquo;s turn`}</small></span>`;
+      chg = `<span>${mmss(e.ms)}</span><small>turn</small>`;
+    } else if (e.kind === 'extra') {
+      who = `${dot(e.p)}<span>${name(e.p)}<small>Extra turn after this one</small></span>`;
+      chg = '<span>+1</span><small>turn</small>';
     } else if (e.kind === 'tax') {
       who = `${dot(e.p)}${name(e.p)}`;
       chg = `<span>${signed(2 * e.c)}</span><small>tax</small>`;
@@ -989,11 +1017,11 @@ function makeTable(o) {
     st.log.push(e);
     trimLog();
   }
-  /* 32 entries, as on the device: a group is its head plus one entry per player it changed. When a group's
+  /* 48 entries, as on the device: a group is its head plus one entry per player it changed. When a group's
    * head is dropped, its changes stay as ordinary rows. */
   function trimLog() {
     const size = () => st.log.reduce((a, e) => a + (e.kind === 'group' ? 1 + e.members.length : 1), 0);
-    while (size() > 32) {
+    while (size() > 48) {
       const first = st.log.shift();
       if (first.kind === 'group') st.log.unshift(...first.members.map(m => ({ kind: 'life', p: m.p, d: m.d, c: 0, turn: first.turn })));
     }
@@ -1008,6 +1036,16 @@ function makeTable(o) {
     else if (e.kind === 'poison') st.poison[e.p] -= e.c;
     else if (e.kind === 'tax') st.tax[e.p] -= 2 * e.c;
     else if (e.kind === 'leave') { st.left[e.p] = e.before; if (e.how && e.monarch === e.p) st.monarch = e.p; }
+    else if (e.kind === 'extra') st.extra--;
+    else if (e.kind === 'turn') {
+      /* The turn goes back to who ended it, with its time so far plus the time since the pass, and the extra
+       * turns it used or dropped. */
+      st.extra = e.extra;
+      st.active = e.p; st.turn = e.turn;
+      stats.time[e.p] -= e.ms; stats.turns[e.p]--; stats.longest[e.p] = e.longest;
+      st.turnStart -= e.ms; st.back = -1;
+      st.due = Array.from({ length: n }, () => []);
+    }
     else { st.cmd[e.p][e.src] -= e.c; if (e.d) back(e.p, e.d); }
     [...Array(n).keys()].forEach(p => { refreshKept(p); trackOut(p); });
   }
@@ -1057,11 +1095,22 @@ function makeTable(o) {
     [...Array(n).keys()].forEach(x => { if (st.pending[x]) showLife(x); });
   }
   let nameHeld = false;
+  /* One History entry. A queued extra turn keeps the turn with the same player; one who is out loses the extra
+   * turns they had queued. */
   function passTurn() {
-    const el = Date.now() - st.turnStart;
-    stats.time[st.active] += el; stats.turns[st.active]++; stats.longest[st.active] = Math.max(stats.longest[st.active], el);
-    for (let k = 0; k < n; k++) { st.active = (st.active + 1) % n; if (st.active === 0) st.turn++; if (!isOut(st.active)) break; }
+    const was = st.active, el = Date.now() - st.turnStart;
+    const e = { kind: 'turn', p: was, turn: st.turn, ms: el, longest: stats.longest[was], extra: st.extra, used: false };
+    stats.time[was] += el; stats.turns[was]++; stats.longest[was] = Math.max(stats.longest[was], el);
+    if (st.extra && !isOut(was)) { st.extra--; e.used = true; }
+    else {
+      st.extra = 0;
+      for (let k = 0; k < n; k++) { st.active = (st.active + 1) % n; if (st.active === 0) st.turn++; if (!isOut(st.active)) break; }
+    }
+    e.to = st.active;
+    st.log.push(e); trimLog();
     st.turnStart = Date.now();
+    st.back = was; clearTimeout(backTimer);
+    backTimer = setTimeout(() => { st.back = -1; render(); }, 3000);
   }
   function openLeave(p, from) { if (isOut(p)) return; st.leave = p; st.leaveFrom = from; st.wonArmed = false; st.sheet = 'leave'; render(); }
   /* Concede, lose another way, or come back (how = ''): one history entry. A Monarch who leaves passes the
@@ -1120,6 +1169,12 @@ function makeTable(o) {
       }
       render();
     });
+    /* "Oops, still my turn": the previous player's pill, for 3 s after the pass. */
+    root.querySelector('[data-takeback]')?.addEventListener('click', e => {
+      e.stopPropagation();
+      if (nameHeld) { nameHeld = false; return; }
+      undo(); clearTimeout(remindTimer); render();
+    });
     /* Tapping the crown opens the Monarch pick; on a name pill only off its player's turn, where a tap ends nothing. */
     root.querySelectorAll('[data-crowntap]').forEach(c => c.addEventListener('click', e => {
       e.stopPropagation();
@@ -1153,6 +1208,10 @@ function makeTable(o) {
     root.querySelectorAll('[data-pact]').forEach(b => b.onclick = () => {
       const a = b.dataset.pact, p = st.psheet;
       if (a === 'leave') { openLeave(p, 'player'); return; }
+      if (a === 'extra') {
+        if (p === st.active && st.extra < 9) { st.extra++; st.log.push({ kind: 'extra', p, turn: st.turn }); trimLog(); }
+        st.sheet = null; render(); return;
+      }
       st.kp = ''; st.redit = null;
       st.sheet = a === 'back' ? 'player' : a; render();
     });
@@ -1264,7 +1323,9 @@ function makeTable(o) {
       else if (a === 'dice' || a === 'coin') { st.sheet = null; render(); toast(`Opens the ${a === 'dice' ? 'Dice' : 'Coin'} page with a Back button`); return; }
       else if (a === 'menu') { st.sheet = null; render(); toast('Main menu; Play now shows Resume game'); return; }
       else if (a === 'first') {
-        st.sheet = null; st.active = Math.floor(Math.random() * n); st.turn = 1; st.flash = st.active; render();
+        st.sheet = null; st.active = Math.floor(Math.random() * n); st.turn = 1; st.flash = st.active;
+        /* A new turn order: its old passes and queued extra turns no longer mean anything. */
+        st.extra = 0; st.back = -1; st.log = st.log.filter(e => e.kind !== 'turn' && e.kind !== 'extra'); render();
         setTimeout(() => { st.flash = -1; }, 2000); return;
       }
       else if (a === 'monarch') { st.sheet = null; st.pick = a; }
@@ -1281,7 +1342,8 @@ function makeTable(o) {
         Object.assign(stats, { start: Date.now(), turns: fill(0), time: fill(0), longest: fill(0), lost: fill(0), gained: fill(0),
           lowest: Array(n).fill(start), monarch: fill(0), outRound: fill(null), outWhy: fill('') });
         if (a === 'newmatch') st.match = [0, 0];
-        st.active = a === 'nextgame' && loser >= 0 ? loser : Math.floor(Math.random() * n); st.flash = st.active; render();
+        st.active = a === 'nextgame' && loser >= 0 ? loser : Math.floor(Math.random() * n); st.flash = st.active;
+        st.extra = 0; st.back = -1; render();
         setTimeout(() => { st.flash = -1; }, 2000);
         toast(a === 'nextgame' ? `Game ${st.match[0] + st.match[1] + 1}: ${name(st.active)} lost the last one and starts`
           : a === 'newmatch' ? `New match: ${name(st.active)} starts` : `Rematch: ${name(st.active)} starts`); return;
@@ -1289,7 +1351,7 @@ function makeTable(o) {
       else if (a === 'restart') {
         if (!st.armed) { st.armed = true; render(); setTimeout(() => { if (st.armed) { st.armed = false; if (st.sheet === 'game') render(); } }, 3000); return; }
         Object.assign(st, { life: Array(n).fill(start), poison: Array(n).fill(0), cmd: Array.from({ length: n }, () => Array(n).fill(0)),
-          active: 0, turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now(), log: [], left: Array(n).fill(''), remind: -1 , reminders: Array.from({ length: n }, () => []), due: Array.from({ length: n }, () => []) });
+          active: 0, extra: 0, back: -1, turn: 1, monarch: -1, sheet: null, armed: false, keptIn: Array(n).fill(false), turnStart: Date.now(), log: [], left: Array(n).fill(''), remind: -1 , reminders: Array.from({ length: n }, () => []), due: Array.from({ length: n }, () => []) });
         Object.assign(stats, { start: Date.now(), turns: fill(0), time: fill(0), longest: fill(0), lost: fill(0), gained: fill(0),
           lowest: Array(n).fill(start), monarch: fill(0), outRound: fill(null), outWhy: fill('') });
         render(); toast('New game'); return;
@@ -1623,9 +1685,9 @@ const LOG4 = [
   { kind: 'life', p: 3, d: -1, c: 0, turn: 4 },
 ];
 figure('sheet-row', 'History', [
-  'Game menu &rarr; <b>History</b>: the last 32 entries, newest first, with the turn they happened in (a group takes one entry plus one per player it changed). A burst of taps or a hold is one row ("&minus;7"), and so are repeated taps on one row of the counters sheet. A group action is one row.',
+  'Game menu &rarr; <b>History</b>: the last 48 entries, newest first, with the turn they happened in (a group takes one entry plus one per player it changed). A burst of taps or a hold is one row ("&minus;7"), and so are repeated taps on one row of the counters sheet. A group action is one row.',
   '<b>Undo</b> takes back the newest row (outlined in gold): life, poison, commander damage and the statistics go back; a group row undoes every player it changed. Undo again for the one before. A player brought back above 0 is back in.',
-  'Opens turned like the game menu; its own &#8635; turns it, and Back finds the menu as it was. Restart, rematch and a new game empty it. Turn changes, the Monarch and the first player are not in it (Turn &minus; / + fixes the turn). Not available after the game has ended.',
+  'Opens turned like the game menu; its own &#8635; turns it, and Back finds the menu as it was. Restart, rematch and a new game empty it. End turn and extra turns are in it, so Undo also hands a turn back; the Monarch and Turn &minus; / + are not. Picking the first player starts the turn order again and drops its End turn and extra turn rows. Not available after the game has ended.',
 ], makeTable({ ...DEMO4, sheet: 'history', log: LOG4 }), true);
 figure('sheet-row', 'Drain and group life', [
   'Game menu &rarr; <b>Drain</b>. Pick the action, who does it (the active player is selected) and the amount (a tap steps once, holding repeats), then <b>Apply</b>: one change for the whole table, one row in the history, one undo. The action is remembered for next time.',
@@ -1682,7 +1744,7 @@ figure('leave-row', 'B · From the player detail', [
 const REM1 = [[{ when: 'upkeep', what: 'lose', n: 1 }, { when: 'end', what: 'draw', n: 1 }], [], [], []];
 figure('player-row', 'Hold a name pill: the player sheet', [
   'Holding any player\'s name pill (0.5 s) opens their sheet, facing them (flipped for the top row). Not for a player who is out, nor after the game has ended. A tap on the gold pill still ends the turn. Try the other names too.',
-  'Four rows of 64 px: <b>Change life</b>, <b>Swap life</b>, <b>Reminders</b> (with how many are set) and <b>Leave game</b>, which opens the Leave sheet.',
+  'Five rows of 64 px: <b>Change life</b>, <b>Swap life</b>, <b>Extra turn</b>, <b>Reminders</b> (with how many are set) and <b>Leave game</b>, which opens the Leave sheet. <b>Close</b> sits in the header, like Back and Done in the sheets it opens, to make room for the fifth row; a tap outside also closes it.',
 ], makeTable({ ...DEMO4, sheet: 'player', psheet: 3 }), true);
 figure('player-row', 'Change life: the keypad', [
   'Type the amount (up to 3 digits; C clears, &#9003; deletes one), then pick what it does: <b>Lose</b> or <b>Gain</b> that much, or <b>Set to</b> that total ("your life total becomes N"). Each button shows the result before you tap it, applies it, closes the sheet and shows the usual &minus;N / +N pill.',
@@ -1693,15 +1755,39 @@ figure('player-row', 'Swap life', [
 ], makeTable({ ...DEMO4, sheet: 'swap', psheet: 3 }), true);
 figure('player-row', 'Reminders', [
   'Up to 3 per player, for triggers that repeat every turn (lose 1 life each upkeep, draw an extra card at the end step). &#10005; removes one. They last until the game ends: Restart, Rematch and a new game start without them.',
-  '<b>Upkeep</b> reminders show when the player\'s turn begins (the previous player taps End turn); <b>End step</b> ones when the player taps End turn.',
+  '<b>Upkeep</b> reminders show when the player\'s turn begins (End turn passes to them, or they start an extra turn); <b>End step</b> ones when the player taps End turn.',
 ], makeTable({ ...DEMO4, sheet: 'reminders', psheet: 0, reminders: REM1 }), true);
 figure('player-row', 'Add a reminder', [
   'When (Upkeep or End step), what (lose life, gain life, draw cards, or another trigger with no text), and how much (1 to 20). The line below says what will show.',
 ], makeTable({ ...DEMO4, sheet: 'reminders', psheet: 0, reminders: REM1, redit: { when: 'upkeep', what: 'lose', n: 1 } }), true);
 figure('player-row', 'A reminder on the panel', [
   'Player 1\'s turn began: their upkeep reminder shows over their total, facing them. A life reminder offers <b>Apply</b> (one History entry, so Undo works) or <b>Skip</b>; others just <b>OK</b>. With several, they show one at a time ("1 of 2").',
-  'It stays until handled or until the next End turn, and covers the middle of that panel (most of a quarter panel\'s width); the life zones around it still work. A Monarch with end-step reminders gets the draw as the first card ("MONARCH · 1 of 2", OK) instead of the gold pill, so the two never cover each other. Try ending turns: Player 1\'s end-step reminder shows when they end theirs.',
+  'It stays until handled, until the next End turn or until that End turn is taken back, and covers the middle of that panel (most of a quarter panel\'s width); the life zones around it still work. A Monarch with end-step reminders gets the draw as the first card ("MONARCH · 1 of 2", OK) instead of the gold pill, so the two never cover each other. Try ending turns: Player 1\'s end-step reminder shows when they end theirs.',
 ], makeTable({ ...DEMO4, reminders: REM1, due: [[REM1[0][0]], [], [], []] }), true);
+
+/* ================= Extra turns and taking a turn back ================= */
+const LOGTURN = [
+  { kind: 'life', p: 3, d: -4, c: 0, turn: 4 },
+  { kind: 'turn', p: 3, to: 0, turn: 4, ms: 151000, longest: 150000, extra: 0, used: false },
+  { kind: 'extra', p: 0, turn: 5 },
+  { kind: 'life', p: 2, d: -3, c: 0, turn: 5 },
+  { kind: 'turn', p: 0, to: 0, turn: 5, ms: 214000, longest: 190000, extra: 1, used: true },
+];
+figure('turns-row', 'Extra turn in the player sheet', [
+  'Time Warp, Nexus of Fate, Temporal Mastery: "take an extra turn after this one". When it resolves, hold your gold pill &rarr; <b>Extra turn</b>. It is queued at once and the sheet closes; one tap per extra turn. Undo (History) takes a queued one back.',
+  'Only the active player can queue one: in the other players\' sheets the row is greyed out ("Only on your own turn"). Extra turns come from spells cast in your own turn; the rare instant that gives another player one is not tracked.',
+], makeTable({ ...DEMO4, sheet: 'player', psheet: 0 }), true);
+figure('turns-row', 'Queued: the arrow in the pill', [
+  'Player 1 has an extra turn queued: a small &#8635; after their name in the gold pill (with the count from two), so the whole table sees it. Tap the pill: instead of passing to Player 2, Player 1 plays again (their end-step and then their upkeep reminders show, the turn clock restarts). Once their extra turns are played, the turn passes to Player 2 as usual. The turn number on the hub does not go up: no new round started.',
+  'A player who goes out loses the extra turns they had queued: their End turn passes the turn on.',
+], makeTable({ ...DEMO4, extra: 1, log: [{ kind: 'extra', p: 0, turn: 4 }] }), true);
+figure('turns-row', 'Oops, still my turn', [
+  'Player 4 just ended their turn by mistake. For 3 s their pill shows &#8630; with a gold outline (not the gold fill of the active player): a tap gives them the turn back, with the time they had plus the time since, and the reminders that showed for the pass go away. Try it here: the hint stays until you tap End turn.',
+  'Taps in the first 0.5 s are ignored, so a double tap or a bounce on End turn does not take the turn straight back. Only while the pass is the newest change: once someone taps a life total the hint goes, and History &rarr; Undo is the way back. Holding the pill still opens the player sheet. Not after an extra turn, where the same player stays active and their gold pill still ends the turn: History &rarr; Undo takes that one back.',
+], makeTable({ ...DEMO4, active: 0, back: 3, log: [{ kind: 'turn', p: 3, to: 0, turn: 3, ms: 151000, longest: 150000, extra: 0, used: false }] }), true);
+figure('turns-row', 'Turns in the History', [
+  'Each End turn is a row ("Player 4 ended their turn", who plays next, and how long the turn took), and so is each queued extra turn. Undo on a turn row hands the turn back to who ended it: the active player, the turn number, the clock and the statistics go back, and a used extra turn is queued again. Here the newest row is Player 1\'s extra turn: Undo gives them back the turn they had just ended.',
+], makeTable({ ...DEMO4, active: 0, turn: 5, sheet: 'history', log: LOGTURN }), true);
 
 /* ================= Best of three ================= */
 {

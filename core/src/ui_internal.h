@@ -146,6 +146,10 @@ void lpui_table_refresh(void);
 void lpui_table_reset_tallies(void);
 /* Drops every reminder card waiting on the panels: for a new game, a restart, a rematch and the end of a game. */
 void lpui_table_clear_reminders(void);
+/* Ends the previous player's offer to take their turn back (another change, or its time is up). */
+void lpui_table_end_take_back(void);
+/* After an End turn was undone: drops the reminders it showed and the take-back offer, and refreshes. */
+void lpui_table_turn_taken_back(void);
 void lpui_table_restart_clock(void);
 void lpui_table_start_pick(lpui_pick_t mode);
 void lpui_table_cancel_pick(void);

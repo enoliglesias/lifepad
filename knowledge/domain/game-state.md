@@ -9,7 +9,7 @@ status: active
 
 ## Players and life
 
-- `lp_game_init(game, players, starting_life)`: valid only for 1..4 players. Resets life (every slot, clamped), poison, commander damage, commander casts, the Monarch, turns, "keep playing" flags, players who left and the players' reminders, and remembers `starting_life` for restarts.
+- `lp_game_init(game, players, starting_life)`: valid only for 1..4 players. Resets life (every slot, clamped), poison, commander damage, commander casts, the Monarch, turns and queued extra turns, "keep playing" flags, players who left and the players' reminders, and remembers `starting_life` for restarts.
 - `lp_game_players(game)`: the player count, 0 for a game never initialized or `NULL`. The UI reads it through this function, not the struct.
 - `lp_game_restart(game)`: `lp_game_init` with the same player count and starting life. False for a game that was never initialized.
 - `lp_game_adjust(game, player, delta)`: adds `delta` to one player's life, clamped to `LP_LIFE_MIN` (-999) .. `LP_LIFE_MAX` (999). `lp_game_life` returns 0 for an inactive player.
@@ -19,9 +19,11 @@ status: active
 
 - Players are numbered in seat order, which is also the turn order (clockwise around the table, see [screens](../architecture/screens.md)).
 - After init, player 0 is both the **first player** and the **active player**, and the turn is 1.
-- `lp_game_end_turn`: the next player in seat order (wrapping) who is not out becomes active; if everyone else is out, play simply moves on by one seat. Every time play passes the first player's seat, the turn goes up by one (up to `LP_TURN_MAX`, 999), even when the first player is out. The turn is therefore each player's own turn number, as players count it.
+- `lp_game_end_turn`: when the active player has an extra turn queued and is not out, they use one and stay active, and the turn number does not change (no round passes). Otherwise any extra turns they had queued are dropped (a player who is out loses them) and the next player in seat order (wrapping) who is not out becomes active; if everyone else is out, play simply moves on by one seat. Every time play passes the first player's seat, the turn goes up by one (up to `LP_TURN_MAX`, 999), even when the first player is out. The turn is therefore each player's own turn number, as players count it, extra turns aside.
+- **Extra turns** ("take an extra turn after this one"): only the active player queues them, since they come from spells cast in their own turn; the rare instant that gives another player one is not tracked. `lp_game_add_extra_turn(game)` queues one, up to `LP_EXTRA_TURNS_MAX` (9); false for a game never initialized, a full queue, or an active player who is out. `lp_game_remove_extra_turn(game)` takes the newest back (for undo; false with none queued). `lp_game_extra_turns(game)` reads the count (0 for a game never initialized).
+- `lp_game_take_back_turn(game, player, turn, extra_turns)`: for undoing an End turn: `player` is active again, with `turn` (1..999) and `extra_turns` (0..`LP_EXTRA_TURNS_MAX`) queued. False (nothing changed) for a game never initialized or a value out of range.
 - `lp_game_set_turn(game, turn)`: corrects the turn, 1..999; false for a game never initialized.
-- `lp_game_set_first_player(game, player)`: that player becomes first and active and the turn restarts at 1. The game menu's First player picks the player at random among those who are not out (among all of them if everyone is); Rematch and New match pick at random among all players, and Next game in a best-of-three match gives it to the loser of the game.
+- `lp_game_set_first_player(game, player)`: that player becomes first and active, the turn restarts at 1 and queued extra turns are dropped. The game menu's First player picks the player at random among those who are not out (among all of them if everyone is); Rematch and New match pick at random among all players, and Next game in a best-of-three match gives it to the loser of the game.
 
 ## Monarch
 
@@ -64,7 +66,7 @@ Each player's own reminders for triggers that repeat every turn (lose 1 life eac
 
 ## Validation
 
-`lp_game_is_valid(game)` checks a whole struct loaded from storage: 1..4 players, life within the clamp, counters within 0..99, no commander damage from oneself, active and first player in range, turn 1..999, a Monarch that is a player or `LP_NO_PLAYER`, `kept_reasons` with only `LP_OUT_ALL` bits, commander casts within 0..49, each `left` an `lp_leave_t`, and for each player at most 3 reminders, each with a known `when` and `what` and an amount that fits it, and every slot past the count zeroed. `starting_life` is not checked (a restart clamps it).
+`lp_game_is_valid(game)` checks a whole struct loaded from storage: 1..4 players, life within the clamp, counters within 0..99, no commander damage from oneself, active and first player in range, turn 1..999, at most `LP_EXTRA_TURNS_MAX` extra turns queued, a Monarch that is a player or `LP_NO_PLAYER`, `kept_reasons` with only `LP_OUT_ALL` bits, commander casts within 0..49, each `left` an `lp_leave_t`, and for each player at most 3 reminders, each with a known `when` and `what` and an amount that fits it, and every slot past the count zeroed. `starting_life` is not checked (a restart clamps it).
 
 ## Formats
 

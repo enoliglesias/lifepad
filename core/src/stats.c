@@ -68,6 +68,21 @@ bool lp_stats_end_turn(lp_stats_t *stats, const lp_game_t *game)
     return true;
 }
 
+bool lp_stats_turn_undone(lp_stats_t *stats, const lp_game_t *game, uint8_t player, uint32_t turn_ms,
+                          uint32_t longest_ms)
+{
+    if (stats == NULL || !is_player(game, player) || is_ended(stats)) {
+        return false;
+    }
+    if (stats->turns[player] > 0) {
+        stats->turns[player]--;
+    }
+    stats->turn_ms[player] = stats->turn_ms[player] > turn_ms ? stats->turn_ms[player] - turn_ms : 0;
+    stats->longest_turn_ms[player] = longest_ms;
+    stats->current_turn_ms = add_saturating(stats->current_turn_ms, turn_ms);
+    return true;
+}
+
 void lp_stats_restart_turn(lp_stats_t *stats)
 {
     if (stats != NULL) {

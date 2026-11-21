@@ -889,6 +889,354 @@ static void corrupted_swaps_are_invalid(void)
     CHECK(!lp_history_is_valid(&h, &t.game));
 }
 
+/* The slot in the ring of the entry `index` places back from the newest. */
+static size_t slot(const table_t *t, size_t index)
+{
+    return (size_t)(lp_history_entry(&t->history, index) - t->history.changes);
+}
+
+static void end_turn_is_logged_and_undone(void)
+{
+    table_t t;
+    start(&t, 3, 20);
+    lp_stats_tick(&t.stats, &t.game, 4000);
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_active(&t.game) == 1);
+    CHECK(t.stats.turns[0] == 1);
+    CHECK(t.stats.turn_ms[0] == 4000);
+    CHECK(t.stats.current_turn_ms == 0);
+    const lp_change_t *e = lp_history_entry(&t.history, 0);
+    CHECK(e != NULL && e->kind == LP_CHANGE_TURN);
+    CHECK(e->player == 0 && e->source == 1 && e->turn == 1);
+    CHECK(e->life == 0 && e->counter == 0 && e->flags == 0);
+    CHECK(e->turn_ms == 4000 && e->longest_ms == 0);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+
+    lp_stats_tick(&t.stats, &t.game, 1000);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_count(&t.history) == 0);
+    CHECK(lp_game_active(&t.game) == 0);
+    CHECK(lp_game_turn(&t.game) == 1);
+    CHECK(t.stats.turns[0] == 0);
+    CHECK(t.stats.turn_ms[0] == 0);
+    CHECK(t.stats.longest_turn_ms[0] == 0);
+    CHECK(t.stats.current_turn_ms == 5000);
+}
+
+static void undoing_a_pass_that_began_a_round_takes_the_round_back(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_turn(&t.game) == 2);
+    CHECK(lp_history_entry(&t.history, 0)->life == 1);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_active(&t.game) == 1);
+    CHECK(lp_game_turn(&t.game) == 1);
+
+    /* A Turn - / + correction made after the pass stays: only what the pass added goes back. */
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_set_turn(&t.game, 5));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_active(&t.game) == 1);
+    CHECK(lp_game_turn(&t.game) == 4);
+}
+
+static void undoing_a_pass_restores_the_longest_turn(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    lp_stats_tick(&t.stats, &t.game, 3000);
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    lp_stats_tick(&t.stats, &t.game, 1);
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    lp_stats_tick(&t.stats, &t.game, 8000);
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(t.stats.longest_turn_ms[0] == 8000);
+    CHECK(lp_history_entry(&t.history, 0)->longest_ms == 3000);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(t.stats.longest_turn_ms[0] == 3000);
+    CHECK(t.stats.turn_ms[0] == 3000);
+    CHECK(t.stats.turns[0] == 1);
+    CHECK(t.stats.current_turn_ms == 8000);
+    CHECK(lp_stats_longest_turn_ms(&t.stats, &t.game, 0) == 8000);
+}
+
+static void an_extra_turn_is_logged_used_and_given_back(void)
+{
+    table_t t;
+    start(&t, 3, 20);
+    CHECK(!lp_history_extra_turn(&t.history, &t.game, &t.stats, 1));
+    CHECK(lp_history_count(&t.history) == 0);
+    CHECK(lp_history_extra_turn(&t.history, &t.game, &t.stats, 0));
+    const lp_change_t *e = lp_history_entry(&t.history, 0);
+    CHECK(e->kind == LP_CHANGE_EXTRA_TURN && e->player == 0 && e->source == 0 && e->life == 0 && e->counter == 0);
+    CHECK(lp_game_extra_turns(&t.game) == 1);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_active(&t.game) == 0);
+    CHECK(lp_game_extra_turns(&t.game) == 0);
+    e = lp_history_entry(&t.history, 0);
+    CHECK(e->player == 0 && e->source == 0 && e->counter == 1 && e->life == 0);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_active(&t.game) == 0);
+    CHECK(lp_game_extra_turns(&t.game) == 1);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_extra_turns(&t.game) == 0);
+    CHECK(lp_history_count(&t.history) == 0);
+}
+
+static void undoing_a_pass_gives_back_dropped_extra_turns(void)
+{
+    table_t t;
+    start(&t, 3, 20);
+    CHECK(lp_history_extra_turn(&t.history, &t.game, &t.stats, 0));
+    CHECK(lp_history_extra_turn(&t.history, &t.game, &t.stats, 0));
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 0, LP_LEAVE_CONCEDED));
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_active(&t.game) == 1);
+    CHECK(lp_game_extra_turns(&t.game) == 0);
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_active(&t.game) == 0);
+    CHECK(lp_game_extra_turns(&t.game) == 2);
+}
+
+static void a_change_after_end_turn_never_merges_into_it(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(lp_history_life(&t.history, &t.game, &t.stats, 1, -1, false));
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_life(&t.history, &t.game, &t.stats, 1, -1, true));
+    CHECK(lp_history_count(&t.history) == 3);
+    CHECK(lp_history_entry(&t.history, 0)->life == -1);
+    CHECK(lp_history_entry(&t.history, 2)->life == -1);
+}
+
+static void a_new_first_player_forgets_the_turns_and_keeps_the_rest(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(lp_history_life(&t.history, &t.game, &t.stats, 0, -2, false));
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_life(&t.history, &t.game, &t.stats, 1, -3, false));
+    CHECK(lp_history_extra_turn(&t.history, &t.game, &t.stats, 1));
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_set_first_player(&t.history, &t.game, 1));
+    CHECK(lp_game_turn(&t.game) == 1);
+    CHECK(lp_history_count(&t.history) == 2);
+    CHECK(lp_history_entry(&t.history, 0)->player == 1 && lp_history_entry(&t.history, 0)->life == -3);
+    CHECK(lp_history_entry(&t.history, 1)->player == 0 && lp_history_entry(&t.history, 1)->life == -2);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_life(&t.game, 0) == 20 && lp_game_life(&t.game, 1) == 20);
+    CHECK(lp_game_active(&t.game) == 1);
+    CHECK(!lp_history_set_first_player(NULL, &t.game, 0));
+    CHECK(!lp_history_set_first_player(&t.history, NULL, 0));
+    CHECK(!lp_history_set_first_player(&t.history, &t.game, 2));
+    CHECK(lp_game_active(&t.game) == 1);
+}
+
+static void a_new_first_player_forgets_turns_across_the_ring(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    /* More entries than the ring holds, so it wraps: life changes of -1..-30 with an End turn after each. */
+    for (int i = 1; i <= 30; i++) {
+        CHECK(lp_history_life(&t.history, &t.game, &t.stats, 0, -i, false));
+        CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    }
+    CHECK(lp_history_count(&t.history) == LP_HISTORY_SIZE);
+    CHECK(lp_history_set_first_player(&t.history, &t.game, 0));
+    CHECK(lp_history_count(&t.history) == LP_HISTORY_SIZE / 2);
+    for (size_t i = 0; i < LP_HISTORY_SIZE / 2; i++) {
+        const lp_change_t *e = lp_history_entry(&t.history, i);
+        CHECK(e->kind == LP_CHANGE_LIFE && e->life == -(int)(30 - i));
+    }
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    /* New entries go after the kept ones. */
+    CHECK(lp_history_life(&t.history, &t.game, &t.stats, 1, 5, false));
+    CHECK(lp_history_entry(&t.history, 0)->life == 5);
+    CHECK(lp_history_entry(&t.history, 1)->life == -30);
+}
+
+static void bad_turn_changes_are_rejected(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(!lp_history_end_turn(NULL, &t.game, &t.stats));
+    CHECK(!lp_history_end_turn(&t.history, NULL, &t.stats));
+    CHECK(!lp_history_end_turn(&t.history, &t.game, NULL));
+    CHECK(!lp_history_extra_turn(NULL, &t.game, &t.stats, 0));
+    CHECK(!lp_history_extra_turn(&t.history, NULL, &t.stats, 0));
+    CHECK(!lp_history_extra_turn(&t.history, &t.game, NULL, 0));
+    CHECK(!lp_history_extra_turn(&t.history, &t.game, &t.stats, 2));
+    for (int i = 0; i < LP_EXTRA_TURNS_MAX; i++) {
+        CHECK(lp_history_extra_turn(&t.history, &t.game, &t.stats, 0));
+    }
+    CHECK(!lp_history_extra_turn(&t.history, &t.game, &t.stats, 0));
+    CHECK(lp_history_count(&t.history) == LP_EXTRA_TURNS_MAX);
+
+    lp_game_t never;
+    memset(&never, 0, sizeof never);
+    CHECK(!lp_history_end_turn(&t.history, &never, &t.stats));
+
+    t.stats.ended = true;
+    CHECK(!lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(!lp_history_extra_turn(&t.history, &t.game, &t.stats, 0));
+    CHECK(lp_game_active(&t.game) == 0);
+    CHECK(lp_history_count(&t.history) == LP_EXTRA_TURNS_MAX);
+}
+
+static void corrupted_turn_entries_are_invalid(void)
+{
+    table_t t;
+    start(&t, 3, 20);
+    CHECK(lp_history_life(&t.history, &t.game, &t.stats, 0, -1, false));
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_extra_turn(&t.history, &t.game, &t.stats, 1));
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    const size_t extra = slot(&t, 0), turn = slot(&t, 1), life = slot(&t, 2);
+
+    lp_history_t h = t.history;
+    h.changes[turn].source = 3;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[turn].player = 3;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[turn].life = 2;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[turn].life = -1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[turn].counter = LP_EXTRA_TURNS_MAX + 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[turn].counter = -1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[turn].lowest = 5;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[turn].flags = LP_CHANGE_IN_GROUP;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[turn].kept = LP_OUT_MASK(LP_OUT_LIFE);
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[extra].source = 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[extra].life = 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[extra].counter = 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[extra].turn_ms = 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[extra].kept = LP_OUT_MASK(LP_OUT_LIFE);
+    CHECK(!lp_history_is_valid(&h, &t.game));
+
+    h = t.history;
+    h.changes[life].turn_ms = 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+    h = t.history;
+    h.changes[life].longest_ms = 1;
+    CHECK(!lp_history_is_valid(&h, &t.game));
+}
+
+static void undoing_a_pass_never_takes_the_turn_below_one(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_turn(&t.game) == 2);
+    CHECK(lp_game_set_turn(&t.game, 1));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_turn(&t.game) == 1);
+    CHECK(lp_game_active(&t.game) == 1);
+}
+
+static void a_pass_at_the_last_turn_number_is_undone_there(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(lp_game_set_turn(&t.game, LP_TURN_MAX));
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_turn(&t.game) == LP_TURN_MAX);
+    CHECK(lp_history_entry(&t.history, 0)->life == 0);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_game_turn(&t.game) == LP_TURN_MAX);
+    CHECK(lp_game_active(&t.game) == 1);
+}
+
+static void a_new_first_player_keeps_groups_whole(void)
+{
+    table_t t;
+    start(&t, 3, 20);
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_group(&t.history, &t.game, &t.stats, 1, LP_GROUP_DRAIN, 2));
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_swap(&t.history, &t.game, &t.stats, 0, 1));
+    CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    const uint8_t before = lp_history_count(&t.history);
+    CHECK(lp_history_set_first_player(&t.history, &t.game, 2));
+    /* The oldest entry was an End turn: the drain's head is the oldest now. */
+    CHECK(lp_history_count(&t.history) == before - 3);
+    CHECK(lp_history_entry(&t.history, lp_history_count(&t.history) - 1u)->kind == LP_CHANGE_GROUP);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_undo(&t.history, &t.game, &t.stats));
+    CHECK(lp_history_count(&t.history) == 0);
+    for (uint8_t p = 0; p < 3; p++) {
+        CHECK(lp_game_life(&t.game, p) == 20);
+    }
+}
+
+static void a_new_first_player_on_turns_only_empties_the_log(void)
+{
+    table_t t;
+    start(&t, 2, 20);
+    CHECK(lp_history_set_first_player(&t.history, &t.game, 1));
+    CHECK(lp_history_count(&t.history) == 0);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    for (int i = 0; i < 3; i++) {
+        CHECK(lp_history_end_turn(&t.history, &t.game, &t.stats));
+    }
+    CHECK(lp_history_extra_turn(&t.history, &t.game, &t.stats, lp_game_active(&t.game)));
+    CHECK(lp_history_set_first_player(&t.history, &t.game, 0));
+    CHECK(lp_history_count(&t.history) == 0);
+    CHECK(lp_game_extra_turns(&t.game) == 0);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+    CHECK(lp_history_life(&t.history, &t.game, &t.stats, 1, -2, false));
+    CHECK(lp_history_count(&t.history) == 1);
+    CHECK(lp_history_entry(&t.history, 0)->life == -2);
+    CHECK(lp_history_is_valid(&t.history, &t.game));
+}
+
+static void an_active_player_who_is_out_queues_no_extra_turn(void)
+{
+    table_t t;
+    start(&t, 3, 20);
+    CHECK(lp_history_leave(&t.history, &t.game, &t.stats, 0, LP_LEAVE_CONCEDED));
+    CHECK(!lp_history_extra_turn(&t.history, &t.game, &t.stats, 0));
+    CHECK(lp_history_count(&t.history) == 1);
+    CHECK(lp_game_extra_turns(&t.game) == 0);
+}
+
 int main(void)
 {
     a_cleared_history_is_empty();
@@ -931,6 +1279,21 @@ int main(void)
     corrupted_swaps_are_invalid();
     a_change_after_a_swap_never_merges_into_it();
     a_swap_at_the_life_limits_is_exact();
+    end_turn_is_logged_and_undone();
+    undoing_a_pass_that_began_a_round_takes_the_round_back();
+    undoing_a_pass_restores_the_longest_turn();
+    an_extra_turn_is_logged_used_and_given_back();
+    undoing_a_pass_gives_back_dropped_extra_turns();
+    a_change_after_end_turn_never_merges_into_it();
+    a_new_first_player_forgets_the_turns_and_keeps_the_rest();
+    a_new_first_player_forgets_turns_across_the_ring();
+    bad_turn_changes_are_rejected();
+    corrupted_turn_entries_are_invalid();
+    undoing_a_pass_never_takes_the_turn_below_one();
+    a_pass_at_the_last_turn_number_is_undone_there();
+    a_new_first_player_keeps_groups_whole();
+    a_new_first_player_on_turns_only_empties_the_log();
+    an_active_player_who_is_out_queues_no_extra_turn();
     puts("history tests passed");
     return 0;
 }

@@ -527,6 +527,56 @@ static void a_game_ended_without_a_winner_gets_none_later(void)
     CHECK(s.winner == LP_NO_PLAYER);
 }
 
+static void an_undone_turn_goes_back_to_its_player(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    start(&g, &s, 2, 20);
+    lp_stats_tick(&s, &g, 5000);
+    CHECK(lp_stats_end_turn(&s, &g));
+    lp_game_end_turn(&g);
+    lp_stats_tick(&s, &g, 2000);
+    CHECK(lp_stats_turn_undone(&s, &g, 0, 5000, 0));
+    CHECK(s.turns[0] == 0);
+    CHECK(s.turn_ms[0] == 0);
+    CHECK(s.longest_turn_ms[0] == 0);
+    /* The turn handed back keeps its time plus the time since the pass. */
+    CHECK(s.current_turn_ms == 7000);
+    CHECK(s.game_ms == 7000);
+}
+
+static void an_undone_turn_never_goes_below_zero(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    start(&g, &s, 2, 20);
+    lp_stats_tick(&s, &g, 1000);
+    CHECK(lp_stats_turn_undone(&s, &g, 1, 4000, 0));
+    CHECK(s.turns[1] == 0);
+    CHECK(s.turn_ms[1] == 0);
+    CHECK(s.current_turn_ms == 5000);
+    s.current_turn_ms = UINT32_MAX - 1;
+    CHECK(lp_stats_turn_undone(&s, &g, 1, 10, 0));
+    CHECK(s.current_turn_ms == UINT32_MAX);
+}
+
+static void bad_turn_undos_are_rejected(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    start(&g, &s, 2, 20);
+    lp_stats_tick(&s, &g, 3000);
+    lp_stats_end_turn(&s, &g);
+    lp_stats_t before = s;
+    CHECK(!lp_stats_turn_undone(NULL, &g, 0, 3000, 0));
+    CHECK(!lp_stats_turn_undone(&s, NULL, 0, 3000, 0));
+    CHECK(!lp_stats_turn_undone(&s, &g, 2, 3000, 0));
+    s.ended = true;
+    CHECK(!lp_stats_turn_undone(&s, &g, 0, 3000, 0));
+    s.ended = false;
+    CHECK(memcmp(&s, &before, sizeof s) == 0);
+}
+
 int main(void)
 {
     lp_settings_defaults(&k_settings);
@@ -559,6 +609,9 @@ int main(void)
     coming_back_clears_or_records_the_reason_again();
     the_winner_of_an_ended_game_can_be_fixed();
     a_game_ended_without_a_winner_gets_none_later();
+    an_undone_turn_goes_back_to_its_player();
+    an_undone_turn_never_goes_below_zero();
+    bad_turn_undos_are_rejected();
     puts("stats tests passed");
     return 0;
 }

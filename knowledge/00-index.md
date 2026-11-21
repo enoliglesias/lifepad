@@ -13,10 +13,10 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
   - [`system-context.md`](architecture/system-context.md): C4 context and containers, repository layout, dependencies, build targets, tests.
   - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager, the six tables, player panels (out overlay, names, the Monarch's crown and draw reminder, the players' reminder cards), hub and turn timer, sheets (game menu, counters, summary, player detail, player sheet with its keypad, swap and reminders, leave, match, history, drain, winner card), tools, settings (saved names and keyboard), records, battery indicators, dim and sleep, loading and saving.
 - **`domain/`**
-  - [`game-state.md`](domain/game-state.md): `lp_game_t`: life, turns, the Monarch, poison and commander damage, players out of the game, the players' reminders, validation, and formats (Standard, Commander).
+  - [`game-state.md`](domain/game-state.md): `lp_game_t`: life, turns and extra turns, the Monarch, poison and commander damage, players out of the game, the players' reminders, validation, and formats (Standard, Commander).
   - [`settings.md`](domain/settings.md): `lp_settings_t`: seat colors and names, layouts, rules, Monarch crown placement, hold step, brightness and sleep.
   - [`stats.md`](domain/stats.md): `lp_stats_t`: turn times, life totals, eliminations, the end of the game and the winner.
-  - [`history.md`](domain/history.md): `lp_history_t`: the log of life and counter changes and of players leaving, undo, group life changes (drain, each opponent, everyone) and life swaps.
+  - [`history.md`](domain/history.md): `lp_history_t`: the log of life and counter changes, players leaving, End turn and extra turns, undo, group life changes (drain, each opponent, everyone) and life swaps.
   - [`match.md`](domain/match.md): `lp_match_t`: the score of a best-of-three match (Standard 1v1).
   - [`records.md`](domain/records.md): `lp_records_t`: the playgroup's records per saved name, what counts, Delete last game and their own save blob.
   - [`persistence.md`](domain/persistence.md): the save blobs (game and records), their validation, and when the UI loads and saves them.

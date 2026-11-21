@@ -1,5 +1,5 @@
-/* The player sheet, opened by holding a name pill, and its Change life (keypad), Swap life and Reminders
- * sheets. Each faces its player. */
+/* The player sheet, opened by holding a name pill: Extra turn, and its Change life (keypad), Swap life and
+ * Reminders sheets. Each faces its player. */
 #include "ui_internal.h"
 
 #include <string.h>
@@ -42,6 +42,7 @@ typedef enum {
 typedef enum {
     ROW_CHANGE_LIFE,
     ROW_SWAP,
+    ROW_EXTRA_TURN,
     ROW_REMINDERS,
     ROW_LEAVE,
     ROW_COUNT
@@ -88,6 +89,8 @@ typedef struct {
 
 static sheet_head_t s_heads[SHEET_COUNT];
 static lv_obj_t *s_reminders_note;
+static lv_obj_t *s_extra_row;
+static lv_obj_t *s_extra_note;
 
 static lv_obj_t *s_field_amount;
 static lv_obj_t *s_field_hint;
@@ -245,6 +248,23 @@ static void refresh_reminders_note(void)
     }
 }
 
+/* Only the active player queues extra turns: they come from spells cast in their own turn. */
+static void refresh_extra_row(void)
+{
+    const uint8_t extra = lp_game_extra_turns(game());
+    const bool mine = s_seat == lp_game_active(game());
+    if (!mine) {
+        lv_label_set_text(s_extra_note, "Only on your own turn.");
+    } else if (extra >= LP_EXTRA_TURNS_MAX) {
+        lv_label_set_text_fmt(s_extra_note, "%u queued, the most at once.", (unsigned)extra);
+    } else if (extra > 0) {
+        lv_label_set_text_fmt(s_extra_note, "%u queued \xC2\xB7 tap to add another", (unsigned)extra);
+    } else {
+        lv_label_set_text(s_extra_note, "Another turn after this one.");
+    }
+    lv_obj_set_state(s_extra_row, LV_STATE_DISABLED, !mine || extra >= LP_EXTRA_TURNS_MAX);
+}
+
 static void on_player_row(lv_event_t *e)
 {
     switch (*(const player_row_t *)lv_event_get_user_data(e)) {
@@ -253,6 +273,13 @@ static void on_player_row(lv_event_t *e)
         break;
     case ROW_SWAP:
         open_swap();
+        break;
+    case ROW_EXTRA_TURN:
+        if (lp_history_extra_turn(lpui_state.history, game(), lpui_state.stats, s_seat)) {
+            lpui_sheets_close();
+            lpui_table_refresh();
+            lpui_after_change();
+        }
         break;
     case ROW_REMINDERS:
         open_reminders();
@@ -288,19 +315,21 @@ static void build_player_row(player_row_t row, const lv_image_dsc_t *icon, const
     lv_obj_align(chevron, LV_ALIGN_RIGHT_MID, -16, 0);
     if (row == ROW_REMINDERS) {
         s_reminders_note = caption;
+    } else if (row == ROW_EXTRA_TURN) {
+        s_extra_row = b;
+        s_extra_note = caption;
     }
 }
 
+/* Close sits in the header, as Back and Done do in the sheets it opens, so five rows fit. */
 static void build_player_sheet(void)
 {
-    build_head(SHEET_PLAYER, UI_BTN_SECONDARY, NULL, NULL);
+    build_head(SHEET_PLAYER, UI_BTN_SECONDARY, "Close", on_cancel);
     build_player_row(ROW_CHANGE_LIFE, &lp_icon_keypad_24, "Change life", "Lose, gain or set an exact amount.");
     build_player_row(ROW_SWAP, &lp_icon_swap_24, "Swap life", "Exchange totals with another player.");
+    build_player_row(ROW_EXTRA_TURN, &lp_icon_extra_turn_24, "Extra turn", "");
     build_player_row(ROW_REMINDERS, &lp_icon_bell_24, "Reminders", "");
     build_player_row(ROW_LEAVE, &lp_icon_flag_24, "Leave game", "Concede, lost another way, or won.");
-    lv_obj_t *cancel = lpui_button(s_heads[SHEET_PLAYER].sheet, UI_BTN_SECONDARY, ROW_W, 56, on_cancel, NULL);
-    lv_obj_set_pos(cancel, 20, BUTTON_Y);
-    lpui_button_text(cancel, &lp_font_bold_16, "Cancel");
 }
 
 static bool can_open(uint8_t seat)
@@ -315,6 +344,7 @@ bool lpui_sheet_open_player(uint8_t seat)
     }
     s_seat = seat;
     refresh_reminders_note();
+    refresh_extra_row();
     show_sheet(SHEET_PLAYER, NULL);
     return true;
 }

@@ -40,6 +40,13 @@ bool lp_stats_tick(lp_stats_t *stats, const lp_game_t *game, uint32_t ms);
  * lp_game_end_turn. Returns false for NULL arguments, a game never started or an ended game. */
 bool lp_stats_end_turn(lp_stats_t *stats, const lp_game_t *game);
 
+/* Takes back a turn of `turn_ms` closed by lp_stats_end_turn when its End turn is undone: one turn and `turn_ms`
+ * less for `player` (never below 0), their longest turn back to `longest_ms` (its value before), and `turn_ms`
+ * added (saturating) to the turn in progress, so the turn handed back keeps its time plus the time since.
+ * Returns false (nothing changed) for NULL arguments, an invalid player or an ended game. */
+bool lp_stats_turn_undone(lp_stats_t *stats, const lp_game_t *game, uint8_t player, uint32_t turn_ms,
+                          uint32_t longest_ms);
+
 /* Drops the time of the turn in progress, for example when the first player is picked. Turns already
  * played keep counting, so picking the first player mid-game leaves them in the summary. Does nothing
  * for NULL. */

@@ -46,6 +46,9 @@ People rest cards, dice and elbows on the screen. A long press on the hub toggle
 
 ## Tier 2: the mechanics Lifepad can automate
 
+### 8. Extra turns and taking back End turn (S) — done
+Built: the active player's sheet queues an extra turn (Time Warp and the like), shown as an arrow in the gold pill, and their next End turn keeps the turn with them. Every End turn is a History row, so Undo hands a turn back; for 3 s after a pass, a tap on the previous player's pill does it in one step.
+
 ### 11. End-step and upkeep reminders (S/M) — done
 Turn-based triggers everybody forgets:
 - Built for the Monarch: when the Monarch ends their turn, a gold "Draw a card" banner with the crown shows over their total for 4 s (the draw triggers at the beginning of their end step). It comes with the Monarch rule, with no setting of its own.

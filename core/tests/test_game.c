@@ -967,6 +967,114 @@ static void corrupted_reminders_are_invalid(void)
     CHECK(!lp_game_is_valid(&bad));
 }
 
+static void an_extra_turn_keeps_the_turn_with_the_active_player(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 20);
+    CHECK(lp_game_extra_turns(&g) == 0);
+    CHECK(lp_game_add_extra_turn(&g));
+    CHECK(lp_game_add_extra_turn(&g));
+    CHECK(lp_game_extra_turns(&g) == 2);
+    CHECK(lp_game_end_turn(&g));
+    CHECK(lp_game_active(&g) == 0);
+    CHECK(lp_game_turn(&g) == 1);
+    CHECK(lp_game_extra_turns(&g) == 1);
+    CHECK(lp_game_end_turn(&g));
+    CHECK(lp_game_active(&g) == 0);
+    CHECK(lp_game_extra_turns(&g) == 0);
+    /* Once the extra turns are played, the turn passes on as usual. */
+    CHECK(lp_game_end_turn(&g));
+    CHECK(lp_game_active(&g) == 1);
+    CHECK(lp_game_turn(&g) == 1);
+}
+
+static void extra_turns_are_limited_and_removed(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    for (int i = 0; i < LP_EXTRA_TURNS_MAX; i++) {
+        CHECK(lp_game_add_extra_turn(&g));
+    }
+    CHECK(!lp_game_add_extra_turn(&g));
+    CHECK(lp_game_extra_turns(&g) == LP_EXTRA_TURNS_MAX);
+    for (int i = 0; i < LP_EXTRA_TURNS_MAX; i++) {
+        CHECK(lp_game_remove_extra_turn(&g));
+    }
+    CHECK(!lp_game_remove_extra_turn(&g));
+    CHECK(lp_game_extra_turns(&g) == 0);
+}
+
+static void a_player_who_is_out_loses_their_extra_turns(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 20);
+    CHECK(lp_game_add_extra_turn(&g));
+    CHECK(lp_game_set_left(&g, 0, LP_LEAVE_CONCEDED));
+    CHECK(!lp_game_add_extra_turn(&g));
+    CHECK(lp_game_extra_turns(&g) == 1);
+    CHECK(lp_game_end_turn(&g));
+    CHECK(lp_game_active(&g) == 1);
+    CHECK(lp_game_extra_turns(&g) == 0);
+}
+
+static void bad_extra_turns_and_take_backs_are_rejected(void)
+{
+    CHECK(!lp_game_add_extra_turn(NULL));
+    CHECK(!lp_game_remove_extra_turn(NULL));
+    CHECK(lp_game_extra_turns(NULL) == 0);
+    CHECK(!lp_game_take_back_turn(NULL, 0, 1, 0));
+    lp_game_t never = {0};
+    CHECK(!lp_game_add_extra_turn(&never));
+    CHECK(!lp_game_take_back_turn(&never, 0, 1, 0));
+
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    CHECK(!lp_game_take_back_turn(&g, 2, 1, 0));
+    CHECK(!lp_game_take_back_turn(&g, 0, 0, 0));
+    CHECK(!lp_game_take_back_turn(&g, 0, LP_TURN_MAX + 1, 0));
+    CHECK(!lp_game_take_back_turn(&g, 0, 1, LP_EXTRA_TURNS_MAX + 1));
+    CHECK(lp_game_active(&g) == 0);
+    CHECK(lp_game_turn(&g) == 1);
+    CHECK(lp_game_extra_turns(&g) == 0);
+}
+
+static void a_turn_can_be_taken_back(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 3, 20);
+    for (int i = 0; i < 3; i++) {
+        CHECK(lp_game_end_turn(&g));
+    }
+    CHECK(lp_game_active(&g) == 0);
+    CHECK(lp_game_turn(&g) == 2);
+    CHECK(lp_game_take_back_turn(&g, 2, 1, 3));
+    CHECK(lp_game_active(&g) == 2);
+    CHECK(lp_game_turn(&g) == 1);
+    CHECK(lp_game_extra_turns(&g) == 3);
+}
+
+static void first_player_and_restart_drop_extra_turns(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    CHECK(lp_game_add_extra_turn(&g));
+    CHECK(lp_game_set_first_player(&g, 1));
+    CHECK(lp_game_extra_turns(&g) == 0);
+    CHECK(lp_game_add_extra_turn(&g));
+    CHECK(lp_game_restart(&g));
+    CHECK(lp_game_extra_turns(&g) == 0);
+}
+
+static void corrupted_extra_turns_are_invalid(void)
+{
+    lp_game_t g;
+    lp_game_init(&g, 2, 20);
+    g.extra_turns = LP_EXTRA_TURNS_MAX;
+    CHECK(lp_game_is_valid(&g));
+    g.extra_turns = LP_EXTRA_TURNS_MAX + 1;
+    CHECK(!lp_game_is_valid(&g));
+}
+
 int main(void)
 {
     commander_casts_count_the_tax();
@@ -1033,6 +1141,13 @@ int main(void)
     bad_reminders_are_rejected();
     a_restart_forgets_the_reminders();
     corrupted_reminders_are_invalid();
+    an_extra_turn_keeps_the_turn_with_the_active_player();
+    extra_turns_are_limited_and_removed();
+    a_player_who_is_out_loses_their_extra_turns();
+    bad_extra_turns_and_take_backs_are_rejected();
+    a_turn_can_be_taken_back();
+    first_player_and_restart_drop_extra_turns();
+    corrupted_extra_turns_are_invalid();
     puts("game tests passed");
     return 0;
 }

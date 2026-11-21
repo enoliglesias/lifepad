@@ -15,6 +15,8 @@
 #define LP_COUNTER_MAX 99
 
 #define LP_TURN_MAX 999
+/* The most extra turns the active player can have queued at once. */
+#define LP_EXTRA_TURNS_MAX 9
 
 /* Casts of a commander from the command zone; each adds 2 to its tax, so the tax stays two digits. */
 #define LP_COMMANDER_CASTS_MAX 49
@@ -62,6 +64,7 @@ typedef struct {
     uint8_t players;
     uint8_t active;
     uint8_t first;
+    uint8_t extra_turns; /* extra turns the active player has queued, 0..LP_EXTRA_TURNS_MAX */
     /* Per player, the reasons to be out (LP_OUT_MASK bits) that lp_game_keep_in accepted; each bit
      * clears as soon as its reason does. */
     uint8_t kept_reasons[LP_MAX_PLAYERS];
@@ -118,16 +121,33 @@ uint8_t lp_game_active(const lp_game_t *game);
 /* Each player's own turn number: it goes up when play returns to the first player. */
 uint16_t lp_game_turn(const lp_game_t *game);
 
-/* Passes the turn to the next player in seat order who is not out (lp_game_is_out); if every other
- * player is out, to the next seat. The turn goes up each time play passes the first player's seat.
+/* Ends the active player's turn. With an extra turn queued (lp_game_add_extra_turn) and the active player not
+ * out, they use it and stay active, and the turn number stays. Otherwise their queued extra turns are dropped
+ * and the turn passes to the next player in seat order who is not out (lp_game_is_out); if every other player
+ * is out, to the next seat. The turn goes up each time play passes the first player's seat.
  * Returns false for a game never initialized. */
 bool lp_game_end_turn(lp_game_t *game);
+
+/* Queues an extra turn for the active player, taken at their next lp_game_end_turn. Returns false for a game
+ * never initialized, LP_EXTRA_TURNS_MAX already queued, or an active player who is out. */
+bool lp_game_add_extra_turn(lp_game_t *game);
+
+/* Takes back the newest queued extra turn (for undo). Returns false for NULL or with none queued. */
+bool lp_game_remove_extra_turn(lp_game_t *game);
+
+/* The extra turns the active player has queued; 0 for a game never initialized. */
+uint8_t lp_game_extra_turns(const lp_game_t *game);
+
+/* Undoes an End turn: `player` is active again, with the turn number `turn` and `extra_turns` queued.
+ * Returns false (nothing changed) for a game never initialized, an invalid player, `turn` outside
+ * 1..LP_TURN_MAX or `extra_turns` above LP_EXTRA_TURNS_MAX. */
+bool lp_game_take_back_turn(lp_game_t *game, uint8_t player, uint16_t turn, uint8_t extra_turns);
 
 /* Sets the turn number to correct a mistake. Returns false for a game never initialized or unless
  * `turn` is in 1..LP_TURN_MAX. */
 bool lp_game_set_turn(lp_game_t *game, uint16_t turn);
 
-/* Makes `player` the first and active player and restarts the turn count at 1.
+/* Makes `player` the first and active player, restarts the turn count at 1 and drops queued extra turns.
  * Returns false if `player` is out of range. */
 bool lp_game_set_first_player(lp_game_t *game, uint8_t player);
 

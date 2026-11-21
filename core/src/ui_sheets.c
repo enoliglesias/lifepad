@@ -228,7 +228,8 @@ static void on_action(lv_event_t *e)
             break;
         }
         const uint8_t seat = candidates[lp_rng_below(&lpui_state.rng, count)];
-        lp_game_set_first_player(g, seat);
+        lp_history_set_first_player(lpui_state.history, g, seat);
+        lpui_table_end_take_back();
         lpui_table_restart_clock();
         lpui_sheets_close();
         lpui_table_refresh();

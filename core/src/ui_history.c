@@ -213,6 +213,24 @@ static void show_change_row(history_row_t *row, const lp_change_t *c)
                                                             : "Back in the game");
         show_change(row, 0, UI_TEXT, "");
         break;
+    case LP_CHANGE_TURN: {
+        char time[UI_DURATION_SIZE];
+        if (c->source == c->player) {
+            lv_snprintf(detail, sizeof detail, "Extra turn");
+        } else {
+            lv_snprintf(detail, sizeof detail, "%s's turn", lpui_seat_label(c->source, source));
+        }
+        char title[UI_SEAT_LABEL_SIZE + 24];
+        lv_snprintf(title, sizeof title, "%s ended their turn", who);
+        show_text(row, title, detail);
+        show_change(row, 0, UI_TEXT, "turn");
+        lv_label_set_text(row->change, lpui_format_duration(c->turn_ms, time));
+        break;
+    }
+    case LP_CHANGE_EXTRA_TURN:
+        show_text(row, who, "Extra turn after this one");
+        show_change(row, 1, UI_TEXT, "turn");
+        break;
     case LP_CHANGE_COMMANDER: {
         char life[12];
         lv_snprintf(detail, sizeof detail, "From %s's commander", lpui_seat_label(c->source, source));
@@ -275,14 +293,20 @@ static void on_history_action(lv_event_t *e)
         s_history_rotation = (s_history_rotation + 900) % 3600;
         lv_obj_set_style_transform_rotation(s_history_sheet, s_history_rotation, 0);
         break;
-    case HIST_UNDO:
+    case HIST_UNDO: {
+        const lp_change_t *newest = lp_history_entry(lpui_state.history, 0);
+        const bool turn = newest != NULL && newest->kind == LP_CHANGE_TURN;
         if (lp_history_undo(lpui_state.history, lpui_state.game, lpui_state.stats)) {
             /* A burst still showing would add up with the next tap; it no longer matches the log. */
             lpui_table_reset_tallies();
+            if (turn) {
+                lpui_table_turn_taken_back();
+            }
             refresh_history();
             lpui_after_change();
         }
         break;
+    }
     case HIST_BACK:
     default:
         lpui_sheet_back_to_game();

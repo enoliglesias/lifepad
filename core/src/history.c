@@ -278,6 +278,73 @@ bool lp_history_leave(lp_history_t *history, lp_game_t *game, lp_stats_t *stats,
     return true;
 }
 
+bool lp_history_end_turn(lp_history_t *history, lp_game_t *game, lp_stats_t *stats)
+{
+    if (!can_change(history, game, stats)) {
+        return false;
+    }
+    const uint8_t player = lp_game_active(game);
+    lp_change_t change = make_change(game, LP_CHANGE_TURN, player, 0);
+    change.kept = 0;
+    change.counter = (int8_t)lp_game_extra_turns(game);
+    change.turn_ms = stats->current_turn_ms;
+    change.longest_ms = stats->longest_turn_ms[player];
+    /* Neither can fail: can_change checked a started game that has not ended. */
+    lp_stats_end_turn(stats, game);
+    lp_game_end_turn(game);
+    change.source = lp_game_active(game);
+    change.life = (int16_t)(lp_game_turn(game) - change.turn);
+    push(history, &change);
+    return true;
+}
+
+bool lp_history_extra_turn(lp_history_t *history, lp_game_t *game, lp_stats_t *stats, uint8_t player)
+{
+    if (!can_change(history, game, stats) || player != lp_game_active(game)) {
+        return false;
+    }
+    lp_change_t change = make_change(game, LP_CHANGE_EXTRA_TURN, player, 0);
+    change.kept = 0;
+    if (!lp_game_add_extra_turn(game)) {
+        return false;
+    }
+    push(history, &change);
+    return true;
+}
+
+static bool is_turn_kind(uint8_t kind)
+{
+    return kind == LP_CHANGE_TURN || kind == LP_CHANGE_EXTRA_TURN;
+}
+
+static void forget_turns(lp_history_t *history)
+{
+    /* In place, oldest first: an entry is only ever written at or before the slot it is read from. Turn entries
+     * never sit inside a group, so groups stay whole. */
+    const size_t oldest = ring(history->next, LP_HISTORY_SIZE - history->count);
+    size_t kept = 0;
+    for (size_t i = 0; i < history->count; i++) {
+        const lp_change_t change = history->changes[ring(oldest, i)];
+        if (!is_turn_kind(change.kind)) {
+            history->changes[ring(oldest, kept++)] = change;
+        }
+    }
+    for (size_t i = kept; i < history->count; i++) {
+        memset(&history->changes[ring(oldest, i)], 0, sizeof history->changes[0]);
+    }
+    history->count = (uint8_t)kept;
+    history->next = (uint8_t)ring(oldest, kept);
+}
+
+bool lp_history_set_first_player(lp_history_t *history, lp_game_t *game, uint8_t player)
+{
+    if (history == NULL || !lp_game_set_first_player(game, player)) {
+        return false;
+    }
+    forget_turns(history);
+    return true;
+}
+
 static void undo_life(lp_game_t *game, lp_stats_t *stats, const lp_change_t *change)
 {
     if (change->life != 0) {
@@ -312,6 +379,17 @@ bool lp_history_undo(lp_history_t *history, lp_game_t *game, lp_stats_t *stats)
         case LP_CHANGE_LIFE:
             undo_life(game, stats, &change);
             lp_game_set_kept_in(game, change.player, change.kept);
+            break;
+        case LP_CHANGE_TURN: {
+            /* Only what the pass added goes back, so a Turn - / + correction made since stays. */
+            const uint16_t turn = lp_game_turn(game);
+            const uint16_t back = turn > change.life ? (uint16_t)(turn - change.life) : 1u;
+            lp_game_take_back_turn(game, change.player, back, (uint8_t)change.counter);
+            lp_stats_turn_undone(stats, game, change.player, change.turn_ms, change.longest_ms);
+            break;
+        }
+        case LP_CHANGE_EXTRA_TURN:
+            lp_game_remove_extra_turn(game);
             break;
         case LP_CHANGE_LEAVE:
             lp_game_set_left(game, change.player, (lp_leave_t)change.source);
@@ -354,7 +432,8 @@ static bool is_valid_change(const lp_change_t *change, const lp_game_t *game)
     if (!is_player(game, change->player) || (change->flags & ~LP_CHANGE_IN_GROUP) != 0 ||
         (change->kept & ~LP_OUT_ALL) != 0 || !in_range(change->turn, 1, LP_TURN_MAX) ||
         !in_range(change->lowest, LP_LIFE_MIN, LP_LIFE_MAX) ||
-        !in_range(change->counter, -LP_COUNTER_MAX, LP_COUNTER_MAX)) {
+        !in_range(change->counter, -LP_COUNTER_MAX, LP_COUNTER_MAX) ||
+        (change->kind != LP_CHANGE_TURN && (change->turn_ms != 0 || change->longest_ms != 0))) {
         return false;
     }
     switch ((lp_change_kind_t)change->kind) {
@@ -374,6 +453,13 @@ static bool is_valid_change(const lp_change_t *change, const lp_game_t *game)
     case LP_CHANGE_SWAP:
         return is_player(game, change->source) && change->source != change->player && change->life == 0 &&
                change->counter == 0 && change->flags == 0;
+    case LP_CHANGE_TURN:
+        return is_player(game, change->source) && in_range(change->life, 0, 1) &&
+               in_range(change->counter, 0, LP_EXTRA_TURNS_MAX) && change->lowest == 0 && change->flags == 0 &&
+               change->kept == 0;
+    case LP_CHANGE_EXTRA_TURN:
+        return change->source == 0 && change->life == 0 && change->counter == 0 && change->lowest == 0 &&
+               change->flags == 0 && change->kept == 0;
     case LP_CHANGE_LEAVE:
         return change->source < LP_LEAVE_COUNT && in_range(change->counter, 0, LP_LEAVE_COUNT - 1) &&
                change->counter != change->source && change->flags == 0 &&

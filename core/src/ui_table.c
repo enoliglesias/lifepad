@@ -24,13 +24,18 @@
 #define CLOCK_TICK_MS 1000
 #define REMIND_H 40
 #define REMIND_MS 4000
+/* How long the previous player's pill offers the turn back after End turn, and how long it ignores taps
+ * first, so a double tap (or a bounce) on End turn does not take the turn straight back. */
+#define TAKE_BACK_MS 3000
+#define TAKE_BACK_ARM_MS 500
 /* A player's reminder card: centered on the total, as wide as the panel less 12 px a side, up to a limit. */
 #define CARD_H 132
 #define CARD_MAX_W 260
 #define CARD_MAX_W_WIDE 300
 #define CARD_SIDE 12
-/* A player's own reminders, plus the Monarch's draw before their end-step ones. */
-#define DUE_MAX (LP_REMINDERS_MAX + 1)
+/* A player's own reminders, plus the Monarch's draw before their end-step ones; an extra turn queues the
+ * end-step and the upkeep ones of the same player. */
+#define DUE_MAX (2 * LP_REMINDERS_MAX + 1)
 /* Gives the 36x24 corner crown a finger-sized target. It also takes 10 px of the life zone under it, and
  * where it meets the name pill's own area the pill wins, since the pill is created after the crown. */
 #define CORNER_EXT_CLICK 10
@@ -66,7 +71,11 @@ typedef struct {
     lv_obj_t *delta;
     lv_obj_t *delta_label;
     lv_obj_t *name;
+    lv_obj_t *name_back;    /* the take-back arrow, before the name */
     lv_obj_t *name_label;
+    lv_obj_t *name_extra;   /* queued extra turns: the arrow, and the count from two */
+    lv_obj_t *name_extra_count;
+    lv_obj_t *name_arrow;   /* "▸" on the active player's pill */
     lv_obj_t *name_crown;   /* crown setting "Name" */
     lv_obj_t *corner_crown; /* crown setting "Corner" */
     lv_obj_t *chip_crown;   /* crown setting "Chip" */
@@ -152,6 +161,10 @@ static table_t s_tables[TABLE_SIZES][LP_LAYOUT_COUNT];
 _Static_assert(TABLE_SIZES * LP_LAYOUT_COUNT == LPUI_TABLE_COUNT, "other modules size per-table pools by LPUI_TABLE_COUNT");
 static table_t *s_active;
 static lv_timer_t *s_remind_timer;
+static lv_timer_t *s_back_timer;
+/* The seat whose pill offers the turn back, or LP_NO_PLAYER, and when the offer began. */
+static uint8_t s_back_seat = LP_NO_PLAYER;
+static uint32_t s_back_since;
 
 /* LVGL keeps user_data pointers, so every context is static. */
 static zone_ctx_t s_zone_ctx[LP_MAX_PLAYERS][2];
@@ -516,7 +529,8 @@ static void queue_turn_reminders(uint8_t was, uint8_t next)
     } else if (draws) {
         show_reminder(was);
     }
-    if (next != was && !lp_game_is_out(game(), next)) {
+    /* After an extra turn `next` is `was`: their upkeep ones follow their end-step ones. */
+    if (!lp_game_is_out(game(), next)) {
         queue(next, LP_REMINDER_UPKEEP);
     }
 }
@@ -602,8 +616,24 @@ static void on_crown(lv_event_t *e)
     }
 }
 
-/* The active player's pill ends the turn. Off their turn, the Monarch's pill with the crown in it starts the
- * Monarch pick: the crown changes hands on other players' turns, and there a tap ends nothing. */
+/* Whether `seat`'s pill offers the turn back: within TAKE_BACK_MS of the End turn that passed it to another
+ * player, while that End turn is still the newest History entry. */
+static bool can_take_back(uint8_t seat)
+{
+    const lp_change_t *newest = lp_history_entry(lpui_state.history, 0);
+    return s_back_seat == seat && !ended() && newest != NULL && newest->kind == LP_CHANGE_TURN &&
+           newest->player == seat && newest->source == lp_game_active(game()) && newest->source != seat;
+}
+
+static void on_back_timeout(lv_timer_t *timer)
+{
+    (void)timer;
+    lpui_table_end_take_back();
+}
+
+/* The active player's pill ends the turn. Within TAKE_BACK_MS, the previous player's pill takes it back.
+ * Off their turn, the Monarch's pill with the crown in it starts the Monarch pick: the crown changes hands
+ * on other players' turns, and there a tap ends nothing. */
 static void on_name_tap(lv_event_t *e)
 {
     const uint8_t seat = *(const uint8_t *)lv_event_get_user_data(e);
@@ -611,15 +641,34 @@ static void on_name_tap(lv_event_t *e)
         return;
     }
     if (seat != lp_game_active(game())) {
-        if (is_monarch(seat) && s_active->panels[seat].crown_in_name) {
+        if (can_take_back(seat)) {
+            if (lv_tick_elaps(s_back_since) >= TAKE_BACK_ARM_MS &&
+                lp_history_undo(lpui_state.history, game(), lpui_state.stats)) {
+                lpui_table_turn_taken_back();
+                lpui_after_change();
+            }
+        } else if (is_monarch(seat) && s_active->panels[seat].crown_in_name) {
             lpui_table_start_pick(UI_PICK_MONARCH);
         }
         return;
     }
-    lp_stats_end_turn(lpui_state.stats, game());
-    if (lp_game_end_turn(game())) {
+    if (lp_history_end_turn(lpui_state.history, game(), lpui_state.stats)) {
+        const uint8_t next = lp_game_active(game());
         /* A player who is out is not drawing, and a banner or card would cover their OUT scrim. */
-        queue_turn_reminders(seat, lp_game_active(game()));
+        queue_turn_reminders(seat, next);
+        /* A tap after End turn starts a new pill: the History has a new entry between the two. */
+        for (uint8_t s = 0; s < LP_MAX_PLAYERS; s++) {
+            s_burst[s] = false;
+        }
+        /* After an extra turn the same player is active, and their gold pill ends the turn again. */
+        s_back_seat = next != seat ? seat : LP_NO_PLAYER;
+        s_back_since = lv_tick_get();
+        if (next != seat) {
+            lv_timer_reset(s_back_timer);
+            lv_timer_resume(s_back_timer);
+        } else {
+            lv_timer_pause(s_back_timer);
+        }
         lpui_table_refresh();
     }
 }
@@ -861,8 +910,14 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     lv_obj_add_event_cb(p->name, on_name_tap, LV_EVENT_SHORT_CLICKED, &s_seat_ctx[seat]);
     lv_obj_add_event_cb(p->name, on_name_hold, LV_EVENT_LONG_PRESSED, &s_seat_ctx[seat]);
     lv_obj_set_style_pad_column(p->name, 6, 0);
+    lv_obj_set_style_border_color(p->name, lv_color_hex(UI_ACCENT), 0);
+    p->name_back = lpui_image(p->name, &lp_icon_take_back_14, UI_ACCENT);
     p->name_crown = lpui_image(p->name, &lp_icon_crown_14, UI_ACCENT);
     p->name_label = lpui_label(p->name, &lp_font_bold_14, UI_TEXT, "");
+    p->name_extra = lpui_image(p->name, &lp_icon_extra_turn_14, UI_ON_ACCENT);
+    p->name_extra_count = lpui_label(p->name, &lp_font_bold_14, UI_ON_ACCENT, "");
+    lv_obj_set_style_margin_left(p->name_extra_count, -4, 0);
+    p->name_arrow = lpui_label(p->name, &lp_font_bold_14, UI_ON_ACCENT, LV_SYMBOL_RIGHT);
     if (p->kind == KIND_WIDE) {
         lv_obj_set_pos(p->name, 16, 12);
     }
@@ -1037,12 +1092,14 @@ static void show_name_and_crown(panel_t *p, uint8_t seat, bool active)
     }
 
     char buf[UI_SEAT_LABEL_SIZE];
-    const char *name = lpui_seat_label(seat, buf);
-    if (active) {
-        lv_label_set_text_fmt(p->name_label, "%s " LV_SYMBOL_RIGHT, name);
-    } else {
-        lv_label_set_text(p->name_label, name);
+    lv_label_set_text(p->name_label, lpui_seat_label(seat, buf));
+    const uint8_t extra = active ? lp_game_extra_turns(game()) : 0;
+    lpui_set_flag(p->name_extra, LV_OBJ_FLAG_HIDDEN, extra == 0);
+    lpui_set_flag(p->name_extra_count, LV_OBJ_FLAG_HIDDEN, extra < 2);
+    if (extra >= 2) {
+        lv_label_set_text_fmt(p->name_extra_count, "%u", (unsigned)extra);
     }
+    lpui_set_flag(p->name_arrow, LV_OBJ_FLAG_HIDDEN, !active);
 }
 
 static void refresh_panel(table_t *t, uint8_t seat)
@@ -1068,9 +1125,13 @@ static void refresh_panel(table_t *t, uint8_t seat)
     show_life(seat);
     lpui_set_flag(p->frame, LV_OBJ_FLAG_HIDDEN, !active);
 
+    /* The take-back offer: accent text and outline on the usual black, never the active player's gold fill. */
+    const bool back = can_take_back(seat);
     lv_obj_set_style_bg_color(p->name, lv_color_hex(active ? UI_ACCENT : 0x000000), 0);
     lv_obj_set_style_bg_opa(p->name, active ? LV_OPA_COVER : 51, 0);
-    lv_obj_set_style_text_color(p->name_label, lv_color_hex(active ? UI_ON_ACCENT : UI_TEXT), 0);
+    lv_obj_set_style_border_width(p->name, back ? 2 : 0, 0);
+    lpui_set_flag(p->name_back, LV_OBJ_FLAG_HIDDEN, !back);
+    lv_obj_set_style_text_color(p->name_label, lv_color_hex(active ? UI_ON_ACCENT : back ? UI_ACCENT : UI_TEXT), 0);
     lv_obj_set_style_image_recolor(p->name_crown, lv_color_hex(active ? UI_ON_ACCENT : UI_ACCENT), 0);
     lpui_set_flag(p->name, LV_OBJ_FLAG_CLICKABLE, !ended());
 
@@ -1227,6 +1288,24 @@ void lpui_table_clear_reminders(void)
     show_cards();
 }
 
+void lpui_table_end_take_back(void)
+{
+    lv_timer_pause(s_back_timer);
+    if (s_back_seat != LP_NO_PLAYER) {
+        s_back_seat = LP_NO_PLAYER;
+        lpui_table_refresh();
+    }
+}
+
+void lpui_table_turn_taken_back(void)
+{
+    /* The reminders and the Monarch's draw belonged to the pass. */
+    drop_queues();
+    hide_reminders();
+    lpui_table_end_take_back();
+    lpui_table_refresh();
+}
+
 void lpui_table_show_change(uint8_t seat, int delta)
 {
     if (seat >= LP_MAX_PLAYERS || delta == 0) {
@@ -1296,6 +1375,8 @@ void lpui_tables_create(void)
     lv_timer_create(on_clock_tick, CLOCK_TICK_MS, NULL);
     s_remind_timer = lv_timer_create(on_remind_timeout, REMIND_MS, NULL);
     lv_timer_pause(s_remind_timer);
+    s_back_timer = lv_timer_create(on_back_timeout, TAKE_BACK_MS, NULL);
+    lv_timer_pause(s_back_timer);
 
     for (uint8_t size = 0; size < TABLE_SIZES; size++) {
         for (int layout = 0; layout < LP_LAYOUT_COUNT; layout++) {

@@ -161,6 +161,20 @@ def swap_icon(c):
     c.line([(9, 12), (5, 16), (9, 20)], width=2.2)
 
 
+def extra_turn_icon(c):
+    # A clockwise turn of the arrow, as on the extra-turn row and the active pill.
+    arc = [(12 + 7 * math.cos(math.radians(a)), 12 + 7 * math.sin(math.radians(a))) for a in range(0, 316, 15)]
+    c.line(arc, width=2.2)
+    c.line([(19, 4), (19, 8), (15, 8)], width=2.2)
+
+
+def take_back_icon(c):
+    # A hook arrow pointing back, before the name of the player who can take their turn back.
+    c.line([(9, 5), (4, 10), (9, 15)], width=2.4)
+    hook = [(14 + 5 * math.cos(math.radians(a)), 15 + 5 * math.sin(math.radians(a))) for a in range(-90, 91, 15)]
+    c.line([(4, 10)] + hook + [(10, 20)], width=2.4)
+
+
 def bell_icon(c):
     body = [(6, 17)] + bezier((6, 17), (6, 13), (6, 11), (6, 11)) + bezier((6, 11), (6, 7.7), (8.7, 5), (12, 5))         + bezier((12, 5), (15.3, 5), (18, 7.7), (18, 11)) + [(18, 17), (20, 19), (4, 19)]
     c.polygon(body)
@@ -402,6 +416,9 @@ ICONS = [
     ("lp_icon_swap_14", swap_icon, 14, 14, 24, 24),
     ("lp_icon_bell_24", bell_icon, 24, 24, 24, 24),
     ("lp_icon_bell_14", bell_icon, 14, 14, 24, 24),
+    ("lp_icon_extra_turn_24", extra_turn_icon, 24, 24, 24, 24),
+    ("lp_icon_extra_turn_14", extra_turn_icon, 14, 14, 24, 24),
+    ("lp_icon_take_back_14", take_back_icon, 14, 14, 24, 24),
     ("lp_icon_battery_26", battery_icon, 26, 14, 26, 14),
     ("lp_icon_bolt_14", bolt_icon, 10, 14, 10, 14),
     ("lp_coin_beads", coin_beads, 180, 180, 180, 180),
