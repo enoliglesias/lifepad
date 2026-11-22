@@ -2,7 +2,6 @@
 
 #define PAGE_COUNT 6
 #define PAGE_W 400
-#define RESUME_SHIFT 54
 #define CIRCLE_STEP 76
 /* Right of the player-count circles. */
 #define MATCH_CARD_X (40 + (LP_MAX_PLAYERS - 1) * CIRCLE_STEP)
@@ -33,8 +32,6 @@ static lv_obj_t *s_screen;
 static lv_obj_t *s_pager;
 static lv_obj_t *s_dots[PAGE_COUNT];
 
-static lv_obj_t *s_eyebrow;
-static lv_obj_t *s_title;
 static lv_obj_t *s_resume;
 static lv_obj_t *s_resume_sub;
 static lv_obj_t *s_resume_title;
@@ -130,12 +127,13 @@ static lv_obj_t *add_label_at(lv_obj_t *parent, const char *text, int32_t x, int
 static void refresh_play(void)
 {
     const bool resume = lpui_state.in_game;
-    const int32_t shift = resume ? RESUME_SHIFT : 0;
+    /* The Resume card takes the space under the title, so the rest moves down with tighter gaps and Start stays
+     * clear of the next-page hint. */
+    const int32_t format_y = resume ? 174 : 112;
+    const int32_t players_y = resume ? 284 : 226;
 
+    lpui_set_flag(s_resume, LV_OBJ_FLAG_HIDDEN, !resume);
     if (resume) {
-        lv_obj_add_flag(s_eyebrow, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(s_resume, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_y(s_title, 40);
         const lp_stats_t *stats = lpui_state.stats;
         if (stats->ended) {
             char name[UI_SEAT_LABEL_SIZE];
@@ -172,30 +170,26 @@ static void refresh_play(void)
                                       (unsigned)lp_game_turn(lpui_state.game));
             }
         }
-    } else {
-        lv_obj_remove_flag(s_eyebrow, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(s_resume, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_y(s_title, 56);
     }
-    lv_obj_set_y(s_format_label, 112 + shift);
+    lv_obj_set_y(s_format_label, format_y);
     for (int i = 0; i < 2; i++) {
-        lv_obj_set_y(s_format_cards[i], 134 + shift);
+        lv_obj_set_y(s_format_cards[i], format_y + 22);
         lv_obj_set_state(s_format_cards[i], LV_STATE_CHECKED, s_format_ctx[i] == s_choice_format);
     }
-    lv_obj_set_y(s_players_label, 226 + shift);
+    lv_obj_set_y(s_players_label, players_y);
 
     const uint8_t min = lp_format_min_players(s_choice_format);
     const uint8_t max = lp_format_max_players(s_choice_format);
     for (int i = 0; i < LP_MAX_PLAYERS - 1; i++) {
         const uint8_t n = s_players_ctx[i];
-        lv_obj_set_y(s_player_circles[i], 248 + shift);
+        lv_obj_set_y(s_player_circles[i], players_y + 22);
         lv_obj_set_state(s_player_circles[i], LV_STATE_DISABLED, n < min || n > max);
         lv_obj_set_state(s_player_circles[i], LV_STATE_CHECKED, n == s_choice_players);
     }
-    lv_obj_set_y(s_match_card, 248 + shift);
+    lv_obj_set_y(s_match_card, players_y + 22);
     lpui_set_flag(s_match_card, LV_OBJ_FLAG_HIDDEN, s_choice_format != LP_FORMAT_STANDARD);
     lv_obj_set_state(s_match_switch, LV_STATE_CHECKED, lpui_state.settings->match_play);
-    lv_obj_set_y(s_start, 332 + shift);
+    lv_obj_set_y(s_start, resume ? 378 : 332);
     lv_label_set_text(s_start_label, resume ? "Start new game" : "Start game");
 }
 
@@ -240,12 +234,10 @@ static void on_resume(lv_event_t *e)
 
 static void build_play(lv_obj_t *page)
 {
-    s_eyebrow = lpui_brand_eyebrow(page);
-    s_title = lpui_label(page, &lp_font_title_34, UI_TEXT, "Play");
-    lv_obj_set_pos(s_title, 40, 56);
+    lpui_page_title(page, "Play");
 
     s_resume = lpui_button(page, UI_BTN_SECONDARY, PAGE_W, 60, on_resume, NULL);
-    lv_obj_set_pos(s_resume, 40, 94);
+    lv_obj_set_pos(s_resume, 40, 106);
     s_resume_title = lpui_label(s_resume, &lp_font_bold_16, UI_TEXT, "Resume game");
     lv_obj_set_pos(s_resume_title, 16, 10);
     s_resume_sub = lpui_label(s_resume, &lp_font_bold_14, UI_TEXT_2, "");
@@ -341,7 +333,7 @@ static void build_layout(lv_obj_t *page)
     static const char *const k_names[LP_LAYOUT_COUNT][2] = {{"Face to face", "Around"}, {"Same side", "Same side"}};
     static const char *const k_subs[LP_LAYOUT_COUNT][2] = {{"Across the table", "Top row flipped"},
                                                            {"Side by side", "All upright"}};
-    lpui_page_header(page, "TABLE", "Layout");
+    lpui_page_title(page, "Layout");
     add_label_at(page, "2 players", 40, 112);
     add_label_at(page, "3-4 players", 40, 256);
     for (int group = 0; group < 2; group++) {
@@ -386,9 +378,7 @@ static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_scree
 
 static void build_settings(lv_obj_t *page)
 {
-    lpui_brand_eyebrow(page);
-    lv_obj_t *title = lpui_label(page, &lp_font_title_34, UI_TEXT, "Settings");
-    lv_obj_set_pos(title, 40, 56);
+    lpui_page_title(page, "Settings");
     lv_obj_t *colors_sub = add_settings_row(page, 114, &s_settings_ctx[UI_SETTINGS_PLAYERS], "Players",
                                             "Names and colors per seat");
     lv_obj_t *colors_row = lv_obj_get_parent(colors_sub);
@@ -462,9 +452,9 @@ void lpui_menu_create(void)
         lv_obj_add_flag(pages[i], LV_OBJ_FLAG_SNAPPABLE);
     }
     build_play(pages[PAGE_PLAY]);
-    lpui_page_header(pages[PAGE_DICE], "TOOLS", "Dice");
+    lpui_page_title(pages[PAGE_DICE], "Dice");
     lpui_dice_create(pages[PAGE_DICE], 114, 0);
-    lpui_page_header(pages[PAGE_COIN], "TOOLS", "Coin");
+    lpui_page_title(pages[PAGE_COIN], "Coin");
     lpui_coin_create(pages[PAGE_COIN], 114, 0);
     build_layout(pages[PAGE_LAYOUT]);
     lpui_records_page_create(pages[PAGE_RECORDS]);
@@ -473,7 +463,8 @@ void lpui_menu_create(void)
         add_hints(pages[i], i);
     }
 
-    /* On the menu screen, not a page, so it stays still while the pages scroll; on the eyebrow line. */
+    /* The status line sits on the menu screen, not a page, so it stays still while the pages scroll. */
+    lpui_brand_line(s_screen);
     lv_obj_t *battery = lpui_battery_indicator(s_screen);
     if (battery != NULL) {
         lv_obj_align(battery, LV_ALIGN_TOP_RIGHT, -40, 38);

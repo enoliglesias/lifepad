@@ -119,6 +119,8 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .card b { display: block; font-size: 18px; font-weight: 800; }
 .card span { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .card.sel { border-color: var(--accent); background: var(--surface-2); }
+/* With a game to resume, Play holds one more card under the same header: tighter gaps. */
+.page.resuming { gap: 10px; }
 .resume { display: flex; align-items: center; gap: 14px; background: var(--surface-2); border-radius: 14px; padding: 0 16px; height: 60px; }
 .resume .grow { flex: 1; font-weight: 800; font-size: 16px; }
 .resume .grow span { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); }
@@ -1368,12 +1370,17 @@ function makeTable(o) {
 const REC_DEMO = [['ANA', 14, 7], ['LUIS', 12, 5], ['MARTA', 13, 4], ['PABLO', 9, 3], ['IRENE', 6, 2], ['SARA', 4, 1], ['DANI', 3, 1], ['MARIO', 2, 0]]
   .sort((a, b) => b[2] - a[2] || b[2] / b[1] - a[2] / a[1]);
 const recPct = (g, w) => Math.round(100 * w / g);
+let logoId = 0;
+/* The menu's status line: the logo and name on the left (the battery sits on the right of the same line). */
+function brand() {
+  return `<div class="eyebrow brand">${logo(16)}LIFEPAD</div>`;
+}
 /* Best first: most wins, then the higher win rate, then the saved name's slot (the order of REC_DEMO). */
 function recordsPage(rows) {
   const body = rows.length ? `<div class="rowi" data-rec="group"><span class="grow">23 games<span class="sub rec-sub">First player won 38 % &middot; average game 52:10</span></span><span class="chev">&rsaquo;</span></div>
     <div class="rec-grid">${rows.map(([n, g, w], i) => `<div class="rec${i ? '' : ' lead'}"><span class="rk">${i + 1}</span><span class="nm">${n}<small>${w} of ${g} won</small></span><span class="pct">${recPct(g, w)}%</span></div>`).join('')}</div>`
     : '<div class="rec-empty">No records yet. A game counts here when it ends with a winner, for each player with a saved name (Settings, Players, Name).</div>';
-  return `<div class="page" data-page="records"><div class="eyebrow">PLAYGROUP</div><div class="title">Records</div>${body}${hints(4)}</div>`;
+  return `<div class="page" data-page="records">${brand()}<div class="title">Records</div>${body}${hints(4)}</div>`;
 }
 const PAGE_NAMES = ['Play', 'Dice', 'Coin', 'Layout', 'Records', 'Settings'];
 function hints(i) {
@@ -1391,8 +1398,8 @@ function thumb(kind) {
 }
 
 const pages = [
-  (resume) => `<div class="page" data-page="play">
-    ${resume ? '' : '<div class="eyebrow">LIFEPAD</div>'}<div class="title"${resume ? ' style="margin:0"' : ''}>Play</div>
+  (resume) => `<div class="page${resume ? ' resuming' : ''}" data-page="play">
+    ${brand()}<div class="title">Play</div>
     ${resume === 'last' ? `<div class="resume"><span class="grow">Last game<span>ANA won &middot; Commander &middot; 42:15</span></span><span class="go">Summary</span></div>`
       : resume ? '<div class="resume"><span class="grow">Resume game<span>Commander &middot; 4 players &middot; turn 4</span></span><span class="go">Resume</span></div>' : ''}
     <div class="label">Format</div>
@@ -1405,7 +1412,7 @@ const pages = [
   () => `<div>${dicePage2(20, [20], true)}</div>`,
   () => `<div>${coinPage2(true, [])}</div>`,
   () => `<div class="page" data-page="layout">
-    <div class="eyebrow">TABLE</div><div class="title">Layout</div>
+    ${brand()}<div class="title">Layout</div>
     <div class="label">2 players</div>
     <div class="lay" data-group="2">
       <div class="card sel">${thumb('face2')}<div><b>Face to face</b><span>Across the table</span></div></div>
@@ -1417,7 +1424,7 @@ const pages = [
     ${hints(3)}</div>`,
   () => recordsPage(REC_DEMO),
   () => `<div class="page" data-page="settings">
-    <div class="eyebrow">LIFEPAD</div><div class="title">Settings</div>
+    ${brand()}<div class="title">Settings</div>
     <div class="rows">
       <div class="rowi"><span class="grow">Players<span class="sub">Names and colors per seat</span></span>${SEAT_COLORS.map(c => `<span class="sw" style="background:${c}"></span>`).join('')}<span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">Table<span class="sub">Hold step 5, turn counter on, timer off</span></span><span class="chev">&rsaquo;</span></div>
@@ -1500,7 +1507,7 @@ function dicePage2(sides, values, idle = false) {
   const size = [0, 110, 104, 96, 84, 70][values.length];
   const total = values.length > 1 && !idle ? `<div class="total">Total <b>${values.reduce((a, v) => a + v, 0)}</b></div>` : '';
   return `<div class="page" data-page="dice2" data-sides="${sides}" data-count="${values.length}">
-    <div class="eyebrow">TOOLS</div><div class="title">Dice</div>
+    ${brand()}<div class="title">Dice</div>
     <div class="dice-row v2">${[4, 6, 8, 10, 12, 20].map(d => `<div class="die${d === sides ? ' sel' : ''}" data-d2="${d}">${die3D(d, '', 26, { label: false })}d${d}</div>`).join('')}</div>
     <div class="stage v2" data-stage2>${values.map(v => die3D(sides, v, size, { max: !idle && v === sides })).join('')}${total}</div>
     <div class="roll-row"><div class="circ" data-step2="-1">&minus;</div><span class="count" data-count2>${values.length} ${values.length === 1 ? 'die' : 'dice'}</span><div class="circ" data-step2="1">+</div><div class="primary" data-roll2>Roll</div></div>
@@ -1529,7 +1536,7 @@ function coin2(heads) {
 const MINI = { skull: '<svg viewBox="0 0 100 100" width="16" height="16"><g fill="var(--accent)">' + skullPath() + '</g></svg>', sun: '<svg viewBox="0 0 100 100" width="16" height="16"><g fill="var(--accent)">' + wsunPath() + '</g></svg>' };
 function coinPage2(heads, history) {
   return `<div class="page" data-page="coin2">
-    <div class="eyebrow">TOOLS</div><div class="title">Coin</div>
+    ${brand()}<div class="title">Coin</div>
     <div class="coin2-wrap"><div class="coin2" data-coin2>${coin2(heads)}</div><div class="coin2-hint">TAP TO FLIP</div></div>
     <div class="history v2" data-history2>${history.map(h => `<span class="chip">${h ? MINI.skull : MINI.sun}${h ? 'H' : 'T'}</span>`).join('')}</div>${hints(2)}</div>`;
 }
@@ -1622,7 +1629,7 @@ pages.forEach((p, i) => {
 {
   const page = el(pages[0](true));
   page.insertAdjacentHTML('beforeend', `<div class="dots">${pages.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>`);
-  wire(figure('menu-row', 'Page 1: Play, with a game in progress', ['Leaving a game keeps it. Resume returns to the table as it was; starting a new game replaces it.'], page).parentElement);
+  wire(figure('menu-row', 'Page 1: Play, with a game in progress', ['Leaving a game keeps it. Resume returns to the table as it was; starting a new game replaces it.', 'The Resume card sits under the title and the rest moves down with tighter gaps, so Start stays clear of the next-page hint.'], page).parentElement);
 }
 {
   const page = el(pages[0]('last'));
@@ -1940,7 +1947,7 @@ function batt(level, charging, cls = '') {
   const page = el(pages[0]());
   page.insertAdjacentHTML('beforeend', batt(82, false, 'batt-menu'));
   wire(figure('battery-row', 'Main menu · 82 %', [
-    'Top right, on the eyebrow line of every page: the percentage and a battery whose fill follows it. In <code>text-2</code>, as quiet as the eyebrow. On LVGL it sits on the screen, outside the pager, so it stays still while the pages scroll.',
+    'Top right, on the status line of every page, across from the logo: the percentage and a battery whose fill follows it. In <code>text-2</code>, as quiet as the LIFEPAD name across from it. On LVGL it sits on the screen, outside the pager, so it stays still while the pages scroll.',
     'It reads the battery every 5 s (only a copy of the firmware&rsquo;s last reading) and redraws only when the level or the state changed, so a plugged charger shows within seconds.',
   ], page).parentElement);
 }
@@ -1966,7 +1973,6 @@ figure('battery-row', 'States', [
 </div></div>`);
 
 /* ================= Logo ================= */
-let logoId = 0;
 /* The four-player table from above: each seat's color in its quarter, dark gaps, a gold hub, and crossed signs: − top
    left and bottom right, + in the other two. At 16 px, the copy on whole pixels without the signs. */
 function logo(s) {
@@ -1991,11 +1997,10 @@ figure('logo-row', 'Boot screen', [
 ], `<div class="boot">${logo(150)}${wordmark()}</div><div class="boot-ver">LIFE COUNTER &middot; v0.1.0</div>`);
 {
   const page = el(pages[0]());
-  const eyebrow = page.querySelector('.eyebrow');
-  eyebrow.classList.add('brand');
-  eyebrow.innerHTML = `${logo(16)}LIFEPAD`;
+  page.insertAdjacentHTML('beforeend', batt(82, false, 'batt-menu'));
   wire(figure('logo-row', 'Main menu', [
-    'A 16 px logo before LIFEPAD on the eyebrow line of the Play and Settings pages, the pages whose eyebrow is the name. The line keeps its height, so nothing below moves.',
+    'The menu&rsquo;s status line: the 16 px logo and LIFEPAD on the left, the battery on the right, at the top of every page (Play, Dice, Coin, Layout, Records, Settings). On LVGL both sit on the screen, outside the pager, so they stay still while the pages scroll and only the title changes.',
+    'Sub-screens (Settings &rarr; Players, a player&rsquo;s records, Dice and Coin opened from a game) have a back button and their title instead: the way back matters more there than the name.',
   ], page).parentElement);
 }
 figure('logo-row', 'About', [

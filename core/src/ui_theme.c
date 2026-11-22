@@ -215,23 +215,22 @@ static lv_obj_t *eyebrow_label(lv_obj_t *parent, const char *text)
     return label;
 }
 
-void lpui_page_header(lv_obj_t *page, const char *eyebrow, const char *title)
+lv_obj_t *lpui_page_title(lv_obj_t *page, const char *title)
 {
-    lv_obj_set_pos(eyebrow_label(page, eyebrow), 40, 40);
     lv_obj_t *head = lpui_label(page, &lp_font_title_34, UI_TEXT, title);
     lv_obj_set_pos(head, 40, 56);
+    return head;
 }
 
-lv_obj_t *lpui_brand_eyebrow(lv_obj_t *page)
+lv_obj_t *lpui_brand_line(lv_obj_t *screen)
 {
-    lv_obj_t *row = lpui_box(page, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_t *row = lpui_box(screen, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 8, 0);
     lv_image_set_src(lv_image_create(row), &lp_logo_16);
     eyebrow_label(row, "LIFEPAD");
-    /* On the other pages' eyebrow line: LVGL puts the 15 px text at the top of the 16 px row, so the logo
-     * reaches a pixel below the text. */
+    /* LVGL puts the 15 px text at the top of the 16 px row, so the logo reaches a pixel below the text. */
     lv_obj_set_pos(row, 40, 40);
     return row;
 }

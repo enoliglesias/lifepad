@@ -172,7 +172,7 @@ static void on_row(lv_event_t *e)
 
 void lpui_records_page_create(lv_obj_t *page)
 {
-    lpui_page_header(page, "PLAYGROUP", "Records");
+    lpui_page_title(page, "Records");
 
     s_row = lpui_button(page, UI_BTN_ROW, CONTENT_W, ROW_H, on_row, NULL);
     lv_obj_set_pos(s_row, CONTENT_X, ROW_Y);
