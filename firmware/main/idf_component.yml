@@ -1,0 +1,8 @@
+dependencies:
+  idf: ">=5.5"
+  lvgl/lvgl: "9.2.2"
+  espressif/esp_lvgl_port: "2.9.2"
+  espressif/esp_lcd_st7701: "2.0.3"
+  espressif/esp_lcd_panel_io_additions: "1.0.1~1"
+  espressif/esp_lcd_touch_gt911: "1.2.1"
+  waveshare/custom_io_expander_ch32v003: "2.0.0"

@@ -1,0 +1,158 @@
+---
+title: Firmware
+status: active
+---
+
+# Firmware
+
+`firmware/` is the ESP-IDF project for the Waveshare ESP32-S3-Touch-LCD-4 **Rev 4.0**. It brings the board up, starts LVGL and calls `lp_ui_create()`, so the board runs the same screens as the simulator ([ADR 0002](../adr/0002-hardware-independent-core.md)). It uses its own thin board layer instead of the vendor's board support package ([ADR 0004](../adr/0004-own-board-layer.md)).
+
+## Toolchain and dependencies
+
+- ESP-IDF v5.5.6.
+- Managed components, pinned to exact versions in `firmware/main/idf_component.yml` and locked in `firmware/dependencies.lock` (committed). The component manager downloads them into `firmware/managed_components/`, which git ignores. LVGL is under the MIT license, the others under the Apache License 2.0.
+
+| Component | Version | Use |
+|---|---|---|
+| `lvgl/lvgl` | 9.2.2 | The same LVGL as the simulator |
+| `espressif/esp_lvgl_port` | 2.9.2 | LVGL task, tick, lock, RGB flush |
+| `espressif/esp_lcd_st7701` | 2.0.3 | Panel driver (RGB timing plus init commands) |
+| `espressif/esp_lcd_panel_io_additions` | 1.0.1~1 | Bit-banged 3-wire SPI for the panel's init commands |
+| `espressif/esp_lcd_touch_gt911` | 1.2.1 | Touch controller |
+| `waveshare/custom_io_expander_ch32v003` | 2.0.0 | The board's helper controller |
+
+## Board (Rev 4.0)
+
+From the V4.0 schematic and the board support package in [waveshareteam/ESP32-S3-Touch-LCD-4](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-4). The [wiki](https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-4) also covers older revisions with a TCA9554 expander and an SW6106 charger, which this board does not have.
+
+| Function | Connection |
+|---|---|
+| Module | ESP32-S3-WROOM-1-N16R8: 16 MB flash, 8 MB octal PSRAM |
+| I2C bus | I2C0, SDA GPIO15, SCL GPIO7, 400 kHz, shared by every chip below |
+| Helper controller | CH32V003 at 0x24. Backlight PWM, inverted (0 brightest, 255 off; checked on the board). Outputs: EXIO1 touch reset, EXIO3 LCD reset, EXIO5 `SYS_EN` (keeps the power on when running on battery), EXIO6 buzzer. Inputs: EXIO0 charge status, EXIO2 touch interrupt, EXIO4 microSD chip select, EXIO7 RTC interrupt. An ADC on the battery divider |
+| Display | ST7701, 480x480. An RGB565 frame buffer over 16 wired lines (B1-B5 GPIO5, 45, 48, 47, 21; G0-G5 GPIO14, 13, 12, 11, 10, 9; R1-R5 GPIO46, 3, 8, 18, 17); the panel runs in 18-bit mode with R0 and B0 not wired. HSYNC GPIO38, VSYNC GPIO39, DE GPIO40, PCLK GPIO41 at 16 MHz (about 60 Hz). Init commands over 3-wire SPI: CS GPIO42, SCL GPIO2, SDA GPIO1 |
+| Touch | GT911 at 0x5D or 0x14, whichever answers. Its interrupt line goes to the CH32, so it is polled |
+| Clock | PCF85063 at 0x51 (not used yet) |
+| Battery | ETA6098 charger with no I2C: level from the CH32's ADC (a 1/3 divider), charging on EXIO0 (not used yet) |
+| USB-C | The ESP32-S3's own USB (USB Serial/JTAG, VID 303A PID 1001): flashing and the log, with no driver. The log goes out there as the secondary console; the primary one is UART0 |
+
+## Modules
+
+| File | Role |
+|---|---|
+| `firmware/CMakeLists.txt` | The ESP-IDF project. Points every component at `main/lv_conf.h` (`LV_CONF_PATH`); ESP-IDF picks up `components/` by itself. |
+| `firmware/components/lifepad/` | Wraps `core/` as an ESP-IDF component: `core/src/*.c` and `core/assets/*.c`, public headers in `core/include`, built with `-Wall -Wextra -Werror`. The sources are globbed when CMake configures, so a new file in `core/` needs `idf.py reconfigure`. |
+| `firmware/main/main.c` | `app_main`: the boot sequence, the platform hooks and the seed. |
+| `firmware/main/board.c`, `board.h` | `lp_board_*`: the I2C bus, the CH32, the panel, the touch controller and the backlight. The only file that knows pins and addresses. |
+| `firmware/main/display.c`, `display.h` | `lp_display_*`: starts `esp_lvgl_port`, adds the RGB display and one pointer input device per finger. |
+| `firmware/main/lv_conf.h` | The board's LVGL options: `core/lv_conf_common.h`, the pool in PSRAM and the assert handler. |
+
+`main` builds with `-Wall -Wextra -Werror` as well.
+
+## Configuration
+
+`firmware/sdkconfig.defaults` sets:
+
+- **Flash.** 16 MB, QIO at 80 MHz, and the custom partition table.
+- **CPU and scheduler.** 240 MHz, `COMPILER_OPTIMIZATION_PERF`, `FREERTOS_HZ` 1000.
+- **Main task stack.** 16 KB, because `lp_ui_create` builds every screen and draws the first frame on it.
+- **PSRAM.** Octal at 80 MHz, with code and read-only data running from it (see Memory).
+- **Panel.** `LCD_RGB_ISR_IRAM_SAFE`.
+- **Caches.** 32 KB instruction cache; 64 KB data cache with 64-byte lines.
+- **Touch.** `ESP_LCD_TOUCH_MAX_POINTS` 5, the fingers the GT911 tracks.
+- **Watchdog.** `ESP_TASK_WDT_PANIC`: a task that starves the idle tasks for 5 s restarts the board instead of only logging.
+
+## Boot sequence
+
+1. **Board.** `app_main` frees an I2C bus a quick reset left stuck (clocking out a half-sent byte) and creates the bus. It then finds the CH32 (three tries), which its driver leaves with every line an output at 0.
+   - It raises `SYS_EN` at once, so the power hold drops only for the moment between those two writes.
+   - It turns the input lines back into inputs.
+   - It turns the backlight and the buzzer off, and holds the LCD and touch in reset for 200 ms.
+   - It releases both resets and waits 200 ms more.
+2. **Panel.** The ST7701 init commands go over 3-wire SPI (the CH32 already reset the panel), then the RGB driver starts. It uses one frame buffer in PSRAM and two bounce buffers of 480x20 px in internal RAM.
+3. **Touch.** The GT911 is probed at both addresses.
+4. **Board task.** `lp_board` starts; it writes the backlight.
+5. **LVGL.** The `esp_lvgl_port` task starts, with a 5 ms tick from `esp_timer`. Then the display is added in partial render mode, with one 480x40 px draw buffer in internal RAM, and the touch pointers.
+6. **Seed.** It comes from the hardware random number generator, with `bootloader_random_enable()` around `esp_random()` because the radio is off.
+7. **UI.** `lp_ui_create()` runs under the port's lock with only `set_backlight` among the platform hooks. The UI draws the boot screen, then turns the backlight on at the settings' brightness (the defaults, 70 %, since nothing is loaded yet).
+
+A failure in steps 1, 2, 4 or 5 logs the error and ends `app_main`, so the log says why. Once the CH32 has answered, the backlight stays off. A failed `lp_ui_create` is logged. A missing touch controller is logged, and the UI starts without input. `lp_board_init` cannot be retried after a failure.
+
+The other hooks (`load`, `save`, `read_battery`, `load_records`, `save_records`, `read_time`) are NULL, so on the board:
+
+- nothing is saved yet;
+- there is no battery indicator;
+- games are numbered, not dated.
+
+## Tasks
+
+| Task | Core | Priority | Stack | Work |
+|---|---|---|---|---|
+| `taskLVGL` (`esp_lvgl_port`) | 1 | 4 | 12 KB | `lv_timer_handler`: rendering, flushing (a copy into the frame buffer), reading touch over I2C |
+| `lp_board` | 0 | 2 | 3 KB | Backlight writes over I2C |
+| `main` | 0 | 1 | 16 KB | The boot sequence; it returns after `lp_ui_create`, freeing its stack |
+
+- `set_backlight` is called from LVGL context, often while the brightness slider moves. It only stores the percent in a task notification (overwriting any pending one), so a slow I2C write never stalls rendering. `lp_board` writes the latest value it finds, and tries a failed write again after 100 ms.
+- Any LVGL call outside `taskLVGL` holds the port's lock (`lvgl_port_lock`).
+- The I2C driver locks the bus per transfer. Touch reads give up after 20 ms, so a stuck bus skips a sample instead of freezing the UI. The CH32 driver's own transfers wait up to 1 s, but only `lp_board` makes them after boot.
+
+## Memory
+
+| Buffer | Size | Where |
+|---|---|---|
+| LVGL pool (`LV_MEM_SIZE`, allocated once with `LV_MEM_POOL_ALLOC`) | 1 MB, as in the 32-bit simulator | PSRAM |
+| Draw buffer | 1 x 480x40 RGB565, 37.5 KB | Internal RAM (DMA-capable) |
+| Frame buffer | 480x480 RGB565, 450 KB | PSRAM |
+| Bounce buffers | 2 x 480x20 RGB565, 18.75 KB each | Internal RAM |
+
+- **One draw buffer.** The RGB driver copies a strip into the frame buffer with the CPU before LVGL draws the next one, so a second buffer would never be in use.
+- **PSRAM.** It runs in octal mode at 80 MHz.
+- **Code and read-only data run from PSRAM** (`SPIRAM_XIP_FROM_PSRAM`, which enables `SPIRAM_FETCH_INSTRUCTIONS` and `SPIRAM_RODATA`). Writing flash then does not stop the cache that feeds the panel. `LCD_RGB_ISR_IRAM_SAFE` keeps the panel's interrupt running during those writes.
+- **Caches.** The data cache is 64 KB with 64-byte lines, for the bandwidth the RGB panel takes from PSRAM. The instruction cache is 32 KB, since every miss reads PSRAM, which the panel is also reading.
+- **Running out.** An LVGL assert (an allocation failure included) calls `abort()`: the board logs the panic and restarts instead of freezing with the LVGL lock held.
+- **Boot log.** After `lp_ui_create` the log shows:
+  - the LVGL pool (used, free, largest free block);
+  - free internal RAM and PSRAM;
+  - the stack left on the `main` task.
+
+## Touch
+
+- **Multi-touch.** LVGL 9.2 reads one point per input device, so the firmware creates five pointer input devices, one per finger the GT911 tracks (`CONFIG_ESP_LCD_TOUCH_MAX_POINTS`). Several players can then tap and hold their own panels at once.
+- **Polling.** One LVGL timer reads the GT911 every `LV_DEF_REFR_PERIOD` (33 ms), then has LVGL read each pointer (they are in event mode, so they have no timers of their own).
+- **Fingers.** A finger keeps its pointer while it stays down, matched by the controller's track id. A new finger takes a free pointer.
+- **Reused ids.** The GT911 gives a lifted finger's id to the next finger down. A point with a pointer's id but more than 120 px per sample from it is taken as a new finger: that pointer releases in this sample, and the point takes another one. Otherwise a tap could land on the panel of the player who just lifted.
+- **Releases.** A pointer releases only after two samples in a row without its finger, so a bounce does not split one press into two taps.
+- **Coordinates.** They are clamped to the screen.
+- **Bad reads.** A failed read counts as a sample with no fingers, so a bus error cannot leave a press stuck.
+
+## LVGL configuration
+
+- **Shared options.** `core/lv_conf_common.h` holds the options both builds need, and `sim/lv_conf.h` and `firmware/main/lv_conf.h` include it:
+  - color depth, refresh period, DPI and fonts;
+  - the circle cache;
+  - the builtin allocator;
+  - the widgets and features the UI uses.
+- **Why state them all.** On ESP-IDF, an option missing from `lv_conf.h` takes its value from the `lvgl` component's Kconfig, so the shared header states every option the UI depends on.
+- **Board-only options.** `firmware/main/lv_conf.h` adds the pool in PSRAM and the assert handler.
+- **One configuration for every component.** The project passes `LV_CONF_PATH` to every component, so LVGL, `esp_lvgl_port`, `core/` and `main` all see the same configuration. The path is stringized by LVGL, so the checkout path must have no spaces.
+
+## Flash layout
+
+`firmware/partitions.csv` has three partitions:
+
+| Partition | Size |
+|---|---|
+| `nvs` | 24 KB |
+| `phy_init` | 4 KB |
+| `factory` (the app) | 4 MB |
+
+The rest of the 16 MB is unpartitioned.
+
+## Building and flashing
+
+From `firmware/`, in the ESP-IDF 5.5 shell:
+
+- `idf.py build` builds the app;
+- `idf.py -p COM3 flash monitor` flashes it and opens the log (the port number may differ).
+
+The first build downloads the managed components. `sdkconfig` is generated from `sdkconfig.defaults` and ignored by git.

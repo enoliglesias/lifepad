@@ -5,11 +5,11 @@ status: active
 
 # System Context
 
-Lifepad is a life counter for Magic: The Gathering (Commander, Standard, ...) that runs on a Waveshare ESP32-S3-Touch-LCD-4 (480x480 capacitive touch display; [wiki](https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-4)). Until the board is available, the same UI runs in a desktop simulator.
+Lifepad is a life counter for Magic: The Gathering (Commander, Standard, ...) that runs on a Waveshare ESP32-S3-Touch-LCD-4 Rev 4.0 (480x480 capacitive touch display; [wiki](https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-4)). The same UI runs in a desktop simulator, where most of the development happens.
 
 ## C4 level 1: context
 
-- **Players** tap the touch screen to track life, turns, counters and the Monarch, to roll dice or flip a coin, and to review a game summary and declare the winner. No network or accounts are involved; the game, its statistics, its change history, the best-of-three score, the settings and the playgroup records are kept in local storage (a file in the simulator, NVS on the board; see [persistence](../domain/persistence.md)).
+- **Players** tap the touch screen to track life, turns, counters and the Monarch, to roll dice or flip a coin, and to review a game summary and declare the winner. No network or accounts are involved; the game, its statistics, its change history, the best-of-three score, the settings and the playgroup records are kept in local storage (a file in the simulator; on the board nothing is saved yet, NVS is planned; see [persistence](../domain/persistence.md)).
 - **Lifepad** is the only system. It has no external services.
 
 ## C4 level 2: containers
@@ -17,32 +17,36 @@ Lifepad is a life counter for Magic: The Gathering (Commander, Standard, ...) th
 | Container | Folder | Role |
 |---|---|---|
 | Core library | `core/` | Game logic and formats (`lifepad_core`) and LVGL screens (`lifepad_ui`). Hardware-independent C11. |
-| Desktop simulator | `sim/` | SDL2 window plus mouse-as-touch, hosting the core. The development target today. |
-| Firmware | `firmware/` | ESP-IDF project for the board. Not started: only a README with the plan. |
+| Desktop simulator | `sim/` | SDL2 window plus mouse-as-touch, hosting the core. The main development target. |
+| Firmware | `firmware/` | ESP-IDF project for the board: display, touch, backlight and the LVGL port, hosting the core (see [firmware](firmware.md)). |
 
-The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a `lp_settings_t`, optional platform hooks (`lp_ui_platform_t`: backlight, load, save, read_battery, load_records, save_records and read_time) and a random seed. Notes for the future firmware port (LVGL memory, render mode, backlight, touch, seeding, persistence, the RTC, battery and I2C) are in `firmware/README.md`. Board-specific code (display, touch, backlight, battery charger) belongs to `firmware/` only ([ADR 0002](../adr/0002-hardware-independent-core.md)).
+The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a `lp_settings_t`, optional platform hooks (`lp_ui_platform_t`: backlight, load, save, read_battery, load_records, save_records and read_time) and a random seed. The firmware passes only `set_backlight` so far; the notes for the rest (persistence, the RTC, battery) and the measurements still to take are in `firmware/README.md`. Board-specific code (display, touch, backlight, battery) belongs to `firmware/` only ([ADR 0002](../adr/0002-hardware-independent-core.md), [ADR 0004](../adr/0004-own-board-layer.md)).
 
 ## Repository layout
 
 - `core/include/lifepad/`: public headers `game.h`, `format.h`, `settings.h`, `dice.h`, `stats.h`, `history.h`, `match.h`, `save.h`, `battery.h`, `records.h`, `ui.h` (also `LP_SCREEN_W` / `LP_SCREEN_H`, 480x480).
 - `core/src/`: logic in `game.c`, `format.c`, `settings.c`, `dice.c`, `stats.c`, `history.c`, `match.c`, `save.c`, `battery.c`, `records.c`; screens in `ui*.c` (see [screens](screens.md)).
+- `core/lv_conf_common.h`: the LVGL options shared by the simulator and the firmware.
 - `core/assets/`: generated fonts and icons (`lp_assets.h`; the coin's mana symbols come from the Mana font, see [ADR 0003](../adr/0003-generated-fonts-and-icons.md)) and the license `OFL.txt` with the copyright lines of Montserrat and the Mana font.
 - `tools/`: `gen_fonts.py` and `gen_icons.py`, which regenerate `core/assets/` ([ADR 0003](../adr/0003-generated-fonts-and-icons.md)).
 - `design/mockups.html`: screen sketches and the user guide.
 - `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, `test_stats.c`, `test_history.c`, `test_match.c`, `test_save.c`, `test_battery.c`, `test_records.c`, CTest tests named `game`, `format`, `settings`, `dice`, `stats`, `history`, `match`, `save`, `battery`, `records`.
 - `sim/`: `main.c`, `lv_conf.h`, `CMakeLists.txt` (the top-level CMake project of the simulator build).
+- `firmware/`: the ESP-IDF project (`CMakeLists.txt`, `sdkconfig.defaults`, `partitions.csv`, `dependencies.lock`, `main/`, `components/lifepad/`); see [firmware](firmware.md).
 - `scripts/sim.ps1`: configure, build, test and launch the simulator from any PowerShell.
 
 ## Dependencies
 
-- LVGL 9.2.2 and SDL2 2.30.9, downloaded by CMake `FetchContent` at configure time and pinned by URL.
+- LVGL 9.2.2 and SDL2 2.30.9, downloaded by CMake `FetchContent` at configure time and pinned by URL (simulator).
+- ESP-IDF v5.5.6 and the managed components listed in [firmware](firmware.md), pinned in `firmware/main/idf_component.yml` (firmware).
 - Montserrat v7.222 (SIL OFL 1.1), only as the source of the generated fonts in `core/assets/`.
 - Mana font v1.18.0 (github.com/andrewgioia/mana, SIL OFL 1.1), only as the source of the coin's two symbols, whose SVG path data is embedded in `tools/gen_icons.py`; the symbols are (c) Wizards of the Coast.
 - LVGL is built as a DLL (`lvgl.dll`, next to the simulator executable) because its CMake marks global data `dllimport` for MSVC consumers. SDL2 is linked statically.
-- Toolchain on Windows: Visual Studio Build Tools 2022 (MSVC, CMake, Ninja).
+- Toolchain on Windows: Visual Studio Build Tools 2022 (MSVC, CMake, Ninja) for the simulator; the ESP-IDF v5.5.6 installer for the firmware.
 
 ## Build targets and tests
 
 - `lifepad_core` and `lifepad_ui` (static libraries; `lifepad_ui` also compiles `core/assets/`), `lifepad_sim` (executable), `test_game`, `test_format`, `test_settings`, `test_dice`, `test_stats`, `test_history`, `test_match`, `test_save`, `test_battery`, `test_records` (executables).
-- The project's own targets build with warnings as errors (`/W4 /WX` on MSVC, `-Wall -Wextra -Werror` elsewhere). LVGL and SDL2 are not held to that.
+- The firmware app (`idf.py build`), with the `lifepad` component built from `core/`.
+- The project's own targets build with warnings as errors (`/W4 /WX` on MSVC, `-Wall -Wextra -Werror` elsewhere, the firmware's `main` and `lifepad` components included). LVGL, SDL2 and the ESP-IDF components are not held to that.
 - Tests cover the logic modules (game, formats, settings, dice, stats, history, match, save, battery, records) only; the UI is checked by running the simulator.

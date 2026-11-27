@@ -31,4 +31,4 @@ The playgroup records ([records](records.md)) are a second blob, `lp_records_sav
 ## Hosts
 
 - Simulator: `sim/main.c` stores the records in `lifepad_records.sav` the same way, and the game blob in `lifepad.sav` in the working directory (the repository root with `scripts/sim.ps1`; git ignores both). It writes `lifepad.sav.tmp` (`lifepad_records.sav.tmp`) and replaces the old file in one step (`MoveFileExA` with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` on Windows, `rename` elsewhere); `load` ignores a file of any other size.
-- Firmware (not written yet): `save` and `save_records` queue a copy for a persistence task that writes each blob under its own NVS key; `load` and `load_records` check the stored length first (see `firmware/README.md`).
+- Firmware: the hooks are NULL, so nothing is saved yet. The plan: `save` and `save_records` queue a copy for a persistence task that writes each blob under its own NVS key; `load` and `load_records` check the stored length first (see `firmware/README.md`).

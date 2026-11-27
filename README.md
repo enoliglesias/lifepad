@@ -4,8 +4,9 @@ A life counter for Magic: The Gathering (Commander, Standard, ...) running on a 
 
 - Product page: https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?sku=28154
 - Wiki (pinout, schematics per board version, demos, FAQ): https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-4
+- Rev 4.0 schematic, examples and board support package: https://github.com/waveshareteam/ESP32-S3-Touch-LCD-4
 
-Built with C and [LVGL](https://lvgl.io/). The UI can be developed on a PC with a desktop simulator before the hardware is available.
+Built with C and [LVGL](https://lvgl.io/). The UI is developed on a PC with a desktop simulator and runs unchanged on the board.
 
 ## Features
 
@@ -31,7 +32,7 @@ Built with C and [LVGL](https://lvgl.io/). The UI can be developed on a PC with 
 
 - `core/`: hardware-independent game logic and LVGL screens, plus unit tests. `core/assets/` holds generated fonts, icons and the dice and coin images.
 - `sim/`: desktop simulator (SDL2 window, mouse acts as touch).
-- `firmware/`: ESP-IDF project for the board (not started yet).
+- `firmware/`: ESP-IDF project for the board (Rev 4.0): display, touch, backlight and the LVGL port; saving, the clock and the battery are still to come. See [firmware/README.md](firmware/README.md).
 - `tools/`: Python scripts that regenerate `core/assets/`.
 - `design/`: screen sketches and user guide.
 

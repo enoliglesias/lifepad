@@ -13,4 +13,4 @@ status: active
 - `lp_dice_roll(rng, sides, count, out)`: fills `out[0..count-1]` with values in `1..sides`; `count` is 1..`LP_DICE_MAX` (5). False (and `out` untouched) for invalid sides or count.
 - `lp_coin_flip(rng)`: true for heads.
 
-The UI seeds one generator at startup from the seed the host passes to `lp_ui_create` (the simulator uses the time; the firmware will use the hardware RNG).
+The UI seeds one generator at startup from the seed the host passes to `lp_ui_create` (the simulator uses the time; the firmware uses the hardware random number generator).

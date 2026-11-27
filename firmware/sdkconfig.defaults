@@ -1,0 +1,30 @@
+# Waveshare ESP32-S3-Touch-LCD-4 Rev 4.0: ESP32-S3-WROOM-1-N16R8 (16 MB quad flash, 8 MB octal PSRAM).
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_FREERTOS_HZ=1000
+# lp_ui_create builds every screen and draws the first frame from app_main.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+# Code and read-only data run from PSRAM, so writing flash does not stop the cache the RGB panel is fed from.
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
+# Code runs from PSRAM, which the panel also reads: a bigger instruction cache misses less.
+CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
+# The RGB panel streams its frame buffer from PSRAM: longer cache lines give it more bandwidth.
+CONFIG_ESP32S3_DATA_CACHE_64KB=y
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
+
+# The GT911 tracks five fingers; display.c gives each its own LVGL pointer.
+CONFIG_ESP_LCD_TOUCH_MAX_POINTS=5
+# A task that starves the idle tasks restarts the board instead of only logging it.
+CONFIG_ESP_TASK_WDT_PANIC=y

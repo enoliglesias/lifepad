@@ -11,6 +11,7 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
 
 - **`architecture/`**
   - [`system-context.md`](architecture/system-context.md): C4 context and containers, repository layout, dependencies, build targets, tests.
+  - [`firmware.md`](architecture/firmware.md): the ESP-IDF project for the Rev 4.0 board: components, board connections, modules, boot sequence, tasks, memory, touch filtering, LVGL configuration, flash layout, building and flashing.
   - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager, the six tables, player panels (out overlay, names, the Monarch's crown and draw reminder, the players' reminder cards), hub and turn timer, sheets (game menu, counters, summary, player detail, player sheet with its keypad, swap and reminders, leave, match, history, drain, winner card), tools, settings (saved names and keyboard), records, battery indicators, dim and sleep, loading and saving.
 - **`domain/`**
   - [`game-state.md`](domain/game-state.md): `lp_game_t`: life, turns and extra turns, the Monarch, poison and commander damage, players out of the game, the players' reminders, validation, and formats (Standard, Commander).
@@ -26,5 +27,6 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
   - [`0001-use-c-and-lvgl.md`](adr/0001-use-c-and-lvgl.md)
   - [`0002-hardware-independent-core.md`](adr/0002-hardware-independent-core.md)
   - [`0003-generated-fonts-and-icons.md`](adr/0003-generated-fonts-and-icons.md)
+  - [`0004-own-board-layer.md`](adr/0004-own-board-layer.md)
 - **`operational/`**
-  - [`development-workflow.md`](operational/development-workflow.md): TDD, quality gates, building and running the simulator.
+  - [`development-workflow.md`](operational/development-workflow.md): TDD, quality gates, building and running the simulator, building and flashing the firmware.

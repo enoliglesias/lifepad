@@ -106,7 +106,7 @@ The ESP32-S3 has 2.4 GHz Wi-Fi (and Bluetooth LE, see 30).
 Each player with their own small screen, synced over ESP-NOW (radio between boards, no router) or Wi-Fi, with the big one as the table view. A different product, really; listed for completeness.
 
 ### 26. Sound (M)
-The board has a buzzer, switched by `BEE_EN` on the TCA9554 I/O expander (Waveshare wiki). Most likely an active buzzer: one fixed tone, no volume and no melodies, so sounds are on/off patterns (short, long, double, triple beeps). Check the Rev4.0 schematic. Each beep is two expander writes timed by an `lv_timer`, on the I2C bus shared with touch, so beeps stay short and rare. Haptics would need extra hardware.
+The board has a buzzer, switched by `BEE_EN` on the CH32V003 helper (EXIO6, Rev 4.0 schematic), through a transistor. Most likely an active buzzer (one fixed tone, no volume, no melodies), so sounds are on/off patterns (short, long, double, triple beeps). Each beep is two CH32 writes timed by an `lv_timer`, on the I2C bus shared with touch, so beeps stay short and rare. Haptics would need extra hardware.
 
 Where it helps, most useful first:
 1. **Timers**: a beep when a turn runs past a set time; for the round timer (17), warnings before the end of the round and at its end. The most useful one: it tells people what happens while nobody looks at the screen.
@@ -135,7 +135,7 @@ The board has a microSD slot. Everything that uses it is optional: with no card 
 - **Firmware update from the card**: drop the `.bin` on it and the device offers to update at boot.
 - **Development**: device screenshots with `lv_snapshot` (to compare the board with `design/mockups.html`) and logs of LVGL memory and frame times over long games.
 - Own pictures per player (avatars) at most; never card art (see the non-goals).
-- Board notes: the card's chip select is `SD_CS` on the TCA9554 expander (EXIO3), not a GPIO, so SPI mode needs that line driven by hand; try the vendor demo first. Card writes can take hundreds of ms, so they go to a separate task, like NVS saves.
+- Board notes: the slot is wired for 1-bit SDMMC (CLK GPIO2, CMD GPIO1, D0 GPIO4), sharing GPIO1/2 with the panel's init lines; its chip select is EXIO4 on the CH32V003. Try the vendor's SD example first. Card writes can take hundreds of ms, so they go to a separate task, like NVS saves.
 
 ### 30. Bluetooth LE remote for End turn (M)
 A cheap BLE button or presentation clicker on the table acts as **End turn** for the active player, so nobody reaches across the table to the pad; a long press could open the game menu. The ESP32-S3 has Bluetooth LE 5 only (no Classic, so no audio or old gamepads) and would act as a BLE HID host (NimBLE), paired from Settings.

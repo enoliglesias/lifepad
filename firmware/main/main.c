@@ -1,0 +1,75 @@
+/* Lifepad on the Waveshare ESP32-S3-Touch-LCD-4 Rev 4.0: brings the board up and runs the same screens as the
+ * simulator. */
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "board.h"
+#include "bootloader_random.h"
+#include "display.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_lvgl_port.h"
+#include "esp_random.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "lifepad/ui.h"
+#include "lvgl.h"
+
+static const char *TAG = "lifepad";
+
+/* The radio is off, so esp_random() draws real entropy only while the bootloader's source is enabled around it. */
+static uint32_t hardware_seed(void)
+{
+    bootloader_random_enable();
+    const uint32_t seed = esp_random();
+    bootloader_random_disable();
+    return seed;
+}
+
+/* Called holding the LVGL lock, right after the screens are built. */
+static void log_memory(void)
+{
+    lv_mem_monitor_t pool;
+    lv_mem_monitor(&pool);
+    ESP_LOGI(TAG, "LVGL pool: %u of %u bytes used, %u free, largest free block %u", (unsigned)(pool.total_size - pool.free_size),
+             (unsigned)pool.total_size, (unsigned)pool.free_size, (unsigned)pool.free_biggest_size);
+    ESP_LOGI(TAG, "Heap: %u bytes free in internal RAM, %u in PSRAM; main task stack: %u bytes never used",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+             (unsigned)uxTaskGetStackHighWaterMark(NULL));
+}
+
+void app_main(void)
+{
+    lp_board_t board;
+    esp_err_t err = lp_board_init(&board);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "The board did not start (%s); stopping", esp_err_to_name(err));
+        return;
+    }
+    err = lp_display_start(&board);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "LVGL did not start (%s); stopping", esp_err_to_name(err));
+        return;
+    }
+
+    static lp_game_t game;
+    static lp_settings_t settings;
+    static const lp_ui_platform_t platform = {
+        .set_backlight = lp_board_set_backlight,
+    };
+    lp_settings_defaults(&settings);
+    const uint32_t seed = hardware_seed();
+
+    if (!lvgl_port_lock(0)) {
+        ESP_LOGE(TAG, "Could not take the LVGL lock; stopping");
+        return;
+    }
+    const bool created = lp_ui_create(&game, &settings, &platform, seed);
+    if (created) {
+        log_memory();
+    }
+    lvgl_port_unlock();
+    if (!created) {
+        ESP_LOGE(TAG, "Could not build the UI");
+    }
+}
