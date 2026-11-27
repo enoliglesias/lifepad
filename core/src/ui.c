@@ -9,8 +9,9 @@
 #define SAVE_CHECK_MS 3000
 /* When only the statistics' clocks moved, saves wait this long, so a quiet table writes rarely. */
 #define CLOCK_SAVE_MS 30000u
-/* The boot screen stays at least this long, so it never just flashes. */
-#define BOOT_MIN_MS 1000u
+/* The boot screen stays at least this long, so the logo can be seen: on the board, building the screens alone
+ * takes about 1.3 s. */
+#define BOOT_MIN_MS 2500u
 #define MS_PER_SECOND 1000u
 #define SECONDS_PER_MINUTE 60u
 #define MINUTES_PER_HOUR 60u

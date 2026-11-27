@@ -42,7 +42,7 @@ Symbols shared between these files use the `lpui_` prefix (`lpui_state`, `lpui_b
 
 - Built and drawn first (`lv_refr_now`) by `lp_ui_create`, before the other screens and before the brightness is applied, so it shows while they are built and the backlight never lights an old frame: the 150 px logo (`lp_logo_150`) and the wordmark centered on `bg`, and "LIFE COUNTER · v" + `UI_VERSION` at the bottom (Bold 14, which has the "·" the built-in fonts lack, letter space 3, `text-2`). It takes no touches.
 - The wordmark is "Lifepad" in `lp_font_wordmark_46` (`text`), which holds only its letters.
-- The menu loads once the screens are built and at least `BOOT_MIN_MS` (1 s) after the boot screen showed, so it never just flashes; a one-shot LVGL timer waits out the rest.
+- The menu loads once the screens are built and at least `BOOT_MIN_MS` (2.5 s) after the boot screen showed, so it never just flashes; a one-shot LVGL timer waits out the rest.
 
 ## Logo
 
