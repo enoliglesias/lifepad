@@ -1,5 +1,8 @@
 #include "ui_internal.h"
 
+/* LVGL 9.2 keeps the hit test result (lv_hit_test_info_t) in a private header; chip_hit_test needs its fields. */
+#include "src/core/lv_obj_event_private.h"
+
 #define TABLE_SIZES (LP_MAX_PLAYERS - 1) /* 2, 3 and 4 players */
 #define PANEL_RADIUS 18
 #define DELTA_SHOW_MS 1500
@@ -19,8 +22,9 @@
 #define TAX_PULSE_MS 250
 /* The ring of a game not won yet, white at 60 % on the chip. */
 #define MATCH_RING_OPA 153
-/* Small enough that neighbouring chips (CHIP_GAP apart) never share a touch area. */
-#define CHIP_EXT_CLICK 3
+/* A chip answers this far above and below its 30 px, a 56 px band in all, so a fingertip that lands a little off
+ * it does not change life instead (see chip_hit_test). */
+#define CHIP_TOUCH_EXT 13
 #define CLOCK_TICK_MS 1000
 #define REMIND_H 40
 #define REMIND_MS 4000
@@ -767,6 +771,39 @@ static lv_obj_t *add_pill(lv_obj_t *parent, int32_t h, lv_opa_t opa)
     return pill;
 }
 
+/* LVGL extends a click area evenly on every side, so a chip's CHIP_TOUCH_EXT is trimmed here: sideways to half the
+ * gap to its neighbour, and between the two lines of a wrapped row to half the gap between them. Neighbours never
+ * share a touch then, whatever the row's layout. */
+static void chip_hit_test(lv_event_t *e)
+{
+    lv_hit_test_info_t *info = lv_event_get_hit_test_info(e);
+    const lv_obj_t *chip = lv_event_get_current_target(e);
+    lv_area_t own;
+    lv_area_t row;
+    lv_obj_get_coords(chip, &own);
+    lv_obj_get_coords(lv_obj_get_parent(chip), &row);
+    const int32_t half_gap = CHIP_GAP / 2;
+    const int32_t above = own.y1 > row.y1 ? half_gap : CHIP_TOUCH_EXT;
+    const int32_t below = own.y2 < row.y2 ? half_gap : CHIP_TOUCH_EXT;
+    const lv_point_t *point = info->point;
+    info->res = point->x >= own.x1 - half_gap && point->x <= own.x2 + half_gap && point->y >= own.y1 - above
+                && point->y <= own.y2 + below;
+}
+
+/* LVGL looks for a touched child only within its parent's area plus the parent's extra draw size: the row reports
+ * its chips' band, so touches above and below it still reach them. */
+static void on_chips_ext_draw(lv_event_t *e)
+{
+    lv_event_set_ext_draw_size(e, CHIP_TOUCH_EXT);
+}
+
+static void make_chip_clickable(lv_obj_t *chip)
+{
+    lv_obj_add_flag(chip, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_ADV_HITTEST);
+    lv_obj_set_ext_click_area(chip, CHIP_TOUCH_EXT);
+    lv_obj_add_event_cb(chip, chip_hit_test, LV_EVENT_HIT_TEST, NULL);
+}
+
 /* A half of the panel: a rounded rectangle whose seam child squares the corners at the split, so
  * the two halves meet in a straight line without the cost of clip_corner. */
 static lv_obj_t *add_zone(panel_t *p, lv_obj_t *panel, int32_t w, int32_t h, bool minus, zone_ctx_t *ctx)
@@ -944,14 +981,15 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     lv_obj_set_style_pad_row(chips, CHIP_GAP, 0);
     /* Lets the chips' touch areas reach past the row's own height. */
     lv_obj_add_flag(chips, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+    lv_obj_add_event_cb(chips, on_chips_ext_draw, LV_EVENT_REFR_EXT_DRAW_SIZE, NULL);
+    lv_obj_refresh_ext_draw_size(chips);
     lv_obj_align(chips, LV_ALIGN_BOTTOM_MID, 0, p->kind == KIND_TALL ? -14 : -12);
 
     /* Best of three: one circle per game to win, first in the row. */
     p->match_chip = add_pill(chips, CHIP_H, CHIP_OPA);
     lv_obj_set_style_pad_hor(p->match_chip, 10, 0);
     lv_obj_set_style_pad_column(p->match_chip, 5, 0);
-    lv_obj_add_flag(p->match_chip, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(p->match_chip, CHIP_EXT_CLICK);
+    make_chip_clickable(p->match_chip);
     lv_obj_add_event_cb(p->match_chip, on_match_chip, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
     for (uint8_t i = 0; i < LP_MATCH_WINS; i++) {
         p->match_dots[i] = lpui_match_dot(p->match_chip);
@@ -960,8 +998,7 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     p->tax_chip = add_pill(chips, CHIP_H, CHIP_OPA);
     lv_obj_set_style_pad_hor(p->tax_chip, 10, 0);
     lv_obj_set_style_pad_column(p->tax_chip, 5, 0);
-    lv_obj_add_flag(p->tax_chip, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(p->tax_chip, CHIP_EXT_CLICK);
+    make_chip_clickable(p->tax_chip);
     /* SHORT_CLICKED, not CLICKED: a hold opens the counters sheet and must not also add a cast. */
     lv_obj_add_event_cb(p->tax_chip, on_tax, LV_EVENT_SHORT_CLICKED, &s_seat_ctx[seat]);
     lv_obj_add_event_cb(p->tax_chip, on_chips, LV_EVENT_LONG_PRESSED, &s_seat_ctx[seat]);
@@ -971,8 +1008,7 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     p->poison_chip = add_pill(chips, CHIP_H, CHIP_OPA);
     lv_obj_set_style_pad_hor(p->poison_chip, 10, 0);
     lv_obj_set_style_pad_column(p->poison_chip, 6, 0);
-    lv_obj_add_flag(p->poison_chip, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(p->poison_chip, CHIP_EXT_CLICK);
+    make_chip_clickable(p->poison_chip);
     lv_obj_add_event_cb(p->poison_chip, on_chips, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
     lpui_image(p->poison_chip, &lp_icon_drop_14, UI_TEXT);
     p->poison_label = lpui_label(p->poison_chip, &lp_font_bold_14, UI_TEXT, "");
@@ -981,16 +1017,14 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
      * damage, so on a wrapped row it can start the bottom line beside it. */
     p->chip_crown = add_pill(chips, CHIP_H, CHIP_OPA);
     lv_obj_set_style_pad_hor(p->chip_crown, 9, 0);
-    lv_obj_add_flag(p->chip_crown, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(p->chip_crown, CHIP_EXT_CLICK);
+    make_chip_clickable(p->chip_crown);
     lv_obj_add_event_cb(p->chip_crown, on_crown, LV_EVENT_SHORT_CLICKED, NULL);
     lpui_image(p->chip_crown, &lp_icon_crown_16, UI_ACCENT);
 
     p->damage_chip = add_pill(chips, CHIP_H, CHIP_OPA);
     lv_obj_set_style_pad_hor(p->damage_chip, 10, 0);
     lv_obj_set_style_pad_column(p->damage_chip, 10, 0);
-    lv_obj_add_flag(p->damage_chip, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_ext_click_area(p->damage_chip, CHIP_EXT_CLICK);
+    make_chip_clickable(p->damage_chip);
     lv_obj_add_event_cb(p->damage_chip, on_chips, LV_EVENT_CLICKED, &s_seat_ctx[seat]);
     for (int i = 0; i < LP_MAX_PLAYERS - 1; i++) {
         lv_obj_t *pair = lpui_box(p->damage_chip, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
