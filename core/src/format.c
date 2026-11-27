@@ -1,5 +1,7 @@
 #include "lifepad/format.h"
 
+#include <stddef.h>
+
 typedef struct {
     int starting_life;
     uint8_t min_players;
