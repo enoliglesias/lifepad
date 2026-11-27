@@ -17,7 +17,7 @@
 /* Bump by hand whenever lp_save_t, lp_settings_t, lp_game_t, lp_stats_t, lp_history_t or lp_match_t change layout
  * (save.c fails to build until the expected size is updated): older blobs are then rejected, settings
  * included. */
-#define LP_SAVE_VERSION 11u
+#define LP_SAVE_VERSION 12u
 
 /* Stored as raw bytes (sizeof(lp_save_t)) and read back only by the same build. */
 typedef struct {

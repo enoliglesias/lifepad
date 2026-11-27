@@ -45,6 +45,13 @@ typedef enum {
     LP_CROWN_COUNT
 } lp_crown_t;
 
+/* The language of every screen. */
+typedef enum {
+    LP_LANGUAGE_ENGLISH,
+    LP_LANGUAGE_SPANISH,
+    LP_LANGUAGE_COUNT
+} lp_language_t;
+
 #define LP_BRIGHTNESS_MIN 10
 #define LP_BRIGHTNESS_MAX 100
 #define LP_SLEEP_OPTION_COUNT 4
@@ -64,6 +71,7 @@ typedef struct {
     lp_layout_t layout_two;   /* 2 players */
     lp_layout_t layout_multi; /* 3 or 4 players */
     lp_crown_t crown;
+    lp_language_t language;
     bool rules[LP_RULE_COUNT];
     uint8_t hold_step;        /* life change per repeat while a life zone is held */
     uint8_t brightness;       /* percent */
@@ -75,11 +83,11 @@ typedef struct {
     uint8_t seat_name[LP_MAX_PLAYERS]; /* slot in `names`, or LP_NO_NAME */
 } lp_settings_t;
 
-/* Fills `settings` with the defaults (the crown in the name pill). Does nothing if `settings` is NULL. */
+/* Fills `settings` with the defaults (Spanish, the crown in the name pill). Does nothing if `settings` is NULL. */
 void lp_settings_defaults(lp_settings_t *settings);
 
 /* Whether every field holds an allowed value: colors in range and different per seat, layouts,
- * crown placement, brightness in range, listed sleep and hold-step options, bools stored as 0 or 1, well-formed names,
+ * crown placement, language, brightness in range, listed sleep and hold-step options, bools stored as 0 or 1, well-formed names,
  * and seat names that point at different, non-empty slots. Use it on settings loaded from storage. False for NULL. */
 bool lp_settings_is_valid(const lp_settings_t *settings);
 
@@ -102,6 +110,9 @@ bool lp_settings_set_rule(lp_settings_t *settings, lp_rule_t rule, bool on);
 
 /* Sets where the Monarch's crown shows. Returns false (nothing changed) for an invalid placement. */
 bool lp_settings_set_crown(lp_settings_t *settings, lp_crown_t crown);
+
+/* Sets the language of every screen. Returns false (nothing changed) for an invalid language or NULL settings. */
+bool lp_settings_set_language(lp_settings_t *settings, lp_language_t language);
 
 /* Sets the brightness in percent. Returns false unless it is in LP_BRIGHTNESS_MIN..LP_BRIGHTNESS_MAX. */
 bool lp_settings_set_brightness(lp_settings_t *settings, uint8_t percent);

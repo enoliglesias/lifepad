@@ -31,6 +31,11 @@ static bool is_crown(lp_crown_t crown)
     return (unsigned)crown < (unsigned)LP_CROWN_COUNT;
 }
 
+static bool is_language(lp_language_t language)
+{
+    return (unsigned)language < (unsigned)LP_LANGUAGE_COUNT;
+}
+
 void lp_settings_defaults(lp_settings_t *settings)
 {
     if (settings == NULL) {
@@ -50,6 +55,8 @@ void lp_settings_defaults(lp_settings_t *settings)
             [LP_RULE_COMMANDER_TAX] = true,
         },
         .crown = LP_CROWN_NAME,
+        /* The playgroup the board was made for speaks Spanish; English is one tap away in Display. */
+        .language = LP_LANGUAGE_SPANISH,
         .hold_step = 5,
         .brightness = 70,
         .sleep_minutes = 15,
@@ -178,7 +185,7 @@ static bool seat_names_are_valid(const lp_settings_t *settings)
 bool lp_settings_is_valid(const lp_settings_t *settings)
 {
     if (settings == NULL || !is_layout(settings->layout_two) || !is_layout(settings->layout_multi) ||
-        !is_crown(settings->crown) || settings->brightness < LP_BRIGHTNESS_MIN ||
+        !is_crown(settings->crown) || !is_language(settings->language) || settings->brightness < LP_BRIGHTNESS_MIN ||
         settings->brightness > LP_BRIGHTNESS_MAX || !is_sleep_option(settings->sleep_minutes) || !is_hold_step_option(settings->hold_step) ||
         !bools_are_valid(settings)) {
         return false;
@@ -257,6 +264,15 @@ bool lp_settings_set_crown(lp_settings_t *settings, lp_crown_t crown)
         return false;
     }
     settings->crown = crown;
+    return true;
+}
+
+bool lp_settings_set_language(lp_settings_t *settings, lp_language_t language)
+{
+    if (settings == NULL || !is_language(language)) {
+        return false;
+    }
+    settings->language = language;
     return true;
 }
 

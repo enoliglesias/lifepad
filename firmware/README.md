@@ -67,7 +67,7 @@ See `knowledge/domain/persistence.md`.
   - That task owns one NVS handle, runs `nvs_set_blob` plus `nvs_commit`, and retries the latest blob on failure.
 - **Records.** The playgroup records are a second blob (`load_records` / `save_records`, about 3 KB) under their own key, written by the same task.
 - **Timing.** Optionally delay saves until `lv_display_get_inactive_time()` is at least 2 s (at most about 10 s), so writes fall between taps.
-- **Wear.** The game blob is 1476 bytes, about 47 NVS entries per write, so a page fills every 2 to 3 writes.
+- **Wear.** The game blob is 1480 bytes, about 47 NVS entries per write, so a page fills every 2 to 3 writes.
   - On 16 pages (100k erase cycles) that is about 4 M writes.
   - That lasts about 3,500 hours at one save every 3 s, and about 35,000 hours at one every 30 s.
 - **Versions.** A firmware update that bumps `LP_SAVE_VERSION` discards the saved names and settings along with the game. Before the first release, store settings and game under separate keys and migrate the settings.
