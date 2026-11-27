@@ -981,7 +981,7 @@ static void build_summary_sheet(void)
         lv_obj_set_flex_align(line, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_column(line, 6, 0);
         row->name = lpui_label(line, &lp_font_bold_16, UI_TEXT, "");
-        row->tag = lpui_label(line, &lv_font_montserrat_12, UI_TEXT_2, "");
+        row->tag = lpui_label(line, &lp_font_caption_12, UI_TEXT_2, "");
         lv_obj_set_style_bg_opa(row->tag, LV_OPA_COVER, 0);
         lv_obj_set_style_radius(row->tag, 6, 0);
         lv_obj_set_style_pad_hor(row->tag, 5, 0);

@@ -75,6 +75,7 @@ void lpui_theme_init(void)
     lp_font_bold_14.fallback = &lv_font_montserrat_14;
     lp_font_bold_16.fallback = &lv_font_montserrat_16;
     lp_font_bold_18.fallback = &lv_font_montserrat_18;
+    lp_font_caption_12.fallback = &lv_font_montserrat_12;
 
     init_button_style(UI_BTN_PRIMARY, UI_ACCENT, UI_ACCENT_PRESSED, UI_ON_ACCENT, 14);
     init_button_style(UI_BTN_SECONDARY, UI_SURFACE_2, UI_LINE, UI_TEXT, 14);
@@ -210,7 +211,7 @@ void lpui_set_flag(lv_obj_t *obj, lv_obj_flag_t flag, bool on)
 
 static lv_obj_t *eyebrow_label(lv_obj_t *parent, const char *text)
 {
-    lv_obj_t *label = lpui_label(parent, &lv_font_montserrat_12, UI_TEXT_2, text);
+    lv_obj_t *label = lpui_label(parent, &lp_font_caption_12, UI_TEXT_2, text);
     lv_obj_set_style_text_letter_space(label, 3, 0);
     return label;
 }

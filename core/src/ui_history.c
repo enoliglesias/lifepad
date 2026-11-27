@@ -320,7 +320,7 @@ static void build_history_row(history_row_t *row)
     lpui_fill(row->row, UI_SURFACE_2, LV_OPA_COVER, 12);
     lv_obj_set_style_outline_color(row->row, lv_color_hex(UI_ACCENT), 0);
     lv_obj_set_style_outline_pad(row->row, -2, 0);
-    row->turn = lpui_label(row->row, &lv_font_montserrat_12, UI_TEXT_2, "");
+    row->turn = lpui_label(row->row, &lp_font_caption_12, UI_TEXT_2, "");
     lv_obj_align(row->turn, LV_ALIGN_LEFT_MID, 12, 0);
     row->dot = add_dot(row->row, 10);
     lv_obj_align(row->dot, LV_ALIGN_LEFT_MID, 42, 0);

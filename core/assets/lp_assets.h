@@ -18,6 +18,8 @@ extern lv_font_t lp_font_value_28;
 extern lv_font_t lp_font_bold_14;
 extern lv_font_t lp_font_bold_16;
 extern lv_font_t lp_font_bold_18;
+/* Montserrat Medium 12 for captions, the built-in's weight with the Spanish letters; writable like the above. */
+extern lv_font_t lp_font_caption_12;
 
 /* A8 masks, colored with the image_recolor style. */
 extern const lv_image_dsc_t lp_icon_crown_14;

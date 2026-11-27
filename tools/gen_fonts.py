@@ -1,6 +1,6 @@
 """Generates lifepad's Montserrat fonts as LVGL 9 `lv_font_fmt_txt` C files in core/assets/.
 
-Usage: python tools/gen_fonts.py <dir containing Montserrat-Bold.ttf and Montserrat-ExtraBold.ttf>
+Usage: python tools/gen_fonts.py <dir containing Montserrat-Medium.ttf, Montserrat-Bold.ttf and Montserrat-ExtraBold.ttf>
 
 The TTFs come from Montserrat release v7.222 (github.com/JulietaUla/Montserrat, SIL OFL 1.1).
 Glyphs are rendered with Pillow into plain (uncompressed) 4 bpp bitmaps, packed continuously
@@ -17,6 +17,9 @@ OUT_DIR = ROOT / "core" / "assets"
 
 ASCII = "".join(chr(c) for c in range(0x20, 0x7F))
 TEXT_EXTRA = "·−Ñ"  # middle dot, minus sign, N with tilde (player names)
+# The screens are in English or Spanish: Spanish letters and marks for every text font.
+SPANISH = "áéíóúüñÁÉÍÓÚÜ¿¡"
+TEXT = ASCII + TEXT_EXTRA + SPANISH
 DIGITS = "-0123456789"
 # The boot screen's "Lifepad": only its letters.
 WORDMARK = "Lifepad"
@@ -26,12 +29,14 @@ FONTS = [
     ("lp_font_life_84", "Montserrat-ExtraBold.ttf", 84, DIGITS, True, False),
     ("lp_font_life_104", "Montserrat-ExtraBold.ttf", 104, DIGITS, True, False),
     ("lp_font_life_120", "Montserrat-ExtraBold.ttf", 120, DIGITS, True, False),
-    ("lp_font_title_34", "Montserrat-ExtraBold.ttf", 34, ASCII, False, False),
+    ("lp_font_title_34", "Montserrat-ExtraBold.ttf", 34, TEXT, False, False),
     ("lp_font_wordmark_46", "Montserrat-ExtraBold.ttf", 46, WORDMARK, False, False),
-    ("lp_font_value_28", "Montserrat-ExtraBold.ttf", 28, ASCII + TEXT_EXTRA, False, True),
-    ("lp_font_bold_14", "Montserrat-Bold.ttf", 14, ASCII + TEXT_EXTRA, False, True),
-    ("lp_font_bold_16", "Montserrat-Bold.ttf", 16, ASCII + TEXT_EXTRA, False, True),
-    ("lp_font_bold_18", "Montserrat-Bold.ttf", 18, ASCII + TEXT_EXTRA, False, True),
+    ("lp_font_value_28", "Montserrat-ExtraBold.ttf", 28, TEXT, False, True),
+    ("lp_font_bold_14", "Montserrat-Bold.ttf", 14, TEXT, False, True),
+    ("lp_font_bold_16", "Montserrat-Bold.ttf", 16, TEXT, False, True),
+    ("lp_font_bold_18", "Montserrat-Bold.ttf", 18, TEXT, False, True),
+    # Captions, in the weight of LVGL's built-in Montserrat, which has no letters beyond ASCII.
+    ("lp_font_caption_12", "Montserrat-Medium.ttf", 12, TEXT, False, True),
 ]
 
 

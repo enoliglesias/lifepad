@@ -36,7 +36,7 @@ Install ESP-IDF v5.5.6 with Espressif's offline installer, open its "ESP-IDF 5.5
 After changing `sdkconfig.defaults`, delete `firmware/sdkconfig` (or run `idf.py fullclean`) so the new defaults apply; `idf.py menuconfig` changes only the local `sdkconfig`.
 
 ## Regenerating fonts and icons
-`python tools/gen_fonts.py <dir with Montserrat-Bold.ttf and Montserrat-ExtraBold.ttf>` and `python tools/gen_icons.py` rewrite `core/assets/`. They need Python 3 with Pillow; the TTFs come from Montserrat release v7.222. Commit the regenerated C files.
+`python tools/gen_fonts.py <dir with Montserrat-Medium.ttf, Montserrat-Bold.ttf and Montserrat-ExtraBold.ttf>` and `python tools/gen_icons.py` rewrite `core/assets/`. They need Python 3 with Pillow; the TTFs come from Montserrat release v7.222. Commit the regenerated C files.
 
 ## Gotchas
 - The simulator runs with the LVGL pool planned for the board (`LV_MEM_SIZE` in `sim/lv_conf.h`: 1 MB in a 32-bit build, 1.6 MB in a 64-bit one) and renders in partial mode like the board, so a feature that runs out of LVGL memory fails on the PC first: usually a black window or missing objects, with no error. The SDL driver allocates its draw buffers outside the pool. A 32-bit build (an x86 developer prompt, `vcvarsamd64_x86.bat`) gives the board's numbers.

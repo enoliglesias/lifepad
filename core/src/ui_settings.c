@@ -145,7 +145,7 @@ static void add_switch_row(lv_obj_t *screen, int32_t y, toggle_t toggle, const c
     lv_obj_t *name = lpui_label(row, &lp_font_bold_16, UI_TEXT, title);
     if (sub != NULL) {
         lv_obj_set_pos(name, 16, 9);
-        lv_obj_t *detail = lpui_label(row, &lv_font_montserrat_12, UI_TEXT_2, sub);
+        lv_obj_t *detail = lpui_label(row, &lp_font_caption_12, UI_TEXT_2, sub);
         lv_obj_set_pos(detail, 16, 32);
     } else {
         lv_obj_align(name, LV_ALIGN_LEFT_MID, 16, 0);
@@ -261,7 +261,7 @@ static void build_players(lv_obj_t *screen)
         lv_obj_set_pos(swatch, 40 + (c % 4) * 102, 286 + (c / 4) * 68);
         lv_obj_set_style_bg_color(swatch, lpui_palette_color((lp_color_t)c), 0);
         style_selectable(swatch);
-        lpui_button_text(swatch, &lv_font_montserrat_12, lpui_palette_name((lp_color_t)c));
+        lpui_button_text(swatch, &lp_font_caption_12, lpui_palette_name((lp_color_t)c));
         s_swatch_checks[c] = lpui_label(swatch, &lv_font_montserrat_16, UI_TEXT, LV_SYMBOL_OK);
         lv_obj_align(s_swatch_checks[c], LV_ALIGN_TOP_RIGHT, -8, 4);
         s_swatches[c] = swatch;
@@ -457,7 +457,7 @@ static void build_keyboard(lv_obj_t *screen)
     lv_obj_t *cursor = lpui_box(field, 2, 26);
     lpui_fill(cursor, UI_ACCENT, LV_OPA_COVER, 1);
 
-    s_letters_left = lpui_label(screen, &lv_font_montserrat_12, UI_TEXT_2, "");
+    s_letters_left = lpui_label(screen, &lp_font_caption_12, UI_TEXT_2, "");
     lv_obj_set_pos(s_letters_left, 40, 166);
 
     lv_obj_t *keys = lv_buttonmatrix_create(screen);

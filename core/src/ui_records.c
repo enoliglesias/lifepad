@@ -265,7 +265,7 @@ static void add_tiles(lv_obj_t *screen, lv_obj_t *values[3], const char *const c
         lv_obj_set_pos(tile, CONTENT_X + i * (TILE_W + TILE_GAP), TILE_Y);
         values[i] = lpui_label(tile, &lp_font_value_28, UI_TEXT, "");
         lv_obj_align(values[i], LV_ALIGN_CENTER, 0, -9);
-        lv_obj_t *caption = lpui_label(tile, &lv_font_montserrat_12, UI_TEXT_2, captions[i]);
+        lv_obj_t *caption = lpui_label(tile, &lp_font_caption_12, UI_TEXT_2, captions[i]);
         lv_obj_align(caption, LV_ALIGN_CENTER, 0, 20);
     }
 }

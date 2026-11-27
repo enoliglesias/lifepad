@@ -474,7 +474,7 @@ void lpui_coin_create(lv_obj_t *parent, int32_t top, uint8_t instance)
     lv_obj_align(c->text, LV_ALIGN_TOP_MID, 0, 142);
     show_face(c, true);
 
-    lv_obj_t *hint = lpui_label(parent, &lv_font_montserrat_12, UI_TEXT_2, "TAP TO FLIP");
+    lv_obj_t *hint = lpui_label(parent, &lp_font_caption_12, UI_TEXT_2, "TAP TO FLIP");
     lv_obj_set_style_text_letter_space(hint, 2, 0);
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, top + COIN_H + 10);
 

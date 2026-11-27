@@ -936,7 +936,7 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     lv_obj_set_width(p->out_reason, w - 32);
     lv_obj_set_style_text_align(p->out_reason, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(p->out_reason, LV_LABEL_LONG_WRAP);
-    p->out_hint = lpui_label(p->out, &lv_font_montserrat_12, UI_TEXT_2, "");
+    p->out_hint = lpui_label(p->out, &lp_font_caption_12, UI_TEXT_2, "");
     lv_obj_set_style_margin_top(p->out_hint, 6, 0);
 
     /* Before the name pill, so the pill is on top where their touch areas meet. Wide halves keep their
@@ -1002,7 +1002,7 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     /* SHORT_CLICKED, not CLICKED: a hold opens the counters sheet and must not also add a cast. */
     lv_obj_add_event_cb(p->tax_chip, on_tax, LV_EVENT_SHORT_CLICKED, &s_seat_ctx[seat]);
     lv_obj_add_event_cb(p->tax_chip, on_chips, LV_EVENT_LONG_PRESSED, &s_seat_ctx[seat]);
-    lpui_label(p->tax_chip, &lv_font_montserrat_12, UI_TEXT, "TAX");
+    lpui_label(p->tax_chip, &lp_font_caption_12, UI_TEXT, "TAX");
     p->tax_label = lpui_label(p->tax_chip, &lp_font_bold_14, UI_TEXT, "");
 
     p->poison_chip = add_pill(chips, CHIP_H, CHIP_OPA);
@@ -1087,7 +1087,7 @@ static void build_table(table_t *t, uint8_t players, lp_layout_t layout)
     lv_obj_set_flex_flow(hub, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(hub, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_add_event_cb(hub, on_hub, LV_EVENT_CLICKED, NULL);
-    t->hub_caption = lpui_label(hub, &lv_font_montserrat_12, UI_TEXT_2, "TURN");
+    t->hub_caption = lpui_label(hub, &lp_font_caption_12, UI_TEXT_2, "TURN");
     lv_obj_set_style_text_letter_space(t->hub_caption, 1, 0);
     t->hub_value = lpui_label(hub, &lp_font_value_28, UI_TEXT, "");
     t->hub_clock = lpui_label(hub, &lp_font_bold_14, UI_ACCENT, "");

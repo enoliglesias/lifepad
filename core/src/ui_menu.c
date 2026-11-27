@@ -99,7 +99,7 @@ static void add_hints(lv_obj_t *page, uint8_t index)
     static char texts[PAGE_COUNT][2][24];
     if (index > 0) {
         lv_snprintf(texts[index][0], sizeof texts[index][0], LV_SYMBOL_UP " %s", k_page_names[index - 1]);
-        lv_obj_t *up = lpui_label(page, &lv_font_montserrat_12, UI_TEXT_2, texts[index][0]);
+        lv_obj_t *up = lpui_label(page, &lp_font_caption_12, UI_TEXT_2, texts[index][0]);
         lv_obj_align(up, LV_ALIGN_TOP_MID, 0, 10);
         lv_obj_add_flag(up, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_ext_click_area(up, 16);
@@ -107,7 +107,7 @@ static void add_hints(lv_obj_t *page, uint8_t index)
     }
     if (index < PAGE_COUNT - 1) {
         lv_snprintf(texts[index][1], sizeof texts[index][1], "%s " LV_SYMBOL_DOWN, k_page_names[index + 1]);
-        lv_obj_t *down = lpui_label(page, &lv_font_montserrat_12, UI_TEXT_2, texts[index][1]);
+        lv_obj_t *down = lpui_label(page, &lp_font_caption_12, UI_TEXT_2, texts[index][1]);
         lv_obj_align(down, LV_ALIGN_BOTTOM_MID, 0, -10);
         lv_obj_add_flag(down, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_ext_click_area(down, 16);
@@ -282,7 +282,7 @@ static void build_play(lv_obj_t *page)
     lv_obj_set_pos(s_match_card, MATCH_CARD_X, 248);
     lv_obj_t *match_title = lpui_label(s_match_card, &lp_font_bold_16, UI_TEXT, "Best of 3");
     lv_obj_set_pos(match_title, 12, 11);
-    lv_obj_t *match_sub = lpui_label(s_match_card, &lv_font_montserrat_12, UI_TEXT_2, "Match play");
+    lv_obj_t *match_sub = lpui_label(s_match_card, &lp_font_caption_12, UI_TEXT_2, "Match play");
     lv_obj_set_pos(match_sub, 12, 33);
     s_match_switch = lpui_switch(s_match_card, false);
     lv_obj_align(s_match_switch, LV_ALIGN_RIGHT_MID, -10, 0);
@@ -369,7 +369,7 @@ static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_scree
     lv_obj_set_pos(row, 40, y);
     lv_obj_t *name = lpui_label(row, &lp_font_bold_16, UI_TEXT, title);
     lv_obj_set_pos(name, 16, 10);
-    lv_obj_t *detail = lpui_label(row, &lv_font_montserrat_12, UI_TEXT_2, sub);
+    lv_obj_t *detail = lpui_label(row, &lp_font_caption_12, UI_TEXT_2, sub);
     lv_obj_set_pos(detail, 16, 33);
     lv_obj_t *chevron = lpui_label(row, &lv_font_montserrat_16, UI_TEXT_2, LV_SYMBOL_RIGHT);
     lv_obj_align(chevron, LV_ALIGN_RIGHT_MID, -16, 0);
