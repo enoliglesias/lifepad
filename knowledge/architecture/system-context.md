@@ -24,13 +24,13 @@ The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a 
 
 ## Repository layout
 
-- `core/include/lifepad/`: public headers `game.h`, `format.h`, `settings.h`, `dice.h`, `stats.h`, `history.h`, `match.h`, `save.h`, `battery.h`, `records.h`, `ui.h` (also `LP_SCREEN_W` / `LP_SCREEN_H`, 480x480).
-- `core/src/`: logic in `game.c`, `format.c`, `settings.c`, `dice.c`, `stats.c`, `history.c`, `match.c`, `save.c`, `battery.c`, `records.c`; screens in `ui*.c` (see [screens](screens.md)).
+- `core/include/lifepad/`: public headers `game.h`, `format.h`, `settings.h`, `dice.h`, `stats.h`, `history.h`, `match.h`, `save.h`, `battery.h`, `records.h`, `text.h`, `ui.h` (also `LP_SCREEN_W` / `LP_SCREEN_H`, 480x480).
+- `core/src/`: logic in `game.c`, `format.c`, `settings.c`, `dice.c`, `stats.c`, `history.c`, `match.c`, `save.c`, `battery.c`, `records.c`, `text.c`; screens in `ui*.c` (see [screens](screens.md)).
 - `core/lv_conf_common.h`: the LVGL options shared by the simulator and the firmware.
 - `core/assets/`: generated fonts and icons (`lp_assets.h`; the coin's mana symbols come from the Mana font, see [ADR 0003](../adr/0003-generated-fonts-and-icons.md)) and the license `OFL.txt` with the copyright lines of Montserrat and the Mana font.
 - `tools/`: `gen_fonts.py` and `gen_icons.py`, which regenerate `core/assets/` ([ADR 0003](../adr/0003-generated-fonts-and-icons.md)).
 - `design/mockups.html`: screen sketches and the user guide.
-- `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, `test_stats.c`, `test_history.c`, `test_match.c`, `test_save.c`, `test_battery.c`, `test_records.c`, CTest tests named `game`, `format`, `settings`, `dice`, `stats`, `history`, `match`, `save`, `battery`, `records`.
+- `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, `test_stats.c`, `test_history.c`, `test_match.c`, `test_save.c`, `test_battery.c`, `test_records.c`, `test_text.c`, CTest tests named `game`, `format`, `settings`, `dice`, `stats`, `history`, `match`, `save`, `battery`, `records`, `text`.
 - `sim/`: `main.c`, `lv_conf.h`, `CMakeLists.txt` (the top-level CMake project of the simulator build).
 - `firmware/`: the ESP-IDF project (`CMakeLists.txt`, `sdkconfig.defaults`, `partitions.csv`, `dependencies.lock`, `main/`, `components/lifepad/`); see [firmware](firmware.md).
 - `scripts/sim.ps1`: configure, build, test and launch the simulator from any PowerShell.
@@ -46,7 +46,7 @@ The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a 
 
 ## Build targets and tests
 
-- `lifepad_core` and `lifepad_ui` (static libraries; `lifepad_ui` also compiles `core/assets/`), `lifepad_sim` (executable), `test_game`, `test_format`, `test_settings`, `test_dice`, `test_stats`, `test_history`, `test_match`, `test_save`, `test_battery`, `test_records` (executables).
+- `lifepad_core` and `lifepad_ui` (static libraries; `lifepad_ui` also compiles `core/assets/`), `lifepad_sim` (executable), `test_game`, `test_format`, `test_settings`, `test_dice`, `test_stats`, `test_history`, `test_match`, `test_save`, `test_battery`, `test_records`, `test_text` (executables).
 - The firmware app (`idf.py build`), with the `lifepad` component built from `core/`.
 - The project's own targets build with warnings as errors (`/W4 /WX` on MSVC, `-Wall -Wextra -Werror` elsewhere, the firmware's `main` and `lifepad` components included). LVGL, SDL2 and the ESP-IDF components are not held to that.
-- Tests cover the logic modules (game, formats, settings, dice, stats, history, match, save, battery, records) only; the UI is checked by running the simulator.
+- Tests cover the logic modules (game, formats, settings, dice, stats, history, match, save, battery, records) and the text table only; the UI is checked by running the simulator.

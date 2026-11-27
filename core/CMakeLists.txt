@@ -1,18 +1,19 @@
-# Warnings are errors for the project's own targets only; LVGL and SDL2 keep their own flags.
+# Warnings are errors for the project's own targets only; LVGL and SDL2 keep their own flags. The sources are UTF-8
+# (the Spanish texts), which MSVC only assumes with /utf-8.
 function(lifepad_warnings target)
     if(MSVC)
-        target_compile_options(${target} PRIVATE /W4 /WX)
+        target_compile_options(${target} PRIVATE /W4 /WX /utf-8)
     else()
         target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
     endif()
 endfunction()
 
 # Pure game logic: no LVGL, so it is unit-testable on the host.
-add_library(lifepad_core STATIC src/game.c src/format.c src/settings.c src/dice.c src/stats.c src/history.c src/match.c src/save.c src/battery.c src/records.c)
+add_library(lifepad_core STATIC src/game.c src/format.c src/settings.c src/dice.c src/stats.c src/history.c src/match.c src/save.c src/battery.c src/records.c src/text.c)
 target_include_directories(lifepad_core PUBLIC include)
 lifepad_warnings(lifepad_core)
 
-foreach(module game format settings dice stats history match save battery records)
+foreach(module game format settings dice stats history match save battery records text)
     add_executable(test_${module} tests/test_${module}.c)
     target_link_libraries(test_${module} PRIVATE lifepad_core)
     lifepad_warnings(test_${module})

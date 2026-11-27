@@ -22,6 +22,7 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
   - [`records.md`](domain/records.md): `lp_records_t`: the playgroup's records per saved name, what counts, Delete last game and their own save blob.
   - [`persistence.md`](domain/persistence.md): the save blobs (game and records), their validation, and when the UI loads and saves them.
   - [`randomness.md`](domain/randomness.md): the seeded generator, dice and coin.
+  - [`text.md`](domain/text.md): the text table in English and Spanish, `lp_text`, `lp_text_find`, formats and plurals.
   - [`battery.md`](domain/battery.md): `lp_battery_t`: the battery reading from the host and what the screens show (hidden, normal, charging, low).
 - **`adr/`**
   - [`0001-use-c-and-lvgl.md`](adr/0001-use-c-and-lvgl.md)
