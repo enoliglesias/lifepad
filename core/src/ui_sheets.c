@@ -152,6 +152,11 @@ static void set_restart_armed(bool armed)
     }
 }
 
+bool lpui_sheets_open(void)
+{
+    return s_scrim != NULL && !lv_obj_has_flag(s_scrim, LV_OBJ_FLAG_HIDDEN);
+}
+
 void lpui_sheets_close(void)
 {
     lv_obj_add_flag(s_scrim, LV_OBJ_FLAG_HIDDEN);

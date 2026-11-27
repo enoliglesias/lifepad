@@ -175,8 +175,10 @@ static int s_tally[LP_MAX_PLAYERS];
  * change, a swap, an applied reminder or a group action must not take later taps into that entry. */
 static bool s_burst[LP_MAX_PLAYERS];
 static lv_timer_t *s_tally_timer[LP_MAX_PLAYERS];
-static lv_timer_t *s_repeat_timer;
-static const zone_ctx_t *s_repeat_zone;
+/* One hold repeat per seat, so several players can hold their panels at once on a multi-touch screen. */
+static lv_timer_t *s_repeat_timer[LP_MAX_PLAYERS];
+/* The sign of the half repeating at each seat, 0 while none is. */
+static int8_t s_repeat_sign[LP_MAX_PLAYERS];
 
 static bool s_picking;
 
@@ -205,6 +207,12 @@ static bool ended(void)
     return lpui_state.stats->ended;
 }
 
+static void stop_repeat(uint8_t seat)
+{
+    lv_timer_pause(s_repeat_timer[seat]);
+    s_repeat_sign[seat] = 0;
+}
+
 /* Shows or hides the "OUT" scrim; a player who just went out also stops a hold in progress on their
  * panel, since the scrim now covers the half being held. */
 static void refresh_out(uint8_t seat)
@@ -218,10 +226,7 @@ static void refresh_out(uint8_t seat)
     if (!out) {
         return;
     }
-    if (s_repeat_zone != NULL && s_repeat_zone->seat == seat) {
-        lv_timer_pause(s_repeat_timer);
-        s_repeat_zone = NULL;
-    }
+    stop_repeat(seat);
     char reason[OUT_REASON_SIZE];
     uint8_t source = 0;
     const lp_out_reason_t why = lp_game_out_reason(game(), seat, &source);
@@ -323,11 +328,17 @@ static void on_tally_timeout(lv_timer_t *timer)
     show_life(seat);
 }
 
+/* With several fingers on the screen, another player can leave the table or open a sheet while this one still holds:
+ * the hold then ends, since nobody sees the life it would change. */
 static void on_repeat(lv_timer_t *timer)
 {
-    (void)timer;
-    if (s_repeat_zone != NULL) {
-        change_life(s_repeat_zone->seat, s_repeat_zone->sign * hold_step());
+    const uint8_t seat = *(const uint8_t *)lv_timer_get_user_data(timer);
+    if (!lpui_table_is_screen(lv_screen_active()) || lpui_sheets_open()) {
+        stop_repeat(seat);
+        return;
+    }
+    if (s_repeat_sign[seat] != 0) {
+        change_life(seat, s_repeat_sign[seat] * hold_step());
     }
 }
 
@@ -346,17 +357,19 @@ static void on_zone(lv_event_t *e)
         change_life(zone->seat, zone->sign);
         break;
     case LV_EVENT_LONG_PRESSED:
-        s_repeat_zone = zone;
-        lv_timer_reset(s_repeat_timer);
-        lv_timer_resume(s_repeat_timer);
+        s_repeat_sign[zone->seat] = zone->sign;
+        lv_timer_reset(s_repeat_timer[zone->seat]);
+        lv_timer_resume(s_repeat_timer[zone->seat]);
         /* After arming: if this change puts the player out, refresh_out stops the repeat. */
         change_life(zone->seat, zone->sign * hold_step());
         break;
     case LV_EVENT_RELEASED:
     case LV_EVENT_PRESS_LOST:
         lv_obj_remove_state(seam, LV_STATE_PRESSED);
-        lv_timer_pause(s_repeat_timer);
-        s_repeat_zone = NULL;
+        /* The other half of the same panel may be the one held. */
+        if (s_repeat_sign[zone->seat] == zone->sign) {
+            stop_repeat(zone->seat);
+        }
         break;
     default:
         break;
@@ -1275,9 +1288,8 @@ void lpui_table_reset_tallies(void)
         s_tally[seat] = 0;
         s_burst[seat] = false;
         lv_timer_pause(s_tally_timer[seat]);
+        stop_repeat(seat);
     }
-    lv_timer_pause(s_repeat_timer);
-    s_repeat_zone = NULL;
     hide_reminders();
     lpui_table_refresh();
 }
@@ -1369,9 +1381,9 @@ void lpui_tables_create(void)
         s_zone_ctx[seat][1] = (zone_ctx_t){.seat = seat, .sign = 1};
         s_tally_timer[seat] = lv_timer_create(on_tally_timeout, DELTA_SHOW_MS, &s_seat_ctx[seat]);
         lv_timer_pause(s_tally_timer[seat]);
+        s_repeat_timer[seat] = lv_timer_create(on_repeat, REPEAT_MS, &s_seat_ctx[seat]);
+        lv_timer_pause(s_repeat_timer[seat]);
     }
-    s_repeat_timer = lv_timer_create(on_repeat, REPEAT_MS, NULL);
-    lv_timer_pause(s_repeat_timer);
     lv_timer_create(on_clock_tick, CLOCK_TICK_MS, NULL);
     s_remind_timer = lv_timer_create(on_remind_timeout, REMIND_MS, NULL);
     lv_timer_pause(s_remind_timer);

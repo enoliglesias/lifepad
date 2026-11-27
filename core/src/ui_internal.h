@@ -171,6 +171,8 @@ void lpui_sheets_end_game(uint8_t winner);
 void lpui_sheets_check_decided(void);
 void lpui_sheets_reset_game(void);
 void lpui_sheets_close(void);
+/* Whether a sheet (or the winner card) is shown over the table. */
+bool lpui_sheets_open(void);
 /* A hidden square sheet on the top layer, centered and rotatable; lpui_sheets_close hides it too. */
 lv_obj_t *lpui_sheet_add(int32_t size);
 /* Closes every sheet, then shows the scrim and `sheet`; `locked` keeps the scrim from closing it. */
