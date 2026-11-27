@@ -1,8 +1,9 @@
-/* Minimal LVGL config for the desktop simulator; anything unset falls back to LVGL's defaults. */
+/* LVGL config for the desktop simulator: the options shared with the firmware plus the SDL driver. Anything unset
+ * falls back to LVGL's defaults. */
 #ifndef LV_CONF_H
 #define LV_CONF_H
 
-#define LV_COLOR_DEPTH 16
+#include "../core/lv_conf_common.h"
 
 /* LVGL's own pool, as planned for the board: every screen (built at startup) plus the layers of rotated and
  * scaled objects, drawn in strips. Measured on a 32-bit build: about 440 KB after startup and 660 KB at the
@@ -14,16 +15,6 @@
 #else
 #define LV_MEM_SIZE (1024 * 1024)
 #endif
-
-/* The UI draws about ten different corner radii; the default cache holds 4. */
-#define LV_DRAW_SW_CIRCLE_CACHE_SIZE 12
-
-/* Built-in sizes used for captions, LV_SYMBOL_* glyphs and as fallbacks of the generated fonts. */
-#define LV_FONT_MONTSERRAT_12 1
-#define LV_FONT_MONTSERRAT_14 1
-#define LV_FONT_MONTSERRAT_16 1
-#define LV_FONT_MONTSERRAT_18 1
-#define LV_FONT_MONTSERRAT_28 1
 
 #define LV_USE_SDL 1
 /* Partial rendering in small strips (the driver's 32 KB buffers), like the board's 480x40 strips: it bounds the
