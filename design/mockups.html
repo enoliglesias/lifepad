@@ -31,6 +31,11 @@ code { font-size: 13px; background: var(--surface-2); padding: 1px 5px; border-r
 figure { margin: 0; width: 480px; max-width: 100%; }
 figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .screen { width: 480px; height: 480px; position: relative; overflow: hidden; background: var(--bg); box-shadow: 0 0 0 1px #262a31; user-select: none; -webkit-user-select: none; }
+.lang { position: fixed; top: 12px; right: 16px; z-index: 10; display: flex; gap: 4px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px 4px 4px 10px; font-size: 13px; color: var(--text-2); }
+.lang button { font: inherit; font-weight: 700; color: var(--text); background: transparent; border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.lang button.on { background: var(--accent); color: var(--on-accent); }
+.lang .count:not(:empty) { padding: 0 6px; color: #ff6b6b; }
+.screen .overflow { outline: 1px dashed #ff4d4d; outline-offset: -1px; }
 .live { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--on-accent); background: var(--accent); border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: 2px; }
 
 /* ---------- Player panels ---------- */
@@ -169,6 +174,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .rowi.compact { min-height: 58px; }
 .rowi .sub { font-size: 12px; font-weight: 600; color: var(--text-2); display: block; }
 .rowi .grow { flex: 1; }
+.rowi.lang-row .seg { width: 220px; }
 .chev { color: var(--text-2); font-size: 22px; }
 /* Records */
 .rec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -376,7 +382,9 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 <header>
   <h1>Lifepad: screens and interaction guide</h1>
   <p>Every screen is 1:1 with the 480x480 display. Colors, shapes and type follow the <code>ui-design</code> skill. Screens marked <span class="live">LIVE</span> work: tap the halves of a panel, end turns, open the game menu, roll dice, flip the coin. This page is both the design reference and the user documentation, so it is updated with every screen change.</p>
+  <p>The switch at the top right shows the screens in English or Spanish, a sketch of a future language setting (captions and this guide stay in English). In Spanish, text that does not fit its box is outlined in red.</p>
 </header>
+<div class="lang" id="lang">Screens <button data-lang="en" class="on">English</button><button data-lang="es">Espa&ntilde;ol</button><span class="count"></span></div>
 
 <section class="doc">
   <h2>How to play with Lifepad</h2>
@@ -1911,15 +1919,23 @@ const tableScreen = el(sub('Table', `
 tableScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
 tableScreen.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('div').forEach(d => d.onclick = () => seg.querySelectorAll('div').forEach(x => x.classList.toggle('sel', x === d))));
 figure('settings-row', 'Table', ['How the table behaves while you play. The hold step applies to every half; a single tap is always 1.', 'Monarch crown: where the Monarch\'s crown shows (see "Monarch crown placements").'], tableScreen, true);
-figure('settings-row', 'Display', ['The whole row toggles. Sleep turns the backlight off; the first touch after it only wakes the screen.'], sub('Display', `
+const displayScreen = el(sub('Display', `
   <div class="label">Brightness</div>
   <div class="slider"><div class="track"><div class="fill" style="width:70%"></div><div class="knob" style="left:70%"></div></div></div>
   <div class="label">Sleep after</div>
   <div class="seg"><div>Never</div><div>5 min</div><div class="sel">15 min</div><div>30 min</div></div>
   <div class="rows">
-    <div class="rowi"><span class="grow">Dim when idle<span class="sub">After 1 min without touches</span></span><span class="toggle on"></span></div>
-    <div class="rowi"><span class="grow">Stay awake during a game</span><span class="toggle"></span></div>
+    <div class="rowi compact"><span class="grow">Dim when idle<span class="sub">After 1 min without touches</span></span><span class="toggle on"></span></div>
+    <div class="rowi compact"><span class="grow">Stay awake during a game</span><span class="toggle"></span></div>
+    <div class="rowi compact lang-row"><span class="grow">Language</span><div class="seg"><div data-lang="en" class="sel">English</div><div data-lang="es">Espa&ntilde;ol</div></div></div>
   </div>`));
+/* Three rows under the brightness and sleep controls: the screen packs a little tighter to keep a 24 px margin below. */
+displayScreen.style.gap = '10px';
+/* The language row drives the page's screen language, as the setting will on the board: every screen changes at once. */
+const syncLangRow = () => displayScreen.querySelectorAll('.lang-row [data-lang]').forEach(d => d.classList.toggle('sel', d.dataset.lang === screenLang));
+displayScreen.querySelectorAll('.lang-row [data-lang]').forEach(d => d.onclick = () => setScreenLang(d.dataset.lang));
+figure('settings-row', 'Display', ['The whole row toggles. Sleep turns the backlight off; the first touch after it only wakes the screen.',
+  'Language: every screen changes at once, and the choice is saved with the other settings. A new board, or settings back to their defaults, starts in Spanish. Each language is named in itself, so it can be found whichever one is showing.'], displayScreen, true);
 const rulesScreen = el(sub('Game rules', `
   <div class="rows">
     <div class="rowi compact"><span class="grow">Poison counters<span class="sub">Off by default</span></span><span class="toggle"></span></div>
@@ -2078,6 +2094,230 @@ document.addEventListener('click', e => {
 const uiTokens = [['bg', '#0c0d10'], ['surface', '#17191e'], ['surface-2', '#22252c'], ['line', '#30343d'], ['text', '#f4f6f8'], ['text-2', '#a5adb9'], ['accent', '#f0b94d'], ['danger', '#ec7a70'], ['gain', '#4ade80'], ['loss', '#f87171']];
 document.getElementById('ui-tokens').innerHTML = uiTokens.map(([n, c]) => `<div class="token"><div style="background:${c};color:${['text', 'text-2', 'accent', 'gain', 'loss', 'danger'].includes(n) ? '#111' : '#fff'}">Aa</div><p><b>${n}</b><br>${c}</p></div>`).join('');
 document.getElementById('player-tokens').innerHTML = palette.map(([n, c]) => `<div class="token"><div style="background:${c}">40</div><p><b>${n}</b><br>${c}</p></div>`).join('');
+
+/* ================= Screen language (sketch) =================
+ * Spanish for the text inside the screens only, applied over the rendered page so the sketches themselves stay as they
+ * are: exact strings first, then patterns for the ones with numbers and names. Text that overflows its box is outlined. */
+const ES = new Map(Object.entries({
+  'Play': 'Jugar', 'Format': 'Formato', 'Players': 'Jugadores', 'Best of 3': 'Duelo', 'Match play': 'Al mejor de 3',
+  'Start game': 'Empezar partida', 'Dice': 'Dados', 'Roll': 'Tirar', 'Coin': 'Moneda', 'HEADS': 'CARA', 'TAILS': 'CRUZ',
+  'TAP TO FLIP': 'TOCA PARA LANZAR', 'Layout': 'Disposición', 'Face to face': 'Enfrente',
+  'Across the table': 'Uno a cada lado', 'Same side': 'Juntos', 'Side by side': 'Del mismo lado',
+  'Around': 'Alrededor', 'Top row flipped': 'Arriba girados', 'All upright': 'Todos derechos', 'Records': 'Récords',
+  'Settings': 'Ajustes', 'Names and colors per seat': 'Nombres y colores por asiento', 'Table': 'Mesa',
+  'Hold step 5, turn counter on, timer off': 'Paso al mantener 5, turnos sí, reloj no', 'Game rules': 'Reglas',
+  'Poison, commander damage, Monarch': 'Veneno, daño de comandante, Monarca', 'Display': 'Pantalla',
+  'Brightness 70 %, sleep after 15 min': 'Brillo 70 %, apagar a los 15 min', 'About': 'Acerca de',
+  'Version, license, credits': 'Versión, licencia, créditos', 'Resume game': 'Continuar partida', 'Resume': 'Continuar',
+  'Start new game': 'Empezar otra partida', 'Last game': 'Última partida', 'Summary': 'Resumen',
+  'No records yet. A game counts here when it ends with a winner, for each player with a saved name (Settings, Players, Name).':
+    'Aún no hay récords. Una partida cuenta aquí cuando acaba con un ganador, para cada jugador con nombre guardado (Ajustes, Jugadores, Nombre).',
+  'Played': 'Jugadas', 'Won': 'Ganadas', 'Win rate': '% victorias', 'Best of three': 'Al mejor de tres',
+  'Average turn': 'Turno medio', 'Longest game': 'Partida más larga', 'Out by': 'Eliminado por',
+  'Beaten most by': 'Le gana más', 'Streak': 'Racha', 'Group': 'Grupo', 'Games': 'Partidas', 'Average': 'Media',
+  'Longest': 'Más larga', 'First player won': 'Gana quien empieza', 'Won by': 'Ganada por',
+  'Delete last game': 'Borrar última partida', 'Reset records': 'Borrar récords',
+  'LIFE COUNTER · v0.1.0': 'CONTADOR DE VIDAS · v0.1.0', 'Version 0.1.0': 'Versión 0.1.0',
+  'A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.': 'Un contador de vidas para juegos de cartas en la Waveshare ESP32-S3-Touch-LCD-4.',
+  'Made by Enol Iglesias. MIT License.': 'Hecho por Enol Iglesias. Licencia MIT.',
+  'Built with LVGL (MIT), the Montserrat font and the Mana font’s symbols by Andrew Gioia (both SIL Open Font License 1.1).':
+    'Hecho con LVGL (MIT), la fuente Montserrat y los símbolos de la fuente Mana de Andrew Gioia (ambas con SIL Open Font License 1.1).',
+  'TURN': 'TURNO', 'Game': 'Partida', 'Turn': 'Turno', 'First player': 'Quién empieza', 'Monarch': 'Monarca', 'Drain': 'Drenar',
+  'History': 'Historial', 'Restart': 'Reiniciar', 'Main menu': 'Menú principal', 'BATTERY': 'BATERÍA', 'States': 'Estados',
+  'On battery': 'Con batería', 'Charging': 'Cargando', 'Low (15 % or less)': 'Baja (15 % o menos)',
+  'Charging from low': 'Cargando desde baja', 'ALL DICE': 'TODOS', 'Shapes': 'Formas', 'OUT': 'FUERA',
+  'Tap to keep playing': 'Toca para seguir jugando', 'Draw a card': 'Roba una carta', 'life': 'vida', 'Back': 'Atrás',
+  'Undo': 'Deshacer', 'Drain and group life': 'Drenar y vida en grupo', 'Each opponent loses': 'Cada rival pierde',
+  'Everyone loses': 'Todos pierden', 'Everyone gains': 'Todos ganan', 'Who': 'Quién', 'Amount': 'Cantidad',
+  'Apply': 'Aplicar', 'Give': 'Dar', 'Remove': 'Quitar', 'End game': 'Terminar', 'Turns': 'Turnos',
+  'Time in turns': 'Tiempo en turnos', 'Longest turn': 'Turno más largo', 'Life lost / gained': 'Vida perdida / ganada',
+  'Lowest life': 'Vida mínima', 'Commander damage dealt / taken': 'Daño de comandante hecho / recibido',
+  'Time as Monarch': 'Tiempo como Monarca', 'Result': 'Resultado', 'Still in': 'Sigue en juego', 'Leave game': 'Abandonar',
+  'Keep playing': 'Seguir jugando', 'Winner': 'Ganador', 'WINNER': 'GANADOR', 'Rematch': 'Revancha', 'Done': 'Hecho',
+  'Commander tax': 'Impuesto', 'Reset': 'A cero', 'Commander damage taken': 'Daño de comandante recibido',
+  'Concede': 'Rendirse', 'Out now; life and counters stay.': 'Fuera ya; la vida y los contadores se quedan.',
+  'Lost another way': 'Perdió de otra forma', 'Empty library, or a card says so.': 'Biblioteca vacía, o lo dice una carta.',
+  'Won the game': 'Ganó la partida', 'An alternate win ends the game.': 'Una victoria alternativa acaba la partida.',
+  'Conceded': 'Se rindió', 'Lost': 'Perdió', 'Hold to bring back': 'Mantén para volver', 'Close': 'Cerrar',
+  'Change life': 'Cambiar vida', 'Lose, gain or set an exact amount.': 'Pierde, gana o fija una cantidad exacta.',
+  'Swap life': 'Intercambiar vida', 'Exchange totals with another player.': 'Intercambia el total con otro jugador.',
+  'Extra turn': 'Turno extra', 'Only on your own turn.': 'Solo en tu propio turno.', 'Reminders': 'Recordatorios',
+  'Upkeep and end-step triggers.': 'Disparos en mantenimiento y paso final.',
+  'Concede, lost another way, or won.': 'Rendirse, perder de otra forma o ganar.',
+  'Upkeep: when the turn begins': 'Mantenimiento: al empezar el turno', 'End step: when the turn ends': 'Paso final: al acabar el turno',
+  '+ Add reminder': '+ Añadir recordatorio', 'Add reminder': 'Añadir recordatorio', 'When': 'Cuándo', 'Upkeep': 'Mantenimiento',
+  'End step': 'Paso final', 'What': 'Qué', 'Lose life': 'Perder vida', 'Gain life': 'Ganar vida', 'Draw': 'Robar',
+  'Other': 'Otro', 'Life': 'Vida', 'Shows': 'Aparece', 'Cancel': 'Cancelar', 'Add': 'Añadir', 'UPKEEP': 'MANTENIMIENTO',
+  'END STEP': 'PASO FINAL', 'Skip': 'Saltar', 'Another turn after this one.': 'Otro turno después de este.', 'turn': 'turno',
+  'Extra turn after this one': 'Turno extra después de este', 'Next game': 'Siguiente partida', 'Make winner': 'Hacer ganador',
+  'Name': 'Nombre', 'Color': 'Color', 'indigo': 'añil', 'crimson': 'carmesí', 'emerald': 'esmeralda', 'violet': 'violeta',
+  'copper': 'cobre', 'ocean': 'océano', 'rose': 'rosa', 'graphite': 'grafito', 'Edit': 'Editar', 'Saved names': 'Nombres guardados',
+  '+ Add name': '+ Añadir nombre', 'Add name': 'Añadir nombre', 'Edit name': 'Editar nombre', 'Clear': 'Borrar', 'space': 'espacio',
+  'Save': 'Guardar', 'Hold a half to change life by': 'Al mantener una mitad, la vida cambia de',
+  'Turn counter on the hub': 'Contador de turnos en el centro', 'Off: the hub shows a menu icon': 'Apagado: el centro muestra un icono de menú',
+  'Turn timer': 'Reloj de turno', 'Clock under the turn, restarts each turn': 'Reloj bajo el turno, empieza de cero cada turno',
+  'Monarch crown': 'Corona del Monarca', 'Corner': 'Esquina', 'Brightness': 'Brillo', 'Sleep after': 'Apagar tras',
+  'Never': 'Nunca', 'Dim when idle': 'Atenuar en reposo', 'After 1 min without touches': 'Tras 1 min sin tocar',
+  'Stay awake during a game': 'No apagar durante la partida', 'Language': 'Idioma', 'Poison counters': 'Contadores de veneno',
+  'Off by default': 'Desactivado de serie', 'Commander damage': 'Daño de comandante', 'Commander games only': 'Solo en Commander',
+  'Commander damage lowers life': 'El daño de comandante resta vida', 'Reminds the Monarch to draw a card': 'Recuerda al Monarca que robe una carta',
+  'End turn': 'Pasar turno', 'Every player still in': 'Todos los que siguen en juego', 'Gain': 'Ganar', 'Lose': 'Perder',
+  'New game': 'Nueva partida', 'New match': 'Nuevo duelo', 'No changes yet': 'Aún no hay cambios', 'Nobody': 'Nadie',
+  'Nobody to change': 'No hay a quién cambiar', 'Poison': 'Veneno', 'Same total': 'Mismo total', 'Set to': 'Fijar en',
+  'Tap again': 'Toca otra vez', 'Tap again to end the game': 'Toca otra vez para terminar', 'Opens the final summary.': 'Abre el resumen final.',
+  'Tap the winner, or the hub to cancel': 'Toca al ganador, o el centro para cancelar', 'Type an amount': 'Escribe una cantidad',
+  'Cards': 'Cartas',
+  /* The coin's history: heads and tails. */
+  'H': 'C', 'T': 'X',
+}));
+/* Singular or plural for a count, which may carry a sign. */
+const esN = (n, one, many) => (Math.abs(parseInt(String(n).replace('−', '-'), 10)) === 1 ? one : many);
+const ES_DAYS = { Mon: 'lun', Tue: 'mar', Wed: 'mié', Thu: 'jue', Fri: 'vie', Sat: 'sáb', Sun: 'dom' };
+const ES_MONTHS = { Jan: 'ene', Feb: 'feb', Mar: 'mar', Apr: 'abr', May: 'may', Jun: 'jun', Jul: 'jul', Aug: 'ago', Sep: 'sep', Oct: 'oct', Nov: 'nov', Dec: 'dic' };
+const ES_PATTERNS = [
+  [/^(\d+) life · (\d+)(–\d+)? players$/, (m, l, p, q) => `${l} vidas · ${p}${q || ''} jugadores`],
+  [/^(\d+)(–\d+)? players?$/, (m, a, b) => `${a}${b || ''} ${b || a !== '1' ? 'jugadores' : 'jugador'}`],
+  [/^([−+-]?\d+) life$/, (m, n) => `${n} ${esN(n, 'vida', 'vidas')}`],
+  [/^(\d+) (?:die|dice)$/, (m, n) => `${n} ${esN(n, 'dado', 'dados')}`],
+  [/^(\d+) games?$/, (m, n) => `${n} ${esN(n, 'partida', 'partidas')}`],
+  [/^(\d+) matches$/, (m, n) => `${n} duelos`],
+  [/^(\d+) wins$/, (m, n) => `${n} victorias`],
+  [/^(\d+) of (\d+) won$/, (m, a, b) => `${a}/${b} ganadas`],
+  [/^(\d+) of (\d+) matches won$/, (m, a, b) => `${a} de ${b} duelos ganados`],
+  [/^(\d+) of (\d+) \((\d+) %\)$/, (m, a, b, c) => `${a} de ${b} (${c} %)`],
+  [/^(\d+) letters? left$/, (m, n) => `${esN(n, 'queda', 'quedan')} ${n} ${esN(n, 'letra', 'letras')}`],
+  [/^First player won (\d+) % · average game (.*)$/, (m, a, b) => `Gana quien empieza ${a} % · partida media ${b}`],
+  [/^(\S+) won · (.*)$/, (m, a, b) => `Ganó ${a} · ${b}`],
+  [/^(.*) · (\d+) players · turn (\d+)$/, (m, a, b, c) => `${a} · ${b} jugadores · turno ${c}`],
+  [/^(\d+) turns · (.*) avg$/, (m, a, b) => `${a} turnos · ${b} de media`],
+  [/^(.*) \/ (.*) life · cmd (\d+) dealt$/, (m, a, b, c) => `${a} / ${b} vidas · cmd ${c} hecho`],
+  [/^(.*) \/ (.*) life$/, (m, a, b) => `${a} / ${b} vidas`],
+  [/^(.*) · (\d+) rounds · in progress$/, (m, a, b) => `${a} · ${b} rondas · en curso`],
+  [/^(.*) · (\d+) rounds ·$/, (m, a, b) => `${a} · ${b} rondas ·`],
+  [/^Round (\d+) · no life left$/, (m, a) => `Ronda ${a} · sin vida`],
+  [/^Round (\d+) · (.*)$/, (m, a, b) => `Ronda ${a} · ${b}`],
+  [/^OUT R(\d+)$/, (m, a) => `FUERA R${a}`],
+  [/^Life (\d+) · Commander (\d+) · Poison (\d+)$/, (m, a, b, c) => `Vida ${a} · Comandante ${b} · Veneno ${c}`],
+  [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d+) (\w{3}) · (.*)$/, (m, d, n, mo, f) => `${ES_DAYS[d]} ${n} ${ES_MONTHS[mo] || mo} · ${f}`],
+  [/^Life (\d+)$/, (m, a) => `Vida ${a}`], [/^Lose (\d+)$/, (m, a) => `Perder ${a}`], [/^Gain (\d+)$/, (m, a) => `Ganar ${a}`],
+  [/^Set to (\d+)$/, (m, a) => `Fijar en ${a}`], [/^Lose (\d+) life$/, (m, a) => `Pierde ${a} ${esN(a, 'vida', 'vidas')}`],
+  [/^Gain (\d+) life$/, (m, a) => `Gana ${a} ${esN(a, 'vida', 'vidas')}`], [/^Draw (\d+) cards?$/, (m, a) => `Roba ${a} ${esN(a, 'carta', 'cartas')}`],
+  [/^Apply ([−+]\d+)$/, (m, a) => `Aplicar ${a}`],
+  [/^(\d+) from (.*)$/, (m, a, b) => `${a} de ${b}`],
+  [/^From (.*)['’]s commander$/, (m, a) => `Del comandante de ${a}`],
+  [/^From (.*)$/, (m, a) => `De ${a}`],
+  [/^(.*) drains (\d+)$/, (m, a, b) => `${a} drena ${b}`],
+  [/^Each opponent ([−+]\d+) · (.*)$/, (m, a, b) => `Cada rival ${a} · ${b}`],
+  [/^lose (\d+) ·$/, (m, a) => `pierden ${a} ·`], [/^loses (\d+)( ·)?$/, (m, a, b) => `pierde ${a}${b || ''}`],
+  [/^gains? (\d+)$/, (m, a) => `gana ${a}`],
+  [/^(.*) · counters$/, (m, a) => `${a} · contadores`], [/^(.*) · life$/, (m, a) => `${a} · vida`],
+  [/^(.*) · swap life$/, (m, a) => `${a} · intercambio`], [/^(.*) · reminders$/, (m, a) => `${a} · recordatorios`],
+  [/^(.*) · match$/, (m, a) => `${a} · duelo`], [/^· match (.*)$/, (m, a) => `· duelo ${a}`],
+  [/^Best of three · game (\d+)$/, (m, a) => `Al mejor de tres · partida ${a}`],
+  [/^Games won by (.*): tap to fill or clear$/, (m, a) => `Partidas ganadas por ${a}: toca para marcar o borrar`],
+  [/^(.*) leaves the game$/, (m, a) => `${a} abandona la partida`],
+  [/^(.*) wins$/, (m, a) => `Gana ${a}`],
+  [/^(.*) ended their turn$/, (m, a) => `${a} acabó su turno`],
+  [/^(.*)['’]s turn$/, (m, a) => `Turno de ${a}`],
+  [/^when (.*)['’]s turn begins, with Apply\.$/, (m, a) => `al empezar el turno de ${a}, con Aplicar.`],
+  [/^Tap a player to swap life totals with (.*) \((\d+)\)\. History → Undo swaps them back\.$/,
+    (m, a, b) => `Toca un jugador para intercambiar la vida con ${a} (${b}). Historial → Deshacer lo revierte.`],
+  [/^For triggers that repeat every turn\. Each one shows on (.*)['’]s panel when the turn begins \(upkeep\) or when it ends \(end step\)\.$/,
+    (m, a) => `Para disparos de cada turno: aparecen en el panel de ${a} al empezar su turno (mantenimiento) o al acabarlo (paso final).`],
+  [/^Game (\d+): (.*) lost the last one and starts$/, (m, a, b) => `Partida ${a}: empieza ${b}, que perdió la anterior`],
+];
+const toEs = s => {
+  if (ES.has(s)) return ES.get(s);
+  for (const [re, fn] of ES_PATTERNS) { const m = s.match(re); if (m) return fn(...m).replace(/\bPlayer (\d)\b/g, 'Jugador $1'); }
+  return s.replace(/\bPlayer (\d)\b/g, 'Jugador $1');
+};
+/* The English text of every node translated, so switching back restores it exactly, and the text last written to it,
+ * so the observer can tell those writes from the page's own. */
+const langOriginal = new WeakMap();
+const langWritten = new WeakMap();
+let screenLang = 'en';
+let translating = false;
+function translateNode(n) {
+  if (!langOriginal.has(n)) langOriginal.set(n, n.nodeValue);
+  const raw = langOriginal.get(n);
+  const core = raw.trim();
+  if (!core) return;
+  const next = screenLang === 'es' ? raw.replace(core, toEs(core)) : raw;
+  if (n.nodeValue !== next) n.nodeValue = next;
+  langWritten.set(n, next);
+}
+function translateTree(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) translateNode(n);
+}
+/* Boxes holding text: their English fit is noted before switching, so only what Spanish makes too wide, too tall
+ * for a fixed box, or wrap onto more lines is outlined. */
+const textBoxes = () => [...document.querySelectorAll('.screen *')].filter(e => e.clientWidth > 0 && [...e.childNodes].some(c => c.nodeType === 3 && c.nodeValue.trim()));
+const fit = e => ({ wide: e.scrollWidth > e.clientWidth + 1, tall: e.scrollHeight > e.clientHeight + 1, h: e.offsetHeight });
+let englishFit = new WeakMap();
+function markOverflow() {
+  let count = 0;
+  document.querySelectorAll('.screen .overflow').forEach(e => e.classList.remove('overflow'));
+  if (screenLang === 'es') {
+    textBoxes().forEach(e => {
+      const now = fit(e);
+      const before = englishFit.get(e);
+      /* A box rebuilt since the switch has no English fit to compare with: only its width can tell. */
+      const over = before ? (now.wide && !before.wide) || (now.tall && !before.tall) || now.h > before.h + 2 : now.wide;
+      if (over) { e.classList.add('overflow'); count++; }
+    });
+  }
+  const label = screenLang === 'es' ? `${count} overflow${count === 1 ? '' : 's'}` : '';
+  const counter = document.querySelector('#lang .count');
+  if (counter.textContent !== label) counter.textContent = label;
+}
+/* Live screens change many times a second (clocks, dice): overflows are checked once things settle. */
+let overflowTimer = 0;
+function markOverflowSoon() {
+  clearTimeout(overflowTimer);
+  overflowTimer = setTimeout(markOverflow, 250);
+}
+function translateScreens() {
+  translating = true;
+  document.querySelectorAll('.screen').forEach(translateTree);
+  translating = false;
+  markOverflow();
+}
+/* Live screens rebuild their content on every tap: new text is translated as it appears. */
+new MutationObserver(records => {
+  if (translating || screenLang === 'en') return;
+  translating = true;
+  let changed = false;
+  for (const r of records) {
+    const host = r.target.nodeType === 3 ? r.target.parentElement : r.target;
+    if (!host || !host.closest('.screen')) continue;
+    changed = true;
+    if (r.type === 'characterData') {
+      if (r.target.nodeValue === langWritten.get(r.target)) continue;
+      langOriginal.delete(r.target);
+      translateNode(r.target);
+      continue;
+    }
+    r.addedNodes.forEach(a => {
+      if (a.nodeType === 3) { langOriginal.delete(a); translateNode(a); } else if (a.nodeType === 1) translateTree(a);
+    });
+  }
+  translating = false;
+  if (changed) markOverflowSoon();
+}).observe(document.body, { childList: true, subtree: true, characterData: true });
+function setScreenLang(lang) {
+  if (lang === 'es' && screenLang === 'en') {
+    englishFit = new WeakMap();
+    textBoxes().forEach(e => englishFit.set(e, fit(e)));
+  }
+  screenLang = lang;
+  document.querySelectorAll('#lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+  syncLangRow();
+  try { localStorage.setItem('lifepad-screen-lang', lang); } catch (e) { /* not remembered in a private window */ }
+  translateScreens();
+}
+document.querySelectorAll('#lang button').forEach(b => b.addEventListener('click', () => setScreenLang(b.dataset.lang)));
+try { if (localStorage.getItem('lifepad-screen-lang') === 'es') setScreenLang('es'); } catch (e) { /* stays in English */ }
 </script>
 </body>
 </html>
