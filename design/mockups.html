@@ -212,7 +212,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 /* Go to: a button at the right of the status line opens a sheet with every page of the menu. */
 .goto { position: absolute; top: 20px; right: 32px; width: 40px; height: 36px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; color: var(--text-2); z-index: 4; cursor: pointer; }
 .goto svg { width: 22px; height: 22px; }
-.goto-sheet { left: 20px; right: 20px; top: 72px; }
+.goto-sheet { left: 20px; right: 20px; top: 76px; padding: 10px 20px 18px; }
 .goto-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .goto-tile { height: 112px; border-radius: 14px; background: var(--surface-2); border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 700; cursor: pointer; }
 .goto-tile svg { width: 24px; height: 24px; color: var(--text-2); }
@@ -1662,7 +1662,7 @@ function wireToys(root) {
   page.querySelector('.page').insertAdjacentHTML('beforeend', `<div class="dots">${pages.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>`);
   figure('menu-row', 'Go to any page', [
     'The <b>&#9638;</b> button at the right of the status line, beside the battery, opens this sheet on any page of the menu. A tap on a tile closes it and shows that page at once, with no scroll through the pages between; the current page has the accent outline. Close, or a tap outside, keeps the page.',
-    'The button is 40x36 px drawn, 56x56 to the touch, and stays still while the pages scroll, like the logo and the battery. Swiping and the hints still work as before.',
+    'The button is 40x36 px drawn, 60x56 to the touch. On the board it stays still while the pages scroll, like the logo and the battery (in this sketch they scroll with each page). Swiping and the hints still work as before.',
     'The menu keeps its page when you leave it: back from a sub-screen, a tool or a game, it shows the page you left. After a restart it opens on Play.',
   ], page);
 }

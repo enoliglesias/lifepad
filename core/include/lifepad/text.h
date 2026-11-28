@@ -52,8 +52,8 @@
     X(LP_TEXT_PAGE_PLAY, "Play", "Jugar")                                                                            \
     X(LP_TEXT_PAGE_LAYOUT, "Layout", "Disposición")                                                                  \
     X(LP_TEXT_PAGE_RECORDS, "Records", "Récords")                                                                    \
-    X(LP_TEXT_GO_TO, "Go to", "Ir a")                                                                                \
     X(LP_TEXT_PAGE_SETTINGS, "Settings", "Ajustes")                                                                  \
+    X(LP_TEXT_GO_TO, "Go to", "Ir a")                                                                                \
     X(LP_TEXT_MATCH_WON_SUB, "%s won the match %u-%u · %s", "%s ganó el duelo %u-%u · %s")                           \
     X(LP_TEXT_NO_WINNER, "No winner", "Sin ganador")                                                                 \
     X(LP_TEXT_SEAT_WON, "%s won", "Ganó %s")                                                                         \

@@ -2,13 +2,18 @@
 
 #define PAGE_COUNT 6
 #define PAGE_W 400
-/* The Go to sheet: three tiles per row under a header with Close. */
-#define GOTO_SHEET_W 440
+/* The Go to sheet: one tile per page, three per row, under a header with Close; its size follows the page count. */
+#define GOTO_COLS 3
+#define GOTO_ROWS ((PAGE_COUNT + GOTO_COLS - 1) / GOTO_COLS)
+#define GOTO_PAD 20
 #define GOTO_TILE_W 128
 #define GOTO_TILE_H 112
 #define GOTO_GAP 8
 #define GOTO_TILES_Y 76
-#define GOTO_SHEET_H (GOTO_TILES_Y + 2 * GOTO_TILE_H + GOTO_GAP + 20)
+#define GOTO_CLOSE_W 104
+#define GOTO_SHEET_W (2 * GOTO_PAD + GOTO_COLS * GOTO_TILE_W + (GOTO_COLS - 1) * GOTO_GAP)
+#define GOTO_SHEET_H (GOTO_TILES_Y + GOTO_ROWS * GOTO_TILE_H + (GOTO_ROWS - 1) * GOTO_GAP + GOTO_PAD)
+_Static_assert(GOTO_SHEET_H <= LP_SCREEN_H - 2 * GOTO_PAD, "the Go to sheet must fit the screen");
 #define CIRCLE_STEP 76
 /* Right of the player-count circles. */
 #define MATCH_CARD_X (40 + (LP_MAX_PLAYERS - 1) * CIRCLE_STEP)
@@ -132,10 +137,11 @@ static void on_goto_open(lv_event_t *e)
 static void on_goto_close(lv_event_t *e)
 {
     (void)e;
-    lv_obj_add_flag(s_goto, LV_OBJ_FLAG_HIDDEN);
+    lpui_menu_close_goto();
 }
 
-/* Straight to the page, without scrolling through the ones between; an instant scroll sends no SCROLL_END. */
+/* Straight to the page, without scrolling through the ones between. The dots are set here too: picking the page
+ * already shown scrolls nothing, so no scroll event would set them. */
 static void on_goto_page(lv_event_t *e)
 {
     const uint8_t page = *(const uint8_t *)lv_event_get_user_data(e);
@@ -155,7 +161,7 @@ static void build_goto(void)
 
     /* An overlay of the menu screen: the scrim closes it, the sheet only stops taps from reaching the scrim. */
     s_goto = lpui_box(s_screen, LP_SCREEN_W, LP_SCREEN_H);
-    lpui_fill(s_goto, 0x050608, 184, 0);
+    lpui_fill(s_goto, UI_SCRIM, UI_SCRIM_OPA, 0);
     lv_obj_add_flag(s_goto, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(s_goto, on_goto_close, LV_EVENT_CLICKED, NULL);
     lv_obj_t *sheet = lpui_box(s_goto, GOTO_SHEET_W, GOTO_SHEET_H);
@@ -166,22 +172,23 @@ static void build_goto(void)
     lv_obj_center(sheet);
 
     lv_obj_t *title = lpui_label_text(sheet, &lp_font_bold_18, UI_TEXT, LP_TEXT_GO_TO);
-    lv_obj_set_pos(title, 20, 28);
-    lv_obj_t *close = lpui_button(sheet, UI_BTN_SECONDARY, 104, 56, on_goto_close, NULL);
-    lv_obj_set_pos(close, GOTO_SHEET_W - 20 - 104, 10);
+    lv_obj_set_pos(title, GOTO_PAD, 28);
+    lv_obj_t *close = lpui_button(sheet, UI_BTN_SECONDARY, GOTO_CLOSE_W, 56, on_goto_close, NULL);
+    lv_obj_set_pos(close, GOTO_SHEET_W - GOTO_PAD - GOTO_CLOSE_W, 10);
     lpui_button_text_id(close, &lp_font_bold_16, LP_TEXT_CLOSE);
 
     for (uint8_t i = 0; i < PAGE_COUNT; i++) {
         lv_obj_t *tile = lpui_button(sheet, UI_BTN_TILE, GOTO_TILE_W, GOTO_TILE_H, on_goto_page, &s_page_ctx[i]);
-        lv_obj_set_pos(tile, 20 + (i % 3) * (GOTO_TILE_W + GOTO_GAP), GOTO_TILES_Y + (i / 3) * (GOTO_TILE_H + GOTO_GAP));
+        lv_obj_set_pos(tile, GOTO_PAD + (i % GOTO_COLS) * (GOTO_TILE_W + GOTO_GAP),
+                       GOTO_TILES_Y + (i / GOTO_COLS) * (GOTO_TILE_H + GOTO_GAP));
         /* An outline drawn inside the tile: a border would move its content down. */
         lv_obj_set_style_outline_color(tile, lv_color_hex(UI_ACCENT), LV_STATE_CHECKED);
         lv_obj_set_style_outline_width(tile, 2, LV_STATE_CHECKED);
         lv_obj_set_style_outline_pad(tile, -2, LV_STATE_CHECKED);
         s_goto_icons[i] = lpui_image(tile, k_page_icons[i], UI_TEXT_2);
-        lv_obj_align(s_goto_icons[i], LV_ALIGN_TOP_MID, 0, 32);
+        lv_obj_align(s_goto_icons[i], LV_ALIGN_TOP_MID, 0, 29);
         lv_obj_t *name = lpui_label_text(tile, &lp_font_bold_16, UI_TEXT, k_page_names[i]);
-        lv_obj_align(name, LV_ALIGN_TOP_MID, 0, 66);
+        lv_obj_align(name, LV_ALIGN_TOP_MID, 0, 63);
         s_goto_tiles[i] = tile;
     }
 }
@@ -541,6 +548,13 @@ void lpui_menu_refresh(void)
     } else {
         lv_label_set_text_fmt(s_display_sub, lpui_text(LP_TEXT_DISPLAY_SUB), (unsigned)settings->brightness,
                               (unsigned)settings->sleep_minutes);
+    }
+}
+
+void lpui_menu_close_goto(void)
+{
+    if (s_goto != NULL) {
+        lv_obj_add_flag(s_goto, LV_OBJ_FLAG_HIDDEN);
     }
 }
 

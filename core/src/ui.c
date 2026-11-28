@@ -98,6 +98,7 @@ void lpui_set_language(lp_language_t language)
 void lpui_show_menu(void)
 {
     lpui_sheets_close();
+    lpui_menu_close_goto();
     lpui_table_cancel_pick();
     lpui_menu_refresh();
     lv_screen_load(lpui_menu_screen());

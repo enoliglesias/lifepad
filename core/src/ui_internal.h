@@ -26,6 +26,9 @@
 #define UI_SURFACE 0x17191e
 #define UI_SURFACE_2 0x22252c
 #define UI_LINE 0x30343d
+/* The dimming behind sheets: #050608 at 72 %. */
+#define UI_SCRIM 0x050608
+#define UI_SCRIM_OPA 184
 #define UI_TEXT 0xf4f6f8
 #define UI_TEXT_2 0xa5adb9
 #define UI_ACCENT 0xf0b94d
@@ -160,6 +163,8 @@ lv_obj_t *lpui_menu_screen(void);
 void lpui_menu_refresh(void);
 /* Rebuilds the menu's texts made from numbers and page names after a language switch. */
 void lpui_menu_retext(void);
+/* Hides the menu's Go to sheet. */
+void lpui_menu_close_goto(void);
 
 /* lpui_tools.c */
 void lpui_dice_create(lv_obj_t *parent, int32_t top, uint8_t instance);

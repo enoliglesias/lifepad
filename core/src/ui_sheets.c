@@ -1070,7 +1070,7 @@ void lpui_sheets_create(void)
         s_action_ctx[i] = (action_t)i;
     }
     s_scrim = lpui_box(lv_layer_top(), LP_SCREEN_W, LP_SCREEN_H);
-    lpui_fill(s_scrim, 0x050608, 184, 0);
+    lpui_fill(s_scrim, UI_SCRIM, UI_SCRIM_OPA, 0);
     lv_obj_add_flag(s_scrim, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(s_scrim, on_scrim, LV_EVENT_CLICKED, NULL);
 
