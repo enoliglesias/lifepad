@@ -36,9 +36,13 @@ static const char *TAG = "board";
 #define CH32_LCD_RESET IO_EXPANDER_PIN_NUM_3
 #define CH32_SYS_EN IO_EXPANDER_PIN_NUM_5
 #define CH32_BUZZER IO_EXPANDER_PIN_NUM_6
-#define CH32_OUTPUTS (CH32_TOUCH_RESET | CH32_LCD_RESET | CH32_SYS_EN | CH32_BUZZER)
-/* Charge status, touch interrupt, microSD chip select and RTC interrupt: driven by other chips, so never outputs. */
-#define CH32_INPUTS (IO_EXPANDER_PIN_NUM_0 | IO_EXPANDER_PIN_NUM_2 | IO_EXPANDER_PIN_NUM_4 | IO_EXPANDER_PIN_NUM_7)
+/* The microSD card's CD/DAT3. A card that sees it low at its first command switches to SPI mode and never answers
+ * the SDMMC host; as an input, even with the board's pull-up reading high, the card still does not answer (checked
+ * on the board with two cards), so it is driven high. */
+#define CH32_SD_D3 IO_EXPANDER_PIN_NUM_4
+#define CH32_OUTPUTS (CH32_TOUCH_RESET | CH32_LCD_RESET | CH32_SYS_EN | CH32_BUZZER | CH32_SD_D3)
+/* Charge status, touch interrupt and RTC interrupt: driven by other chips, so never outputs. */
+#define CH32_INPUTS (IO_EXPANDER_PIN_NUM_0 | IO_EXPANDER_PIN_NUM_2 | IO_EXPANDER_PIN_NUM_7)
 #define CH32_ATTEMPTS 3
 /* The backlight duty is inverted: 0 is the brightest and CH32_PWM_MAX is off (checked on the board; Waveshare's
  * board support package agrees, its CH32 example does not). */
@@ -155,7 +159,7 @@ static esp_err_t i2c_start(void)
 
 /* Finds the CH32 (it can still be starting after a quick reset) and resets the panel and the touch controller with
  * the backlight and buzzer off. Its driver leaves every line an output at 0, SYS_EN included, which drops the power
- * hold on battery: SYS_EN goes back up first. */
+ * hold on battery: SYS_EN goes back up first, with the card's DAT3. */
 static esp_err_t ch32_start(void)
 {
     esp_err_t err = ESP_FAIL;
@@ -167,7 +171,7 @@ static esp_err_t ch32_start(void)
         vTaskDelay(pdMS_TO_TICKS(20 * (attempt + 1)));
     }
     ESP_RETURN_ON_ERROR(err, TAG, "CH32V003 not found at 0x%02X", CUSTOM_IO_EXPANDER_I2C_CH32V003_ADDRESS);
-    ESP_RETURN_ON_ERROR(esp_io_expander_set_level(s_ch32, CH32_SYS_EN, 1), TAG, "power hold");
+    ESP_RETURN_ON_ERROR(esp_io_expander_set_level(s_ch32, CH32_SYS_EN | CH32_SD_D3, 1), TAG, "power hold");
     ESP_RETURN_ON_ERROR(esp_io_expander_set_dir(s_ch32, CH32_INPUTS, IO_EXPANDER_INPUT), TAG, "CH32 inputs");
     ESP_RETURN_ON_ERROR(custom_io_expander_set_pwm(s_ch32, CH32_PWM_MAX), TAG, "backlight off");
     ESP_RETURN_ON_ERROR(esp_io_expander_set_dir(s_ch32, CH32_OUTPUTS, IO_EXPANDER_OUTPUT), TAG, "CH32 outputs");

@@ -1,5 +1,6 @@
 /* The Waveshare ESP32-S3-Touch-LCD-4 Rev 4.0: the I2C bus, the CH32V003 helper, the ST7701 RGB panel, the GT911
- * touch controller and the backlight. The only module that knows pins and addresses. */
+ * touch controller and the backlight. The only module that knows pins and addresses, apart from the microSD card's
+ * three SDMMC pins (sdcard.c). */
 #ifndef LP_BOARD_H
 #define LP_BOARD_H
 
@@ -10,14 +11,16 @@
 #include "esp_lcd_types.h"
 
 typedef struct {
-    esp_lcd_panel_handle_t panel; /* the RGB panel, already scanning out its frame buffer */
+    /* The RGB panel, already scanning out its frame buffer. Once the microSD card is mounted, send it no commands:
+     * on/off, mirror, or an LVGL rotation (the port mirrors the panel by command) would go out on the card's lines. */
+    esp_lcd_panel_handle_t panel;
     esp_lcd_touch_handle_t touch; /* NULL when no touch controller answered */
 } lp_board_t;
 
 /* Brings the board up, in order:
  * - frees and creates the I2C bus;
- * - raises SYS_EN (the power hold on battery) and holds the panel and touch in reset through the CH32, with the
- *   backlight and buzzer off, then releases them;
+ * - raises SYS_EN (the power hold on battery) and the microSD card's DAT3, and holds the panel and touch in reset
+ *   through the CH32, with the backlight and buzzer off, then releases them;
  * - starts the panel;
  * - probes the touch controller;
  * - starts the task that writes the backlight.

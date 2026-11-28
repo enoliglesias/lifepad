@@ -29,9 +29,10 @@ From the V4.0 schematic and the board support package in [waveshareteam/ESP32-S3
 |---|---|
 | Module | ESP32-S3-WROOM-1-N16R8: 16 MB flash, 8 MB octal PSRAM |
 | I2C bus | I2C0, SDA GPIO15, SCL GPIO7, 400 kHz, shared by every chip below |
-| Helper controller | CH32V003 at 0x24. Backlight PWM, inverted (0 brightest, 255 off; checked on the board). Outputs: EXIO1 touch reset, EXIO3 LCD reset, EXIO5 `SYS_EN` (keeps the power on when running on battery), EXIO6 buzzer. Inputs: EXIO0 charge status, EXIO2 touch interrupt, EXIO4 microSD chip select, EXIO7 RTC interrupt. An ADC on the battery divider |
+| Helper controller | CH32V003 at 0x24. Backlight PWM, inverted (0 brightest, 255 off; checked on the board). Outputs: EXIO1 touch reset, EXIO3 LCD reset, EXIO4 the microSD card's CD/DAT3 (held high, see below), EXIO5 `SYS_EN` (keeps the power on when running on battery), EXIO6 buzzer. Inputs: EXIO0 charge status, EXIO2 touch interrupt, EXIO7 RTC interrupt. An ADC on the battery divider |
 | Display | ST7701, 480x480. An RGB565 frame buffer over 16 wired lines (B1-B5 GPIO5, 45, 48, 47, 21; G0-G5 GPIO14, 13, 12, 11, 10, 9; R1-R5 GPIO46, 3, 8, 18, 17); the panel runs in 18-bit mode with R0 and B0 not wired. HSYNC GPIO38, VSYNC GPIO39, DE GPIO40, PCLK GPIO41 at 16 MHz (about 60 Hz). Init commands over 3-wire SPI: CS GPIO42, SCL GPIO2, SDA GPIO1 |
 | Touch | GT911 at 0x5D or 0x14, whichever answers. Its interrupt line goes to the CH32, so it is polled |
+| microSD | 1-bit SDMMC: CLK GPIO2 and CMD GPIO1 (shared with the panel's 3-wire SPI, see below), D0 GPIO4; DAT3 on the CH32's EXIO4. No card-detect switch, so a card is found only at boot |
 | Clock | PCF85063 at 0x51 (not used yet) |
 | Battery | ETA6098 charger with no I2C: level from the CH32's ADC (a 1/3 divider), charging on EXIO0 (not used yet) |
 | USB-C | The ESP32-S3's own USB (USB Serial/JTAG, VID 303A PID 1001): flashing and the log, with no driver. The log goes out there as the secondary console; the primary one is UART0 |
@@ -43,8 +44,9 @@ From the V4.0 schematic and the board support package in [waveshareteam/ESP32-S3
 | `firmware/CMakeLists.txt` | The ESP-IDF project. Points every component at `main/lv_conf.h` (`LV_CONF_PATH`); ESP-IDF picks up `components/` by itself. |
 | `firmware/components/lifepad/` | Wraps `core/` as an ESP-IDF component: `core/src/*.c` and `core/assets/*.c`, public headers in `core/include`, built with `-Wall -Wextra -Werror`. The sources are globbed when CMake configures, so a new file in `core/` needs `idf.py reconfigure`. |
 | `firmware/main/main.c` | `app_main`: the boot sequence, the platform hooks and the seed. |
-| `firmware/main/board.c`, `board.h` | `lp_board_*`: the I2C bus, the CH32, the panel, the touch controller and the backlight. The only file that knows pins and addresses. |
+| `firmware/main/board.c`, `board.h` | `lp_board_*`: the I2C bus, the CH32, the panel, the touch controller and the backlight. The only file that knows pins and addresses, apart from the card's three SDMMC pins in `sdcard.c`. |
 | `firmware/main/display.c`, `display.h` | `lp_display_*`: starts `esp_lvgl_port`, adds the RGB display and one pointer input device per finger. |
+| `firmware/main/sdcard.c`, `sdcard.h` | `lp_sdcard_mount`: mounts a FAT card on the microSD slot at `/sdcard` at boot and checks it can write and read back a file. |
 | `firmware/main/storage.c`, `storage.h` | `lp_storage_*`: the game and records blobs in NVS, and the `lp_storage` task that writes them ([persistence](../domain/persistence.md)). |
 | `firmware/main/lv_conf.h` | The board's LVGL options: `core/lv_conf_common.h`, the pool in PSRAM and the assert handler. |
 
@@ -66,7 +68,7 @@ From the V4.0 schematic and the board support package in [waveshareteam/ESP32-S3
 ## Boot sequence
 
 1. **Board.** `app_main` frees an I2C bus a quick reset left stuck (clocking out a half-sent byte) and creates the bus. It then finds the CH32 (three tries), which its driver leaves with every line an output at 0.
-   - It raises `SYS_EN` at once, so the power hold drops only for the moment between those two writes.
+   - It raises `SYS_EN` and the card's DAT3 at once, so the power hold drops only for the moment between those two writes.
    - It turns the input lines back into inputs.
    - It turns the backlight and the buzzer off, and holds the LCD and touch in reset for 200 ms.
    - It releases both resets and waits 200 ms more.
@@ -75,10 +77,11 @@ From the V4.0 schematic and the board support package in [waveshareteam/ESP32-S3
 4. **Board task.** `lp_board` starts; it writes the backlight.
 5. **LVGL.** The `esp_lvgl_port` task starts, with a 5 ms tick from `esp_timer`. Then the display is added in partial render mode, with one 480x40 px draw buffer in internal RAM, and the touch pointers.
 6. **Storage.** The `lp_state` NVS partition is opened (erased first if NVS cannot use it) and the `lp_storage` task starts.
-7. **Seed.** It comes from the hardware random number generator, with `bootloader_random_enable()` around `esp_random()` because the radio is off.
-8. **UI.** `lp_ui_create()` runs under the port's lock with `set_backlight`, `load`, `save`, `load_records` and `save_records`. It loads the game blob, draws the boot screen, turns the backlight on at the saved brightness (the defaults, 70 %, when nothing was saved), then loads the records.
+7. **microSD.** `lp_sdcard_mount` mounts the card, if there is one: after the panel, because the card's clock and command lines are the panel's init lines (see [microSD](#microsd)). It runs whatever the storage outcome, and blocks for up to about a second.
+8. **Seed.** It comes from the hardware random number generator, with `bootloader_random_enable()` around `esp_random()` because the radio is off.
+9. **UI.** `lp_ui_create()` runs under the port's lock with `set_backlight`, `load`, `save`, `load_records` and `save_records`. It loads the game blob, draws the boot screen, turns the backlight on at the saved brightness (the defaults, 70 %, when nothing was saved), then loads the records.
 
-A failure in steps 1, 2, 4 or 5 logs the error and ends `app_main`, so the log says why. A failure in step 6 is logged and the UI starts without the storage hooks, so nothing is loaded or saved. Once the CH32 has answered, the backlight stays off. A failed `lp_ui_create` is logged. A missing touch controller is logged, and the UI starts without input. `lp_board_init` cannot be retried after a failure.
+A failure in steps 1, 2, 4 or 5 logs the error and ends `app_main`, so the log says why. A failure in step 6 is logged and the UI starts without the storage hooks, so nothing is loaded or saved. A missing or unreadable card in step 7 is logged and the board runs without it; the card is never formatted by the firmware. Once the CH32 has answered, the backlight stays off. A failed `lp_ui_create` is logged. A missing touch controller is logged, and the UI starts without input. `lp_board_init` cannot be retried after a failure.
 
 The other hooks (`read_battery`, `read_time`) are NULL, so on the board:
 
@@ -92,7 +95,7 @@ The other hooks (`read_battery`, `read_time`) are NULL, so on the board:
 | `taskLVGL` (`esp_lvgl_port`) | 1 | 4 | 12 KB | `lv_timer_handler`: rendering, flushing (a copy into the frame buffer), reading touch over I2C |
 | `lp_board` | 0 | 2 | 3 KB | Backlight writes over I2C |
 | `lp_storage` | 0 | 1 | 6 KB (not measured yet) | NVS writes of the game and records blobs |
-| `main` | 0 | 1 | 16 KB | The boot sequence; it returns after `lp_ui_create`, freeing its stack |
+| `main` | 0 | 1 | 16 KB | The boot sequence, the card's mount and check included; it returns after `lp_ui_create`, freeing its stack |
 
 - `set_backlight` is called from LVGL context, often while the brightness slider moves. It only stores the percent in a task notification (overwriting any pending one), so a slow I2C write never stalls rendering. `lp_board` writes the latest value it finds, and tries a failed write again after 100 ms.
 - `save` and `save_records` are called from LVGL context at most every 3 s. Each copies its blob into a one-slot queue (`xQueueOverwrite`) and notifies `lp_storage`, which writes and commits it to NVS. An NVS write can take tens to hundreds of ms when a page is erased; it runs on core 0, and since code and read-only data run from PSRAM the panel and LVGL keep running meanwhile. NVS makes a few small, short-lived allocations on the internal heap while it writes: the one exception to allocating nothing after startup.
@@ -107,6 +110,8 @@ The other hooks (`read_battery`, `read_time`) are NULL, so on the board:
 | Draw buffer | 1 x 480x40 RGB565, 37.5 KB | Internal RAM (DMA-capable) |
 | Frame buffer | 480x480 RGB565, 450 KB | PSRAM |
 | Bounce buffers | 2 x 480x20 RGB565, 18.75 KB each | Internal RAM |
+| FatFs (the card's volume) | Work area plus one 4 KB buffer per open file (2), about 13 KB, not measured yet. Allocated once at mount, and only with a card | PSRAM (`FATFS_ALLOC_PREFER_EXTRAM`) |
+| Card DMA buffer | 4 KB, allocated once at mount and freed if the card is not used. The SDMMC DMA cannot reach PSRAM, so every transfer is copied through it; without it the driver would allocate and free one per transfer | Internal RAM (DMA-capable) |
 | Storage queues and write buffers | One static copy of each blob as its queue's storage and one the task writes from: 2 x (1480 + 3056) bytes, about 9 KB. Internal, because the queue copies them with interrupts masked | Internal RAM |
 
 - **One draw buffer.** The RGB driver copies a strip into the frame buffer with the CPU before LVGL draws the next one, so a second buffer would never be in use.
@@ -119,6 +124,15 @@ The other hooks (`read_battery`, `read_time`) are NULL, so on the board:
   - the LVGL pool (used, free, largest free block);
   - free internal RAM and PSRAM;
   - the stack left on the `main` task.
+
+## microSD
+
+- **Sharing the panel's lines.** The card's CLK (GPIO2) and CMD (GPIO1) are the SCL and SDA of the panel's 3-wire SPI, which only carries the ST7701's init commands at boot. The card is mounted after them: the SDMMC host then routes GPIO1 and GPIO2 to itself, while the panel's chip select (GPIO42) stays high, as the SPI driver leaves it after each transfer, so the panel ignores the card's traffic. From then on the firmware sends the panel no commands: none of the panel calls after boot (on/off, mirror, or `lv_display_set_rotation`, which makes the port mirror the panel by command) may be used, or they would reach the card. `board.h` says so on the panel handle.
+- **DAT3 high.** A card that sees its CD/DAT3 low at its first command switches to SPI mode and does not answer the SDMMC host until it loses power. The slot has a 10 kΩ pull-up on that line, but with EXIO4 as an input the card still did not answer (two cards, on the board), so the boot drives EXIO4 high before anything talks to the card, as others found on the Rev 4.0 (Waveshare's examples leave it low). The slot is powered straight from 3V3: a reset does not power-cycle the card, unplugging the board does.
+- **Mounting.** `lp_sdcard_mount` mounts a FAT16 or FAT32 card at `/sdcard` through `esp_vfs_fat_sdmmc_mount` (exFAT, the factory format of cards over 32 GB, is not built in): 1-bit, the default 20 MHz clock, the internal pull-ups on as well as the board's, at most 2 open files, a DMA buffer of its own (see Memory), and `format_if_mount_failed` off, so a card it cannot read is left as it is. It logs the card's name, type, speed and size.
+- **Check.** Right after mounting it writes `/sdcard/lifepad/probe.txt`, reads it back and compares, and logs whether that worked and how long it took. The directory `lifepad/` holds everything the board writes on the card.
+- **Without a card.** No card, an unreadable card or a failed check is logged (a warning from `lp_sdcard_mount`, after the driver's own errors when no card answers), nothing stays mounted, and the board runs as without the slot. There is no card-detect line, so a card inserted later is found at the next boot.
+- **Names.** FatFs is built without long file names (ESP-IDF's default; `sdkconfig.defaults` does not change it), so the board's own files keep 8.3 names.
 
 ## Touch
 

@@ -135,7 +135,7 @@ The board has a microSD slot. Everything that uses it is optional: with no card 
 - **Firmware update from the card**: drop the `.bin` on it and the device offers to update at boot.
 - **Development**: device screenshots with `lv_snapshot` (to compare the board with `design/mockups.html`) and logs of LVGL memory and frame times over long games.
 - Own pictures per player (avatars) at most; never card art (see the non-goals).
-- Board notes: the slot is wired for 1-bit SDMMC (CLK GPIO2, CMD GPIO1, D0 GPIO4), sharing GPIO1/2 with the panel's init lines; its chip select is EXIO4 on the CH32V003. Try the vendor's SD example first. Card writes can take hundreds of ms, so they go to a separate task, like NVS saves.
+- Board notes: the slot is wired for 1-bit SDMMC (CLK GPIO2, CMD GPIO1, D0 GPIO4), sharing GPIO1/2 with the panel's init lines; the card's DAT3 is EXIO4, held high, and there is no card-detect switch. The firmware mounts the card at boot (see `knowledge/architecture/firmware.md`). Card writes can take hundreds of ms, so they go to a single task that owns the card, fed by a queue like NVS saves: never from LVGL context, and with no `LV_USE_FS_*` driver.
 
 ### 30. Bluetooth LE remote for End turn (M)
 A cheap BLE button or presentation clicker on the table acts as **End turn** for the active player, so nobody reaches across the table to the pad; a long press could open the game menu. The ESP32-S3 has Bluetooth LE 5 only (no Classic, so no audio or old gamepads) and would act as a BLE HID host (NimBLE), paired from Settings.

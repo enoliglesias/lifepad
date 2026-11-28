@@ -14,6 +14,7 @@
 #include "freertos/task.h"
 #include "lifepad/ui.h"
 #include "lvgl.h"
+#include "sdcard.h"
 #include "storage.h"
 
 static const char *TAG = "lifepad";
@@ -68,6 +69,8 @@ void app_main(void)
     } else {
         ESP_LOGE(TAG, "Storage did not start (%s); nothing will be saved", esp_err_to_name(err));
     }
+    /* Optional too, and after the panel: the card shares its init lines. lp_sdcard_mount logs why a card is not used. */
+    lp_sdcard_mount();
     lp_settings_defaults(&settings);
     const uint32_t seed = hardware_seed();
 

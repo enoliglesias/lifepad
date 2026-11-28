@@ -55,6 +55,14 @@ Take them before relying on the numbers from the simulator:
 - **Boot time.** Once the hardware is trusted, `CONFIG_SPIRAM_MEMTEST=n` skips the 8 MB PSRAM test at boot.
 - **Flash writes.** While a game is saved every 3 s, tap and hold life zones, animate the dice and open the flipped sheets, and watch for drift or tearing at the moment of a write (the log prints the writes slower than 20 ms). Code and read-only data run from PSRAM, and the panel's interrupt is IRAM-safe.
 
+### microSD
+
+Format the card as FAT32 or FAT16 (a card of 32 GB or less: Windows' own format offers them; exFAT does not work) and insert it with the board off. Then check on the board:
+
+- **Mount and check.** The boot log shows the card's size and `Probe file written and read back`. If the log says `No usable card (ESP_ERR_TIMEOUT)` with a card in, unplug the board and plug it back: a card that once switched to SPI mode stays there until it loses power, and a reset does not cut it.
+- **The panel.** With a card in, the boot screen and the game look the same as without one (no shifted colors or noise). GPIO1 and GPIO2 are also the panel's init lines, and its chip select must keep it deaf to the card's traffic.
+- **Without a card.** The board starts and plays as before; the log shows ESP-IDF's own errors (`sdmmc_card_init failed (0x107)`) and the warning `No usable card (ESP_ERR_TIMEOUT)`.
+
 ### Persistence (NVS)
 
 Built: see `knowledge/domain/persistence.md` and the storage notes in `knowledge/architecture/firmware.md`. Still open:

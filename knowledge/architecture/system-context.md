@@ -18,9 +18,9 @@ Lifepad is a life counter for Magic: The Gathering (Commander, Standard, ...) th
 |---|---|---|
 | Core library | `core/` | Game logic and formats (`lifepad_core`) and LVGL screens (`lifepad_ui`). Hardware-independent C11. |
 | Desktop simulator | `sim/` | SDL2 window plus mouse-as-touch, hosting the core. The main development target. |
-| Firmware | `firmware/` | ESP-IDF project for the board: display, touch, backlight and the LVGL port, hosting the core (see [firmware](firmware.md)). |
+| Firmware | `firmware/` | ESP-IDF project for the board: display, touch, backlight, the microSD card and the LVGL port, hosting the core (see [firmware](firmware.md)). |
 
-The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a `lp_settings_t`, optional platform hooks (`lp_ui_platform_t`: backlight, load, save, read_battery, load_records, save_records and read_time) and a random seed. The firmware passes `set_backlight` and the four storage hooks (NVS); the notes for the rest (the RTC, battery) and the measurements still to take are in `firmware/README.md`. Board-specific code (display, touch, backlight, battery) belongs to `firmware/` only ([ADR 0002](../adr/0002-hardware-independent-core.md), [ADR 0004](../adr/0004-own-board-layer.md)).
+The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a `lp_settings_t`, optional platform hooks (`lp_ui_platform_t`: backlight, load, save, read_battery, load_records, save_records and read_time) and a random seed. The firmware passes `set_backlight` and the four storage hooks (NVS); the notes for the rest (the RTC, battery) and the measurements still to take are in `firmware/README.md`. Board-specific code (display, touch, backlight, battery, microSD) belongs to `firmware/` only ([ADR 0002](../adr/0002-hardware-independent-core.md), [ADR 0004](../adr/0004-own-board-layer.md)).
 
 ## Repository layout
 
