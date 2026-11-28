@@ -64,6 +64,7 @@ void lp_settings_defaults(lp_settings_t *settings)
         .stay_awake_in_game = false,
         .match_play = false,
         .seat_name = {LP_NO_NAME, LP_NO_NAME, LP_NO_NAME, LP_NO_NAME},
+        .sound = LP_SOUND_OFF,
     };
 }
 
@@ -160,7 +161,7 @@ static bool bools_are_valid(const lp_settings_t *settings)
         }
     }
     return is_bool_byte(&settings->dim_when_idle) && is_bool_byte(&settings->stay_awake_in_game) &&
-           is_bool_byte(&settings->match_play);
+           is_bool_byte(&settings->match_play) && settings->sound < LP_SOUND_LEVEL_COUNT;
 }
 
 static bool seat_names_are_valid(const lp_settings_t *settings)
@@ -255,6 +256,15 @@ bool lp_settings_set_rule(lp_settings_t *settings, lp_rule_t rule, bool on)
         return false;
     }
     settings->rules[rule] = on;
+    return true;
+}
+
+bool lp_settings_set_sound(lp_settings_t *settings, lp_sound_level_t level)
+{
+    if (settings == NULL || (unsigned)level >= LP_SOUND_LEVEL_COUNT) {
+        return false;
+    }
+    settings->sound = (uint8_t)level;
     return true;
 }
 

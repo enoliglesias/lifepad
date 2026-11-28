@@ -1,5 +1,6 @@
 #include "board.h"
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -18,6 +19,7 @@
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "lifepad/sound.h"
 #include "lifepad/ui.h"
 
 static const char *TAG = "board";
@@ -65,8 +67,17 @@ static const char *TAG = "board";
 #define BOARD_TASK_STACK 3072
 #define BOARD_TASK_PRIORITY 2
 #define BOARD_TASK_CORE 0
-/* A failed backlight write is tried again after this long, unless a newer request arrives first. */
-#define BACKLIGHT_RETRY_MS 100
+/* A failed backlight write, or a buzzer left on by a failed write, is tried again after RETRY_FIRST_MS, then
+ * twice as long each time up to RETRY_MAX_MS, so a CH32 that stopped answering does not keep the bus busy (each
+ * try can wait out the driver's 1 s timeout). A newer backlight request is written at once. */
+#define RETRY_FIRST_MS 100
+#define RETRY_MAX_MS 2000
+/* A sound step this late (the task was stalled) restarts the rhythm from now. */
+#define SOUND_LATE_MS 10
+_Static_assert(configTICK_RATE_HZ >= 1000, "sound steps are timed in ticks and need 1 ms ones");
+/* What the board task's notification bits ask for; the values themselves wait in the atomics below. */
+#define NOTIFY_BACKLIGHT (1u << 0)
+#define NOTIFY_SOUND (1u << 1)
 
 /* ST7701 init commands for this panel, from Waveshare's board support package for this board
  * (waveshare/esp32_s3_touch_lcd_4 3.0.0, Apache License 2.0). */
@@ -111,6 +122,27 @@ static const st7701_lcd_init_cmd_t s_lcd_init_cmds[] = {
 static i2c_master_bus_handle_t s_i2c;
 static esp_io_expander_handle_t s_ch32;
 static TaskHandle_t s_task;
+/* Written from LVGL context, read by the board task after the notification that follows each write. */
+static atomic_uint s_backlight_percent;
+static atomic_uint s_sound;
+
+/* A write the board task still owes: `pending` until it succeeds, tried at `due`, `backoff_ms` after the last
+ * failure (0 until one). */
+typedef struct {
+    TickType_t due;
+    uint32_t backoff_ms;
+    bool pending;
+} retry_t;
+
+/* The sound the board task is playing: `next` is the step that starts at `due`. */
+typedef struct {
+    const uint16_t *steps;
+    size_t count;
+    size_t next;
+    TickType_t due;
+    bool active;
+    bool checked; /* the buzzer line was read back once during this sound */
+} sound_play_t;
 
 /* A quick reset can leave a chip halfway through a byte, holding SDA low: up to nine clocks let it finish, and a
  * stop condition (SDA rising while SCL is high) frees the bus. */
@@ -157,6 +189,19 @@ static esp_err_t i2c_start(void)
     return i2c_new_master_bus(&config, &s_i2c);
 }
 
+/* The lines just raised should read high. The CH32 has been seen accepting writes yet leaving a line low until
+ * it lost power (a reset of the ESP32 does not reset it): logging the whole input byte then tells whether every
+ * output is stuck or only some. Only logs, since the board may still work. */
+static void check_outputs(void)
+{
+    const uint32_t raised = CH32_TOUCH_RESET | CH32_LCD_RESET | CH32_SD_D3 | CH32_SYS_EN;
+    uint32_t levels = 0;
+    if (esp_io_expander_get_level(s_ch32, 0xFF, &levels) == ESP_OK && (levels & raised) != raised) {
+        ESP_LOGW(TAG, "CH32 outputs not applied (inputs 0x%02X, expected 0x%02X high); unplug the board to reset it",
+                 (unsigned)levels, (unsigned)raised);
+    }
+}
+
 /* Finds the CH32 (it can still be starting after a quick reset) and resets the panel and the touch controller with
  * the backlight and buzzer off. Its driver leaves every line an output at 0, SYS_EN included, which drops the power
  * hold on battery: SYS_EN goes back up first, with the card's DAT3. */
@@ -181,6 +226,7 @@ static esp_err_t ch32_start(void)
     ESP_RETURN_ON_ERROR(esp_io_expander_set_level(s_ch32, CH32_LCD_RESET | CH32_TOUCH_RESET, 1), TAG,
                         "release resets");
     vTaskDelay(pdMS_TO_TICKS(RESET_SETTLE_MS));
+    check_outputs();
     return ESP_OK;
 }
 
@@ -276,30 +322,146 @@ static esp_lcd_touch_handle_t touch_start(void)
     return NULL;
 }
 
-/* Writes the backlight requests lp_board_set_backlight leaves in its notification value, latest first. */
+/* After a try of `retry`: done on success, otherwise due again after a doubled backoff. */
+static void retry_done(retry_t *retry, bool ok)
+{
+    if (ok) {
+        retry->pending = false;
+        retry->backoff_ms = 0;
+        return;
+    }
+    retry->backoff_ms = retry->backoff_ms == 0 ? RETRY_FIRST_MS : retry->backoff_ms * 2;
+    if (retry->backoff_ms > RETRY_MAX_MS) {
+        retry->backoff_ms = RETRY_MAX_MS;
+    }
+    retry->due = xTaskGetTickCount() + pdMS_TO_TICKS(retry->backoff_ms);
+}
+
+static bool reached(TickType_t due, TickType_t now)
+{
+    /* The signed difference keeps working when the tick count wraps. */
+    return (int32_t)(now - due) >= 0;
+}
+
+/* Ticks from `now` until `due`, 0 once it has come. */
+static TickType_t until(TickType_t due, TickType_t now)
+{
+    return reached(due, now) ? 0 : due - now;
+}
+
+/* Writes the CH32's outputs with the buzzer off even when the driver's copy already says off: after a failed
+ * write that copy may not match the chip, and esp_io_expander_set_level skips writes the copy calls unneeded.
+ * The other lines are written from the copy too, which is right only because this task is the one writer after
+ * lp_board_init: any other writer would need a lock around the driver. */
+static esp_err_t buzzer_off_forced(void)
+{
+    uint32_t outputs = 0;
+    ESP_RETURN_ON_ERROR(s_ch32->read_output_reg(s_ch32, &outputs), TAG, "buzzer outputs");
+    return s_ch32->write_output_reg(s_ch32, outputs & ~(uint32_t)CH32_BUZZER);
+}
+
+/* Called before the first switch-off of a sound, at least LP_SOUND_STEP_MIN_MS after it was switched on. The CH32 has
+ * been seen accepting writes yet leaving EXIO6 low until it lost power (a reset of the ESP32 does not reset it),
+ * which only a reading of the pin shows. Warns once per boot; a failed read proves nothing and is ignored. */
+static void check_buzzer_on(void)
+{
+    static bool warned;
+    uint32_t level = 0;
+    if (!warned && esp_io_expander_get_level(s_ch32, CH32_BUZZER, &level) == ESP_OK && level == 0) {
+        ESP_LOGW(TAG, "The CH32 left the buzzer line low; unplug the board to reset it");
+        warned = true;
+    }
+}
+
+/* Switches the buzzer for every step whose time has come. A failed write ends the sound and leaves the buzzer
+ * to `silence`, which retries until a write switches it off. */
+static void advance_sound(sound_play_t *play, retry_t *silence)
+{
+    while (play->active && reached(play->due, xTaskGetTickCount())) {
+        const TickType_t now = xTaskGetTickCount();
+        /* Steps are timed from their planned start, so a slow write does not stretch the rhythm; after a longer
+         * stall (a flash write, a stuck bus) the sound resumes late instead of firing the missed steps at once. */
+        if (now - play->due > pdMS_TO_TICKS(SOUND_LATE_MS)) {
+            play->due = now;
+        }
+        const bool on = play->next < play->count && play->next % 2 == 0;
+        /* Once per sound: a read can wait out the driver's timeout, which would stretch the tone. */
+        if (!on && !play->checked) {
+            check_buzzer_on();
+            play->checked = true;
+        }
+        if (esp_io_expander_set_level(s_ch32, CH32_BUZZER, on ? 1 : 0) != ESP_OK) {
+            ESP_LOGW(TAG, "Buzzer write failed; sound stopped");
+            play->active = false;
+            silence->pending = true;
+            silence->due = now;
+            return;
+        }
+        if (play->next >= play->count) {
+            play->active = false;
+            return;
+        }
+        play->due += pdMS_TO_TICKS(play->steps[play->next]);
+        play->next++;
+    }
+}
+
+/* Writes the backlight and plays sounds: every CH32 write after boot happens here, so slow I2C never blocks the
+ * caller. A sound's steps and both retries are timed by the notification wait, so each request is served
+ * between the others' writes. */
 static void board_task(void *arg)
 {
     (void)arg;
     uint32_t percent = 0;
-    bool pending = false;
+    retry_t backlight = {0};
+    retry_t silence = {0};
     bool failing = false;
+    sound_play_t play = {0};
     for (;;) {
-        uint32_t requested = 0;
-        const TickType_t wait = pending ? pdMS_TO_TICKS(BACKLIGHT_RETRY_MS) : portMAX_DELAY;
-        if (xTaskNotifyWait(0, 0, &requested, wait) == pdTRUE) {
-            percent = requested > 100 ? 100 : requested;
-            pending = true;
+        TickType_t now = xTaskGetTickCount();
+        TickType_t wait = portMAX_DELAY;
+        if (backlight.pending) {
+            wait = until(backlight.due, now);
         }
-        if (!pending) {
+        if (silence.pending && until(silence.due, now) < wait) {
+            wait = until(silence.due, now);
+        }
+        if (play.active && until(play.due, now) < wait) {
+            wait = until(play.due, now);
+        }
+        uint32_t bits = 0;
+        xTaskNotifyWait(0, UINT32_MAX, &bits, wait);
+        now = xTaskGetTickCount();
+        if (bits & NOTIFY_BACKLIGHT) {
+            percent = atomic_load(&s_backlight_percent);
+            backlight.pending = true;
+            backlight.due = now;
+        }
+        if (bits & NOTIFY_SOUND) {
+            /* A new sound replaces the one playing; its first step switches the buzzer on at once and its last
+             * one off. One with no steps only leaves the buzzer off. */
+            play.count = lp_sound_steps((lp_sound_t)atomic_load(&s_sound), &play.steps);
+            play.next = 0;
+            play.due = now;
+            play.active = play.count > 0;
+            play.checked = false;
+            silence.pending = !play.active;
+            silence.due = now;
+        }
+        advance_sound(&play, &silence);
+        if (silence.pending && reached(silence.due, xTaskGetTickCount())) {
+            retry_done(&silence, buzzer_off_forced() == ESP_OK);
+        }
+        if (!backlight.pending || !reached(backlight.due, xTaskGetTickCount())) {
             continue;
         }
         const uint32_t duty = ((100 - percent) * CH32_PWM_MAX + 50) / 100;
         const esp_err_t err = custom_io_expander_set_pwm(s_ch32, (uint8_t)duty);
-        pending = err != ESP_OK;
-        if (pending && !failing) {
+        retry_done(&backlight, err == ESP_OK);
+        if (backlight.pending && !failing) {
             ESP_LOGW(TAG, "Backlight write failed (%s), retrying", esp_err_to_name(err));
         }
-        failing = pending;
+        failing = backlight.pending;
     }
 }
 
@@ -312,6 +474,9 @@ esp_err_t lp_board_init(lp_board_t *board)
     esp_lcd_panel_handle_t panel = NULL;
     ESP_RETURN_ON_ERROR(panel_start(&panel), TAG, "display");
     esp_lcd_touch_handle_t touch = touch_start();
+    /* From here the board task reports CH32 failures itself, once per streak; the drivers would log every retry. */
+    esp_log_level_set("custom_io", ESP_LOG_NONE);
+    esp_log_level_set("io_expander", ESP_LOG_NONE);
     TaskHandle_t task = NULL;
     ESP_RETURN_ON_FALSE(xTaskCreatePinnedToCore(board_task, "lp_board", BOARD_TASK_STACK, NULL, BOARD_TASK_PRIORITY,
                                                 &task, BOARD_TASK_CORE) == pdPASS,
@@ -326,5 +491,15 @@ void lp_board_set_backlight(uint8_t percent)
     if (s_task == NULL) {
         return;
     }
-    xTaskNotify(s_task, percent > 100 ? 100 : percent, eSetValueWithOverwrite);
+    atomic_store(&s_backlight_percent, percent > 100 ? 100 : percent);
+    xTaskNotify(s_task, NOTIFY_BACKLIGHT, eSetBits);
+}
+
+void lp_board_play_sound(lp_sound_t sound)
+{
+    if (s_task == NULL || (unsigned)sound >= LP_SOUND_COUNT) {
+        return;
+    }
+    atomic_store(&s_sound, (unsigned)sound);
+    xTaskNotify(s_task, NOTIFY_SOUND, eSetBits);
 }

@@ -73,12 +73,26 @@ const char *lpui_format_duration(uint32_t ms, char buf[UI_DURATION_SIZE])
     return buf;
 }
 
-/* After any change to life or counters: record who went out and announce a decided game. */
+void lpui_play_sound(lp_sound_t sound)
+{
+    const lp_ui_platform_t *platform = lpui_state.platform;
+    if (lp_sound_plays(sound, (lp_sound_level_t)lpui_state.settings->sound) && platform != NULL &&
+        platform->play_sound != NULL && !lpui_is_sleeping()) {
+        platform->play_sound(sound);
+    }
+}
+
+/* After any change to life or counters: record who went out and announce a decided game. A player newly out
+ * gets the alert; a decided game then asks for the fanfare, which replaces it. */
 void lpui_after_change(void)
 {
     /* Undo would now take back this change, not the pass. */
     lpui_table_end_take_back();
+    const uint8_t was_out = lp_stats_out_mask(lpui_state.stats);
     lp_stats_update_out(lpui_state.stats, lpui_state.game);
+    if ((lp_stats_out_mask(lpui_state.stats) & (uint8_t)~was_out) != 0) {
+        lpui_play_sound(LP_SOUND_ALERT);
+    }
     lpui_sheets_check_decided();
 }
 

@@ -135,6 +135,19 @@ static bool reason_is_stale(const lp_stats_t *stats, const lp_game_t *game, uint
            lp_game_out_reason(game, player, NULL) != (lp_out_reason_t)recorded;
 }
 
+_Static_assert(LP_MAX_PLAYERS <= 8, "lp_stats_out_mask has one bit per seat in a uint8_t");
+
+uint8_t lp_stats_out_mask(const lp_stats_t *stats)
+{
+    uint8_t mask = 0;
+    for (uint8_t seat = 0; stats != NULL && seat < LP_MAX_PLAYERS; seat++) {
+        if (stats->out_round[seat] != 0) {
+            mask |= (uint8_t)(1u << seat);
+        }
+    }
+    return mask;
+}
+
 void lp_stats_update_out(lp_stats_t *stats, const lp_game_t *game)
 {
     if (stats == NULL || game == NULL || is_ended(stats)) {

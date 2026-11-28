@@ -156,6 +156,9 @@ void lpui_open_tool(lpui_tool_t tool);
 void lpui_show_settings(lpui_settings_screen_t screen);
 void lpui_apply_brightness(void);
 bool lpui_is_sleeping(void);
+/* Asks the host for `sound` when lp_sound_plays allows it at the Sound setting, the hook is set and the screen
+ * is awake. */
+void lpui_play_sound(lp_sound_t sound);
 
 /* lpui_menu.c */
 void lpui_menu_create(void);

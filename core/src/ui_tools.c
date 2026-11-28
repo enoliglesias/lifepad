@@ -222,12 +222,14 @@ static void on_flicker(lv_timer_t *timer)
         }
         d->rolling = false;
         draw_dice(d);
+        lpui_play_sound(LP_SOUND_LAND);
         return;
     }
     for (uint8_t i = 0; i < d->count; i++) {
         d->values[i] = (uint8_t)(1 + lp_rng_below(&lpui_state.rng, k_sides[d->type]));
         show_number(d, i);
     }
+    lpui_play_sound(LP_SOUND_TICK);
 }
 
 static void roll_dice(dice_t *d)
@@ -372,8 +374,10 @@ static void anim_flip(lv_anim_t *a, int32_t value)
     lv_obj_set_style_transform_scale_x(c->coin, LV_MAX(LV_ABS(cosine) * 256 / LV_TRIGO_SIN_MAX, 1), 0);
     const bool turned = ((value + 500) / 1000) % 2 != 0;
     const bool heads = turned ? !c->start_heads : c->start_heads;
+    /* The face changes once per half turn, edge-on. */
     if (heads != c->shown_heads) {
         show_face(c, heads);
+        lpui_play_sound(LP_SOUND_TICK);
     }
 }
 
@@ -405,6 +409,7 @@ static void on_flip_done(lv_anim_t *a)
         c->flips++;
     }
     draw_history(c);
+    lpui_play_sound(LP_SOUND_LAND);
 }
 
 static void on_flip(lv_event_t *e)

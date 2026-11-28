@@ -58,6 +58,7 @@ void app_main(void)
     static lp_settings_t settings;
     static lp_ui_platform_t platform = {
         .set_backlight = lp_board_set_backlight,
+        .play_sound = lp_board_play_sound,
     };
     /* Without storage the board still plays; it only forgets everything when switched off. */
     err = lp_storage_init();

@@ -1,5 +1,5 @@
 /* The Waveshare ESP32-S3-Touch-LCD-4 Rev 4.0: the I2C bus, the CH32V003 helper, the ST7701 RGB panel, the GT911
- * touch controller and the backlight. The only module that knows pins and addresses, apart from the microSD card's
+ * touch controller, the backlight and the buzzer. The only module that knows pins and addresses, apart from the microSD card's
  * three SDMMC pins (sdcard.c). */
 #ifndef LP_BOARD_H
 #define LP_BOARD_H
@@ -9,6 +9,7 @@
 #include "esp_err.h"
 #include "esp_lcd_touch.h"
 #include "esp_lcd_types.h"
+#include "lifepad/sound.h"
 
 typedef struct {
     /* The RGB panel, already scanning out its frame buffer. Once the microSD card is mounted, send it no commands:
@@ -32,5 +33,10 @@ esp_err_t lp_board_init(lp_board_t *board);
 /* Asks for the backlight at `percent` (0 is off; above 100 counts as 100). Never blocks, so it can be called from
  * LVGL context: the board task writes the latest request over I2C. Ignored until lp_board_init has succeeded. */
 void lp_board_set_backlight(uint8_t percent);
+
+/* Plays `sound` on the buzzer (lp_sound_steps gives its rhythm), replacing one still playing. Never blocks, so it
+ * can be called from LVGL context: the board task switches the buzzer over I2C. Ignored for an unknown sound and
+ * until lp_board_init has succeeded. */
+void lp_board_play_sound(lp_sound_t sound);
 
 #endif

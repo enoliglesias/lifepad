@@ -421,6 +421,34 @@ static void bool_bytes_other_than_0_or_1_are_invalid(void)
     CHECK(!lp_settings_is_valid(&s));
 }
 
+static void sound_defaults_to_off_and_accepts_only_levels(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    CHECK(s.sound == LP_SOUND_OFF);
+    CHECK(lp_settings_set_sound(&s, LP_SOUND_ALL));
+    CHECK(s.sound == LP_SOUND_ALL);
+    CHECK(lp_settings_is_valid(&s));
+    CHECK(lp_settings_set_sound(&s, LP_SOUND_OFF));
+    CHECK(s.sound == LP_SOUND_OFF);
+    CHECK(lp_settings_set_sound(&s, LP_SOUND_ALERTS));
+    CHECK(s.sound == LP_SOUND_ALERTS);
+    CHECK(!lp_settings_set_sound(&s, LP_SOUND_LEVEL_COUNT));
+    CHECK(!lp_settings_set_sound(&s, (lp_sound_level_t)-1));
+    CHECK(!lp_settings_set_sound(NULL, LP_SOUND_ALL));
+    CHECK(s.sound == LP_SOUND_ALERTS);
+}
+
+static void corrupted_sound_is_invalid(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    s.sound = LP_SOUND_LEVEL_COUNT;
+    CHECK(!lp_settings_is_valid(&s));
+    s.sound = 0xFF;
+    CHECK(!lp_settings_is_valid(&s));
+}
+
 static void overlong_name_input_is_rejected(void)
 {
     lp_settings_t s;
@@ -514,6 +542,8 @@ int main(void)
     renaming_keeps_the_seat();
     corrupted_new_fields_are_invalid();
     bool_bytes_other_than_0_or_1_are_invalid();
+    sound_defaults_to_off_and_accepts_only_levels();
+    corrupted_sound_is_invalid();
     overlong_name_input_is_rejected();
     bytes_after_a_name_are_ignored();
     language_defaults_to_spanish_and_accepts_only_languages();

@@ -175,6 +175,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .rowi .sub { font-size: 12px; font-weight: 600; color: var(--text-2); display: block; }
 .rowi .grow { flex: 1; }
 .rowi.lang-row .seg { width: 220px; }
+.rowi.crown-row .seg, .rowi.sound-row .seg { width: 252px; }
 .chev { color: var(--text-2); font-size: 22px; }
 /* Records */
 .rec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -351,7 +352,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .wincard span { font-size: 13px; font-weight: 700; color: var(--text-2); }
 .wincard .btnrow { width: 100%; margin-top: 12px; }
 .hub .trophy { color: var(--accent); display: grid; place-items: center; }
-/* Monarch crown, placed by Settings -> Table -> Monarch crown. */
+/* Monarch crown, placed by Settings -> Table -> Crown. */
 .chip.crownchip { color: var(--accent); padding: 0 9px; }
 .chips .brk { flex-basis: 100%; height: 0; }
 /* Commander tax chip and its counters row */
@@ -412,7 +413,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Drain or hit everyone</td><td>Game menu &rarr; <b>Drain</b>: drain (each opponent loses X, you gain what they lost), each opponent loses X, everyone loses X or everyone gains X, in one step.</td></tr>
     <tr><td>Fix a turn mistake</td><td>Game menu &rarr; <b>Turn</b> &minus; / +.</td></tr>
     <tr><td>Pick who starts</td><td>Game menu &rarr; <b>First player</b>. A random player flashes, becomes active, and the turn count restarts at 1; queued extra turns and the End turn rows in the History are dropped.</td></tr>
-    <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A gold crown appears on their panel: in the name pill by default, or as a chip next to the counters or in the outer top corner (Settings &rarr; Table &rarr; <b>Monarch crown</b>). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel. Shortcut: tap the crown (the chip, the corner crown, or the Monarch's name pill when it is not their turn). When the Monarch ends their turn, their panel reminds them to draw a card.</td></tr>
+    <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A gold crown appears on their panel: in the name pill by default, or as a chip next to the counters or in the outer top corner (Settings &rarr; Table &rarr; <b>Crown</b>). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel. Shortcut: tap the crown (the chip, the corner crown, or the Monarch's name pill when it is not their turn). When the Monarch ends their turn, their panel reminds them to draw a card.</td></tr>
     <tr><td>Pay commander tax</td><td>Tap the <b>TAX</b> chip at the bottom of your panel each time you cast your commander from the command zone: the tax to pay goes up by 2. A mistake? Hold the chip for the counters sheet (&minus;2 / +2 and Reset) or use History &rarr; Undo. Settings &rarr; Game rules &rarr; <b>Commander tax</b> hides it.</td></tr>
     <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
     <tr><td>Set an exact life total</td><td>Hold your name pill &rarr; <b>Change life</b>. Type the amount, then <b>Lose</b>, <b>Gain</b> or <b>Set to</b>. One step for "lose 17" or "your life total becomes 20"; History &rarr; Undo takes it back.</td></tr>
@@ -427,6 +428,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Track poison</td><td>Off by default. Settings &rarr; Game rules &rarr; <b>Poison counters</b> adds a poison chip to each panel and a Poison row to the counters sheet.</td></tr>
     <tr><td>Leave the game</td><td>Game menu &rarr; <b>Main menu</b>. One tap is enough because the game is kept: the Play page shows <b>Resume game</b> until you start a new one.</td></tr>
     <tr><td>See how the game is going</td><td>Game menu &rarr; <b>Summary</b>: game time, rounds, and per player the turns played, time spent in their turns (with the average), life lost and gained, commander damage dealt, and who is out since which round. The player with the longest single turn shows their time in gold. Tap a player for the detail: longest turn, lowest life, commander damage dealt and taken, time as Monarch and how they went out.</td></tr>
+    <tr><td>Turn on sound</td><td>Off by default; pick Alerts or All in Settings &rarr; Table &rarr; <b>Sound</b>. <b>Alerts</b>: the board beeps twice when a reminder shows (your upkeep or end step, the Monarch's draw) and when a player goes out, and plays a short fanfare with the winner card. <b>All</b> also beeps at End turn (when no reminder shows) and First player, ticks while you hold a life half (one tick per step, so you can count without looking) and while the dice roll or the coin flips, with a beep when they land. Life taps and menus stay silent, and nothing sounds while the screen sleeps.</td></tr>
     <tr><td>Finish a game</td><td>When only one player is left, a card announces the winner: <b>End game</b> finishes it, <b>Keep playing</b> goes back to the table (for example if someone is kept in). To finish earlier, for example when a player concedes, open Summary &rarr; <b>End game</b> and tap the winner's panel. The finished game shows its final summary; the hub turns into a trophy that opens it again.</td></tr>
     <tr><td>Play again</td><td>Final summary &rarr; <b>Rematch</b>: same format, players, names and colors, everything reset, and a new random first player (in a best of three: <b>Next game</b> or <b>New match</b>). <b>Main menu</b> keeps the summary: the Play page shows <b>Last game</b> until a new game starts.</td></tr>
     <tr><td>Restart</td><td>Game menu &rarr; <b>Restart</b>, then tap it again within 3 s. Life, counters, the Monarch, turns, the statistics and the history reset; format and players stay.</td></tr>
@@ -477,7 +479,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <section>
   <h2>Monarch crown placements</h2>
-  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Settings &rarr; Table &rarr; <b>Monarch crown</b> picks where the crown shows: Name (default), Chip or Corner. Player 1 (bottom left) is the Monarch in every figure. All are live: tap the panels, end turns, tap the crown to give the Monarch to someone else.</p>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Settings &rarr; Table &rarr; <b>Crown</b> picks where the crown shows: Name (default), Chip or Corner. Player 1 (bottom left) is the Monarch in every figure. All are live: tap the panels, end turns, tap the crown to give the Monarch to someone else.</p>
   <div class="row" id="crown-row"></div>
 </section>
 
@@ -1955,14 +1957,48 @@ const tableScreen = el(sub('Table', `
   <div class="label">Hold a half to change life by</div>
   <div class="seg"><div>1</div><div class="sel">5</div><div>10</div></div>
   <div class="rows">
-    <div class="rowi"><span class="grow">Turn counter on the hub<span class="sub">Off: the hub shows a menu icon</span></span><span class="toggle on"></span></div>
-    <div class="rowi"><span class="grow">Turn timer<span class="sub">Clock under the turn, restarts each turn</span></span><span class="toggle on"></span></div>
-  </div>
-  <div class="label">Monarch crown</div>
-  <div class="seg crownseg"><div>Chip</div><div class="sel">Name</div><div>Corner</div></div>`));
-tableScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
-tableScreen.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('div').forEach(d => d.onclick = () => seg.querySelectorAll('div').forEach(x => x.classList.toggle('sel', x === d))));
-figure('settings-row', 'Table', ['How the table behaves while you play. The hold step applies to every half; a single tap is always 1.', 'Monarch crown: where the Monarch\'s crown shows (see "Monarch crown placements").'], tableScreen, true);
+    <div class="rowi compact"><span class="grow">Turn counter on the hub<span class="sub">Off: the hub shows a menu icon</span></span><span class="toggle on"></span></div>
+    <div class="rowi compact"><span class="grow">Turn timer<span class="sub">Clock under the turn, restarts each turn</span></span><span class="toggle on"></span></div>
+    <div class="rowi compact crown-row"><span class="grow">Crown</span><div class="seg crownseg"><div>Chip</div><div class="sel">Name</div><div>Corner</div></div></div>
+    <div class="rowi compact sound-row"><span class="grow">Sound</span><div class="seg"><div class="sel" data-level="0">Off</div><div data-level="1">Alerts</div><div data-level="2">All</div></div></div>
+  </div>`));
+/* Four rows under the hold step: packed like Display to keep at least 24 px below. */
+tableScreen.style.gap = '10px';
+/* The board's buzzer has one fixed pitch, so its sounds are on/off rhythms; the page plays the same rhythms (ms). */
+const SOUND_ALERT = [150, 150, 150];
+const SOUND_FANFARE = [...Array(11).fill([25, 25]).flat(), 25, 175, 90, 70, 90, 70, 90, 70, 450, 150, 120, 70, 700];
+/* All: a 60 ms beep for End turn and First player, a 20 ms tick per hold step, per dice flicker (every 70 ms
+ * for 0.9 s) and per half turn of the coin, and a 120 ms beep when they land. */
+const SOUND_TURN = [60];
+const SOUND_DICE = [...Array(12).fill([20, 50]).flat(), 120];
+const playSound = steps => {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  const ctx = playSound.ctx || (playSound.ctx = new Ctx());
+  let t = ctx.currentTime + 0.05;
+  steps.forEach((ms, i) => {
+    if (i % 2 === 0) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'square'; osc.frequency.value = 2700; gain.gain.value = 0.05;
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t); osc.stop(t + ms / 1000);
+    }
+    t += ms / 1000;
+  });
+};
+tableScreen.querySelectorAll('.rowi:not(.crown-row):not(.sound-row)').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
+tableScreen.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('div').forEach(d => d.onclick = () => {
+  seg.querySelectorAll('div').forEach(x => x.classList.toggle('sel', x === d));
+  /* Picking Alerts or All plays the alert, so the table knows what it will hear. */
+  if (d.dataset.level && d.dataset.level !== '0') playSound(SOUND_ALERT);
+}));
+figure('settings-row', 'Table', ['How the table behaves while you play. The hold step applies to every half; a single tap is always 1.',
+  'Crown: where the Monarch\'s crown shows (see "Monarch crown placements").',
+  'Sound, Off by default. <b>Alerts</b>: two 150 ms beeps when a reminder shows (upkeep, end step, the Monarch\'s draw) and when a player goes out, and a fanfare with the winner card. <b>All</b> adds a short beep at End turn and First player, a tick at each step of a held life half, and ticks while the dice roll or the coin flips, with a beep when they land. Picking Alerts or All plays the alert. No sound on life taps or menu buttons, and nothing while the screen sleeps. <a href="#" data-play="alert">Play the alert</a> &middot; <a href="#" data-play="fanfare">Play the fanfare</a> &middot; <a href="#" data-play="turn">Play End turn</a> &middot; <a href="#" data-play="dice">Play a dice roll</a>'], tableScreen, true);
+document.querySelectorAll('[data-play]').forEach(a => a.onclick = ev => {
+  ev.preventDefault();
+  playSound({alert: SOUND_ALERT, fanfare: SOUND_FANFARE, turn: SOUND_TURN, dice: SOUND_DICE}[a.dataset.play]);
+});
 const displayScreen = el(sub('Display', `
   <div class="label">Brightness</div>
   <div class="slider"><div class="track"><div class="fill" style="width:70%"></div><div class="knob" style="left:70%"></div></div></div>
@@ -2200,7 +2236,7 @@ const ES = new Map(Object.entries({
   'Save': 'Guardar', 'Hold a half to change life by': 'Al mantener una mitad, la vida cambia de',
   'Turn counter on the hub': 'Contador de turnos en el centro', 'Off: the hub shows a menu icon': 'Apagado: el centro muestra un icono de menú',
   'Turn timer': 'Reloj de turno', 'Clock under the turn, restarts each turn': 'Reloj bajo el turno, empieza de cero cada turno',
-  'Monarch crown': 'Corona del Monarca', 'Corner': 'Esquina', 'Brightness': 'Brillo', 'Sleep after': 'Apagar tras',
+  'Crown': 'Corona', 'Sound': 'Sonido', 'Off': 'No', 'Alerts': 'Avisos', 'All': 'Todo', 'Corner': 'Esquina', 'Brightness': 'Brillo', 'Sleep after': 'Apagar tras',
   'Never': 'Nunca', 'Dim when idle': 'Atenuar en reposo', 'After 1 min without touches': 'Tras 1 min sin tocar',
   'Stay awake during a game': 'No apagar durante la partida', 'Language': 'Idioma', 'Poison counters': 'Contadores de veneno',
   'Off by default': 'Desactivado de serie', 'Commander damage': 'Daño de comandante', 'Commander games only': 'Solo en Commander',

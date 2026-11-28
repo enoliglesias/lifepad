@@ -239,6 +239,7 @@ static void on_action(lv_event_t *e)
         lpui_sheets_close();
         lpui_table_refresh();
         lpui_table_flash(seat);
+        lpui_play_sound(LP_SOUND_TURN);
         break;
     }
     case ACT_MONARCH:
@@ -793,6 +794,7 @@ static void open_card(uint8_t winner)
     lv_label_set_text_fmt(s_card_sub, lpui_text(LP_TEXT_ROUND_AT), (unsigned)lp_game_turn(lpui_state.game),
                           lpui_format_duration(lpui_state.stats->game_ms, time));
     lpui_sheet_show(s_card, true);
+    lpui_play_sound(LP_SOUND_FANFARE);
 }
 
 void lpui_sheets_check_decided(void)

@@ -66,6 +66,10 @@ bool lp_stats_life_undone(lp_stats_t *stats, const lp_game_t *game, uint8_t play
  * out on a total is recorded again with that reason. Does nothing for NULL arguments or an ended game. */
 void lp_stats_update_out(lp_stats_t *stats, const lp_game_t *game);
 
+/* One bit per seat (bit 0 is seat 0) for every player recorded as out (`out_round` other than 0), or 0 for NULL.
+ * Compared before and after lp_stats_update_out, it tells who has just gone out. */
+uint8_t lp_stats_out_mask(const lp_stats_t *stats);
+
 /* Closes the turn in progress as a played turn, keeps the name of each seat in the game from `settings`
  * (other seats get ""), and ends the
  * game with `winner` (a player or LP_NO_PLAYER). Returns false for NULL arguments, an invalid winner or

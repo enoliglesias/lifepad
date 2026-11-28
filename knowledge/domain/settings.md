@@ -5,7 +5,7 @@ status: active
 
 # Settings
 
-`lp_settings_t` (`core/include/lifepad/settings.h`) holds the user's preferences. It is plain data; the UI saves it together with the game ([persistence](persistence.md)). `lp_settings_defaults` fills it; setters validate and change nothing when they return false. `lp_settings_is_valid` checks a whole struct (colors in range and unique per seat, layouts, crown placement, language, brightness range, sleep and hold-step options, saved names and seat names) so data loaded from storage can be rejected (it also requires every bool to be stored as 0 or 1, since reading any other byte as `bool` is undefined); `lp_settings_layout` also falls back to `LP_LAYOUT_FACING` if the stored layout is out of range.
+`lp_settings_t` (`core/include/lifepad/settings.h`) holds the user's preferences. It is plain data; the UI saves it together with the game ([persistence](persistence.md)). `lp_settings_defaults` fills it; setters validate and change nothing when they return false. `lp_settings_is_valid` checks a whole struct (colors in range and unique per seat, layouts, crown placement, language, brightness range, sleep and hold-step options, saved names and seat names, and `sound` within `lp_sound_level_t`) so data loaded from storage can be rejected (it also requires every bool to be stored as 0 or 1, since reading any other byte as `bool` is undefined); `lp_settings_layout` also falls back to `LP_LAYOUT_FACING` if the stored layout is out of range.
 
 | Field | Default | Rules |
 |---|---|---|
@@ -23,6 +23,7 @@ status: active
 | `match_play` | false | The Play page's **Best of 3** switch for Standard: Start begins a best-of-three match ([match](match.md)). Kept between games, so the last choice stays. |
 | `names[8]` | all empty | The playgroup's saved names, `LP_NAME_SLOTS` (8) slots. |
 | `seat_name[4]` | `LP_NO_NAME` | Saved-name slot shown for each seat, or `LP_NO_NAME` for the default "Player N". |
+| `sound` | `LP_SOUND_OFF` | `lp_sound_level_t` stored in a byte: Off, Alerts (reminders, players out, the winner) or All (also End turn, First player, holds, dice and coin) ([sound](sound.md)): Settings → Table → Sound. `lp_settings_set_sound` accepts only those. The last field, in what was padding at the end of the struct, so a version 12 save still loads, with `sound` set to Off ([persistence](persistence.md)). |
 
 The eight colors (`lp_color_t`) are names only; their RGB values belong to the UI theme ([screens](../architecture/screens.md)).
 

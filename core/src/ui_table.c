@@ -299,7 +299,9 @@ static void show_life(uint8_t seat)
     lv_obj_remove_flag(p->delta, LV_OBJ_FLAG_HIDDEN);
 }
 
-static void change_life(uint8_t seat, int delta)
+/* `held`: a step of a held half, which ticks when it changes the life (not at the limit), before
+ * lpui_after_change, so a step that puts the player out gets the alert instead. */
+static void change_life(uint8_t seat, int delta, bool held)
 {
     const int before = lp_game_life(game(), seat);
     /* While the delta pill shows, the burst adds up in one log entry. */
@@ -317,6 +319,9 @@ static void change_life(uint8_t seat, int delta)
     lv_timer_resume(s_tally_timer[seat]);
     show_life(seat);
     refresh_out(seat);
+    if (held && lp_game_life(game(), seat) != before) {
+        lpui_play_sound(LP_SOUND_TICK);
+    }
     lpui_after_change();
 }
 
@@ -344,7 +349,7 @@ static void on_repeat(lv_timer_t *timer)
         return;
     }
     if (s_repeat_sign[seat] != 0) {
-        change_life(seat, s_repeat_sign[seat] * hold_step());
+        change_life(seat, s_repeat_sign[seat] * hold_step(), true);
     }
 }
 
@@ -360,14 +365,14 @@ static void on_zone(lv_event_t *e)
         lv_obj_add_state(seam, LV_STATE_PRESSED);
         break;
     case LV_EVENT_SHORT_CLICKED:
-        change_life(zone->seat, zone->sign);
+        change_life(zone->seat, zone->sign, false);
         break;
     case LV_EVENT_LONG_PRESSED:
         s_repeat_sign[zone->seat] = zone->sign;
         lv_timer_reset(s_repeat_timer[zone->seat]);
         lv_timer_resume(s_repeat_timer[zone->seat]);
         /* After arming: if this change puts the player out, refresh_out stops the repeat. */
-        change_life(zone->seat, zone->sign * hold_step());
+        change_life(zone->seat, zone->sign * hold_step(), true);
         break;
     case LV_EVENT_RELEASED:
     case LV_EVENT_PRESS_LOST:
@@ -538,8 +543,8 @@ static void drop_queues(void)
 
 /* `was` just ended their turn and `next` begins theirs: the end-step reminders of one and the upkeep reminders
  * of the other. A Monarch with end-step reminders gets the draw as their first card instead of the pill, so
- * the two never cover each other. */
-static void queue_turn_reminders(uint8_t was, uint8_t next)
+ * the two never cover each other. Returns whether anything is shown: a card queued or the draw pill. */
+static bool queue_turn_reminders(uint8_t was, uint8_t next)
 {
     drop_queues();
     hide_reminders();
@@ -556,6 +561,7 @@ static void queue_turn_reminders(uint8_t was, uint8_t next)
     if (!lp_game_is_out(game(), next)) {
         queue(next, LP_REMINDER_UPKEEP);
     }
+    return draws || s_due_count[was] > 0 || s_due_count[next] > 0;
 }
 
 static void next_card(uint8_t seat)
@@ -678,7 +684,7 @@ static void on_name_tap(lv_event_t *e)
     if (lp_history_end_turn(lpui_state.history, game(), lpui_state.stats)) {
         const uint8_t next = lp_game_active(game());
         /* A player who is out is not drawing, and a banner or card would cover their OUT scrim. */
-        queue_turn_reminders(seat, next);
+        lpui_play_sound(queue_turn_reminders(seat, next) ? LP_SOUND_ALERT : LP_SOUND_TURN);
         /* A tap after End turn starts a new pill: the History has a new entry between the two. */
         for (uint8_t s = 0; s < LP_MAX_PLAYERS; s++) {
             s_burst[s] = false;

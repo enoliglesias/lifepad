@@ -12,6 +12,14 @@ _Static_assert(sizeof(lp_save_t) == 1480, "lp_save_t layout changed: bump LP_SAV
 _Static_assert(offsetof(lp_save_t, checksum) + sizeof(uint32_t) == sizeof(lp_save_t),
                "the checksum must be the last bytes of lp_save_t");
 
+/* Version 12 had no `sound`: it now sits in what was padding after `seat_name`, so a version 12 blob has the
+ * same size and layout and only that byte needs a value. */
+#define SAVE_VERSION_NO_SOUND 12u
+_Static_assert(offsetof(lp_settings_t, sound) ==
+                   offsetof(lp_settings_t, seat_name) + sizeof(((lp_settings_t *)0)->seat_name),
+               "`sound` must stay where version 12 had padding");
+_Static_assert(sizeof(lp_settings_t) == 188, "lp_settings_t changed size: version 12 blobs no longer fit");
+
 /* A match is played only in a Standard game, which always has LP_MATCH_PLAYERS players. */
 static bool match_fits(const lp_match_t *match, const lp_game_t *game, lp_format_t format)
 {
@@ -73,8 +81,18 @@ bool lp_save_unpack(const lp_save_t *save, lp_settings_t *settings, lp_game_t *g
     /* Read the flag as a byte: a corrupted bool would be undefined behavior to use directly. */
     unsigned char in_game_byte;
     memcpy(&in_game_byte, &save->in_game, 1);
-    if (save->magic != LP_SAVE_MAGIC || save->version != LP_SAVE_VERSION ||
-        save->checksum != lp_save_checksum(save) || in_game_byte > 1 || !lp_settings_is_valid(&save->settings)) {
+    const bool no_sound = save->version == SAVE_VERSION_NO_SOUND;
+    if (save->magic != LP_SAVE_MAGIC || (save->version != LP_SAVE_VERSION && !no_sound) ||
+        save->checksum != lp_save_checksum(save) || in_game_byte > 1) {
+        return false;
+    }
+    /* Version 12's padding byte is set, never read: it may hold anything. */
+    lp_settings_t loaded;
+    memcpy(&loaded, &save->settings, sizeof loaded);
+    if (no_sound) {
+        loaded.sound = LP_SOUND_OFF;
+    }
+    if (!lp_settings_is_valid(&loaded)) {
         return false;
     }
     const bool playing = in_game_byte == 1;
@@ -84,7 +102,7 @@ bool lp_save_unpack(const lp_save_t *save, lp_settings_t *settings, lp_game_t *g
                     !match_fits(&save->match, &save->game, save->format))) {
         return false;
     }
-    memcpy(settings, &save->settings, sizeof *settings);
+    memcpy(settings, &loaded, sizeof *settings);
     if (playing) {
         memcpy(game, &save->game, sizeof *game);
         memcpy(stats, &save->stats, sizeof *stats);

@@ -276,6 +276,98 @@ static void wrong_version_is_rejected(void)
     expect_rejected(&save);
 }
 
+static void sound_is_saved(void)
+{
+    state_t in;
+    sample(&in);
+    in.settings.sound = LP_SOUND_ALL;
+    lp_save_t save;
+    CHECK(lp_save_pack(&save, &in.settings, &in.game, &in.stats, &in.history, &in.match, in.format, in.in_game));
+    state_t out;
+    memset(&out, 0, sizeof out);
+    CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.stats, &out.history, &out.match, &out.format,
+                         &out.in_game));
+    CHECK(out.settings.sound == LP_SOUND_ALL);
+}
+
+/* A version 12 blob: the same layout, with whatever its padding held where `sound` now is. */
+static void version_12(lp_save_t *save, unsigned char sound_byte, bool in_game)
+{
+    state_t in;
+    sample(&in);
+    in.in_game = in_game;
+    CHECK(lp_save_pack(save, &in.settings, &in.game, &in.stats, &in.history, &in.match, in.format, in.in_game));
+    save->version = 12;
+    save->settings.sound = sound_byte;
+    save->checksum = lp_save_checksum(save);
+}
+
+static void a_version_12_save_loads_with_sound_off(void)
+{
+    const unsigned char bytes[] = {0, 1, 0x5A};
+    for (size_t i = 0; i < sizeof bytes; i++) {
+        lp_save_t save;
+        version_12(&save, bytes[i], true);
+        state_t out;
+        memset(&out, 0, sizeof out);
+        CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.stats, &out.history, &out.match, &out.format,
+                             &out.in_game));
+        CHECK(out.settings.sound == LP_SOUND_OFF);
+        CHECK(out.in_game);
+        CHECK(out.settings.hold_step == 10);
+        CHECK(strcmp(lp_settings_seat_name(&out.settings, 2), "ANA") == 0);
+        CHECK(lp_game_life(&out.game, 1) == 27);
+    }
+}
+
+static void a_version_12_save_without_a_game_keeps_its_settings(void)
+{
+    lp_save_t save;
+    version_12(&save, 1, false);
+    state_t out;
+    memset(&out, 0x5A, sizeof out);
+    CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.stats, &out.history, &out.match, &out.format,
+                         &out.in_game));
+    CHECK(!out.in_game);
+    CHECK(out.settings.sound == LP_SOUND_OFF);
+    CHECK(out.settings.crown == LP_CROWN_CORNER);
+    CHECK(lp_history_count(&out.history) == 0);
+}
+
+static void a_version_12_save_is_still_checked(void)
+{
+    lp_save_t save;
+    version_12(&save, 0, true);
+    save.settings.brightness = 0;
+    save.checksum = lp_save_checksum(&save);
+    expect_rejected(&save);
+
+    version_12(&save, 0, true);
+    save.checksum ^= 1;
+    expect_rejected(&save);
+}
+
+/* Only version 12 has its `sound` byte overwritten: in a current blob a bad byte is corruption. */
+static void a_current_save_with_a_bad_sound_byte_is_rejected(void)
+{
+    state_t in;
+    sample(&in);
+    lp_save_t save;
+    CHECK(lp_save_pack(&save, &in.settings, &in.game, &in.stats, &in.history, &in.match, in.format, in.in_game));
+    save.settings.sound = 0x5A;
+    save.checksum = lp_save_checksum(&save);
+    expect_rejected(&save);
+}
+
+static void versions_before_12_are_rejected(void)
+{
+    lp_save_t save;
+    version_12(&save, 0, true);
+    save.version = 11;
+    save.checksum = lp_save_checksum(&save);
+    expect_rejected(&save);
+}
+
 static void null_arguments_are_rejected(void)
 {
     state_t st;
@@ -430,6 +522,12 @@ int main(void)
     a_leave_is_saved_with_its_history();
     a_match_is_saved_with_the_game();
     a_bad_match_is_rejected();
+    sound_is_saved();
+    a_version_12_save_loads_with_sound_off();
+    a_version_12_save_without_a_game_keeps_its_settings();
+    a_version_12_save_is_still_checked();
+    a_current_save_with_a_bad_sound_byte_is_rejected();
+    versions_before_12_are_rejected();
     puts("save tests passed");
     return 0;
 }

@@ -18,20 +18,20 @@ Lifepad is a life counter for Magic: The Gathering (Commander, Standard, ...) th
 |---|---|---|
 | Core library | `core/` | Game logic and formats (`lifepad_core`) and LVGL screens (`lifepad_ui`). Hardware-independent C11. |
 | Desktop simulator | `sim/` | SDL2 window plus mouse-as-touch, hosting the core. The main development target. |
-| Firmware | `firmware/` | ESP-IDF project for the board: display, touch, backlight, the microSD card and the LVGL port, hosting the core (see [firmware](firmware.md)). |
+| Firmware | `firmware/` | ESP-IDF project for the board: display, touch, backlight, the buzzer, the microSD card and the LVGL port, hosting the core (see [firmware](firmware.md)). |
 
-The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a `lp_settings_t`, optional platform hooks (`lp_ui_platform_t`: backlight, load, save, read_battery, load_records, save_records and read_time) and a random seed. The firmware passes `set_backlight` and the four storage hooks (NVS); the notes for the rest (the RTC, battery) and the measurements still to take are in `firmware/README.md`. Board-specific code (display, touch, backlight, battery, microSD) belongs to `firmware/` only ([ADR 0002](../adr/0002-hardware-independent-core.md), [ADR 0004](../adr/0004-own-board-layer.md)).
+The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a `lp_settings_t`, optional platform hooks (`lp_ui_platform_t`: backlight, load, save, read_battery, load_records, save_records, read_time and play_sound) and a random seed. The firmware passes `set_backlight`, `play_sound` and the four storage hooks (NVS); the notes for the rest (the RTC, battery) and the measurements still to take are in `firmware/README.md`. Board-specific code (display, touch, backlight, buzzer, battery, microSD) belongs to `firmware/` only ([ADR 0002](../adr/0002-hardware-independent-core.md), [ADR 0004](../adr/0004-own-board-layer.md)).
 
 ## Repository layout
 
-- `core/include/lifepad/`: public headers `game.h`, `format.h`, `settings.h`, `dice.h`, `stats.h`, `history.h`, `match.h`, `save.h`, `battery.h`, `records.h`, `text.h`, `ui.h` (also `LP_SCREEN_W` / `LP_SCREEN_H`, 480x480).
-- `core/src/`: logic in `game.c`, `format.c`, `settings.c`, `dice.c`, `stats.c`, `history.c`, `match.c`, `save.c`, `battery.c`, `records.c`, `text.c`; screens in `ui*.c` (see [screens](screens.md)).
+- `core/include/lifepad/`: public headers `game.h`, `format.h`, `settings.h`, `dice.h`, `stats.h`, `history.h`, `match.h`, `save.h`, `battery.h`, `records.h`, `sound.h`, `text.h`, `ui.h` (also `LP_SCREEN_W` / `LP_SCREEN_H`, 480x480).
+- `core/src/`: logic in `game.c`, `format.c`, `settings.c`, `dice.c`, `stats.c`, `history.c`, `match.c`, `save.c`, `battery.c`, `records.c`, `text.c`, `sound.c`; screens in `ui*.c` (see [screens](screens.md)).
 - `core/lv_conf_common.h`: the LVGL options shared by the simulator and the firmware.
 - `core/assets/`: generated fonts and icons (`lp_assets.h`; the coin's mana symbols come from the Mana font, see [ADR 0003](../adr/0003-generated-fonts-and-icons.md)) and the license `OFL.txt` with the copyright lines of Montserrat and the Mana font.
 - `tools/`: `gen_fonts.py` and `gen_icons.py`, which regenerate `core/assets/` ([ADR 0003](../adr/0003-generated-fonts-and-icons.md)).
 - `design/mockups.html`: screen sketches and the user guide.
 - `design/brand/`: the logo and wordmark as one-color and color SVGs (paths only), for use outside the app.
-- `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, `test_stats.c`, `test_history.c`, `test_match.c`, `test_save.c`, `test_battery.c`, `test_records.c`, `test_text.c`, CTest tests named `game`, `format`, `settings`, `dice`, `stats`, `history`, `match`, `save`, `battery`, `records`, `text`.
+- `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, `test_stats.c`, `test_history.c`, `test_match.c`, `test_save.c`, `test_battery.c`, `test_records.c`, `test_text.c`, `test_sound.c`, CTest tests named `game`, `format`, `settings`, `dice`, `stats`, `history`, `match`, `save`, `battery`, `records`, `text`, `sound`.
 - `sim/`: `main.c`, `lv_conf.h`, `CMakeLists.txt` (the top-level CMake project of the simulator build).
 - `firmware/`: the ESP-IDF project (`CMakeLists.txt`, `sdkconfig.defaults`, `partitions.csv`, `dependencies.lock`, `main/`, `components/lifepad/`); see [firmware](firmware.md).
 - `scripts/sim.ps1`: configure, build, test and launch the simulator from any PowerShell.

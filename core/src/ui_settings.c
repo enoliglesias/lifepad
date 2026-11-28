@@ -3,8 +3,9 @@
 #include <string.h>
 
 #define CONTENT_W 400
-/* The Language row's English | Español control, as in the mockups. */
+/* The segmented controls on the right of the Language, Crown and Sound rows, as in the mockups. */
 #define LANGUAGE_SEGMENTS_W 220
+#define OPTION_SEGMENTS_W 252
 #define SLOT_W 195
 #define SLOT_H 56
 #define KEYBOARD_Y 214
@@ -53,6 +54,7 @@ static uint8_t s_edit_slot;
 /* Table and Display */
 static lv_obj_t *s_hold_options[LP_HOLD_STEP_OPTION_COUNT];
 static lv_obj_t *s_crown_options[LP_CROWN_COUNT];
+static lv_obj_t *s_sound_options[LP_SOUND_LEVEL_COUNT];
 static lv_obj_t *s_brightness;
 static lv_obj_t *s_sleep_options[LP_SLEEP_OPTION_COUNT];
 static lv_obj_t *s_language_options[LP_LANGUAGE_COUNT];
@@ -64,6 +66,7 @@ static lp_color_t s_swatch_ctx[LP_COLOR_COUNT];
 static uint8_t s_slot_ctx[LP_NAME_SLOTS];
 static uint8_t s_hold_ctx[LP_HOLD_STEP_OPTION_COUNT];
 static lp_crown_t s_crown_ctx[LP_CROWN_COUNT];
+static lp_sound_level_t s_sound_ctx[LP_SOUND_LEVEL_COUNT];
 static uint8_t s_sleep_ctx[LP_SLEEP_OPTION_COUNT];
 static lp_language_t s_language_ctx[LP_LANGUAGE_COUNT];
 static toggle_t s_toggle_ctx[TOGGLE_COUNT];
@@ -174,6 +177,23 @@ static lv_obj_t *add_segments(lv_obj_t *screen, int32_t y)
 {
     lv_obj_t *segments = lpui_box(screen, CONTENT_W, 56);
     lv_obj_set_pos(segments, 40, y);
+    lpui_fill(segments, UI_SURFACE_2, LV_OPA_COVER, 14);
+    lv_obj_set_style_pad_all(segments, 4, 0);
+    lv_obj_set_style_pad_column(segments, 4, 0);
+    lv_obj_set_flex_flow(segments, LV_FLEX_FLOW_ROW);
+    return segments;
+}
+
+/* A 58 px row named `title`, with a `width` wide segmented track on its right for the caller's options. */
+static lv_obj_t *add_segments_row(lv_obj_t *screen, int32_t y, lp_text_t title, int32_t width)
+{
+    lv_obj_t *row = lpui_box(screen, CONTENT_W, 58);
+    lv_obj_set_pos(row, 40, y);
+    lpui_fill(row, UI_SURFACE, LV_OPA_COVER, 14);
+    lv_obj_t *name = lpui_label_text(row, &lp_font_bold_16, UI_TEXT, title);
+    lv_obj_align(name, LV_ALIGN_LEFT_MID, 16, 0);
+    lv_obj_t *segments = lpui_box(row, width, 56);
+    lv_obj_align(segments, LV_ALIGN_RIGHT_MID, -1, 0);
     lpui_fill(segments, UI_SURFACE_2, LV_OPA_COVER, 14);
     lv_obj_set_style_pad_all(segments, 4, 0);
     lv_obj_set_style_pad_column(segments, 4, 0);
@@ -543,6 +563,17 @@ static void on_crown(lv_event_t *e)
     }
 }
 
+static void on_sound(lv_event_t *e)
+{
+    const lp_sound_level_t level = *(const lp_sound_level_t *)lv_event_get_user_data(e);
+    lp_settings_set_sound(lpui_state.settings, level);
+    for (int i = 0; i < LP_SOUND_LEVEL_COUNT; i++) {
+        lv_obj_set_state(s_sound_options[i], LV_STATE_CHECKED, i == (int)level);
+    }
+    /* So the table knows what it will hear. */
+    lpui_play_sound(LP_SOUND_ALERT);
+}
+
 static void build_table(lv_obj_t *screen)
 {
     lpui_sub_header(screen, LP_TEXT_TABLE, on_back);
@@ -558,15 +589,24 @@ static void build_table(lv_obj_t *screen)
     }
     add_switch_row(screen, 196, TOGGLE_TURN_COUNTER, LP_TEXT_TURN_COUNTER, LP_TEXT_TURN_COUNTER_SUB);
     add_switch_row(screen, 262, TOGGLE_TURN_TIMER, LP_TEXT_TURN_TIMER, LP_TEXT_TURN_TIMER_SUB);
-    add_caption(screen, LP_TEXT_MONARCH_CROWN, 340);
     static const lp_text_t k_crown_names[LP_CROWN_COUNT] = {LP_TEXT_CROWN_CHIP, LP_TEXT_CROWN_NAME, LP_TEXT_CROWN_CORNER};
-    segments = add_segments(screen, 364);
+    segments = add_segments_row(screen, 328, LP_TEXT_CROWN, OPTION_SEGMENTS_W);
     for (int i = 0; i < LP_CROWN_COUNT; i++) {
         s_crown_ctx[i] = (lp_crown_t)i;
         lv_obj_t *option = lpui_button(segments, UI_BTN_SEGMENT, 0, 48, on_crown, &s_crown_ctx[i]);
         lv_obj_set_flex_grow(option, 1);
         lpui_button_text_id(option, &lp_font_bold_14, k_crown_names[i]);
         s_crown_options[i] = option;
+    }
+    static const lp_text_t k_sound_names[LP_SOUND_LEVEL_COUNT] = {LP_TEXT_SOUND_OFF, LP_TEXT_SOUND_ALERTS,
+                                                                    LP_TEXT_SOUND_ALL};
+    segments = add_segments_row(screen, 394, LP_TEXT_SOUND, OPTION_SEGMENTS_W);
+    for (int i = 0; i < LP_SOUND_LEVEL_COUNT; i++) {
+        s_sound_ctx[i] = (lp_sound_level_t)i;
+        lv_obj_t *option = lpui_button(segments, UI_BTN_SEGMENT, 0, 48, on_sound, &s_sound_ctx[i]);
+        lv_obj_set_flex_grow(option, 1);
+        lpui_button_text_id(option, &lp_font_bold_14, k_sound_names[i]);
+        s_sound_options[i] = option;
     }
 }
 
@@ -601,17 +641,7 @@ static void on_language(lv_event_t *e)
 static void add_language_row(lv_obj_t *screen, int32_t y)
 {
     static const lp_text_t k_names[LP_LANGUAGE_COUNT] = {LP_TEXT_LANGUAGE_ENGLISH, LP_TEXT_LANGUAGE_SPANISH};
-    lv_obj_t *row = lpui_box(screen, CONTENT_W, 58);
-    lv_obj_set_pos(row, 40, y);
-    lpui_fill(row, UI_SURFACE, LV_OPA_COVER, 14);
-    lv_obj_t *name = lpui_label_text(row, &lp_font_bold_16, UI_TEXT, LP_TEXT_LANGUAGE);
-    lv_obj_align(name, LV_ALIGN_LEFT_MID, 16, 0);
-    lv_obj_t *segments = lpui_box(row, LANGUAGE_SEGMENTS_W, 56);
-    lv_obj_align(segments, LV_ALIGN_RIGHT_MID, -1, 0);
-    lpui_fill(segments, UI_SURFACE_2, LV_OPA_COVER, 14);
-    lv_obj_set_style_pad_all(segments, 4, 0);
-    lv_obj_set_style_pad_column(segments, 4, 0);
-    lv_obj_set_flex_flow(segments, LV_FLEX_FLOW_ROW);
+    lv_obj_t *segments = add_segments_row(screen, y, LP_TEXT_LANGUAGE, LANGUAGE_SEGMENTS_W);
     for (int i = 0; i < LP_LANGUAGE_COUNT; i++) {
         s_language_ctx[i] = (lp_language_t)i;
         lv_obj_t *option = lpui_button(segments, UI_BTN_SEGMENT, 0, 48, on_language, &s_language_ctx[i]);
@@ -716,6 +746,9 @@ void lpui_settings_refresh(lpui_settings_screen_t screen)
         }
         for (int i = 0; i < LP_CROWN_COUNT; i++) {
             lv_obj_set_state(s_crown_options[i], LV_STATE_CHECKED, s->crown == (lp_crown_t)i);
+        }
+        for (int i = 0; i < LP_SOUND_LEVEL_COUNT; i++) {
+            lv_obj_set_state(s_sound_options[i], LV_STATE_CHECKED, s->sound == i);
         }
         break;
     case UI_SETTINGS_DISPLAY:

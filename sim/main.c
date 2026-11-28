@@ -152,6 +152,16 @@ static bool read_battery(lp_battery_t *battery)
     return true;
 }
 
+/* The simulator has no buzzer: the log shows what the board would play. */
+static void play_sound(lp_sound_t sound)
+{
+    static const char *const k_names[LP_SOUND_COUNT] = {
+        [LP_SOUND_ALERT] = "alert", [LP_SOUND_FANFARE] = "fanfare", [LP_SOUND_TURN] = "turn",
+        [LP_SOUND_TICK] = "tick",   [LP_SOUND_LAND] = "land",
+    };
+    SDL_Log("Sound: %s", (unsigned)sound < LP_SOUND_COUNT ? k_names[sound] : "unknown");
+}
+
 int main(void)
 {
     lv_init();
@@ -180,6 +190,7 @@ int main(void)
         .load_records = load_records,
         .save_records = save_records,
         .read_time = read_time,
+        .play_sound = play_sound,
     };
     lp_settings_defaults(&settings);
     if (!lp_ui_create(&game, &settings, &platform, (uint32_t)time(NULL) ^ SDL_GetTicks())) {

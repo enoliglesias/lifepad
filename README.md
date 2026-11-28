@@ -24,6 +24,7 @@ Built with C and [LVGL](https://lvgl.io/). The UI is developed on a PC with a de
 - Layouts facing each other around the table or all on the same side.
 - Dice (d4 to d20, up to five at once) and a coin.
 - Player colors, hold step, brightness, dim and sleep settings.
+- Optional sound on the board's buzzer: Off (the default), Alerts (reminders, players out, a fanfare for the winner) or All (also End turn, First player, holds, dice and coin).
 - The game and the settings are saved a few seconds after each change, so a game survives a power loss, and the records apart from them (the simulator keeps them in `lifepad.sav` and `lifepad_records.sav` in its working directory).
 
 [`design/mockups.html`](design/mockups.html) has interactive sketches of every screen and the full guide to the gestures.

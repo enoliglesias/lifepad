@@ -45,6 +45,14 @@ typedef enum {
     LP_CROWN_COUNT
 } lp_crown_t;
 
+/* What the buzzer plays (lifepad/sound.h). */
+typedef enum {
+    LP_SOUND_OFF,
+    LP_SOUND_ALERTS, /* reminders, players out, the winner */
+    LP_SOUND_ALL,    /* also End turn, First player, holds, dice and coin */
+    LP_SOUND_LEVEL_COUNT
+} lp_sound_level_t;
+
 /* The language of every screen. */
 typedef enum {
     LP_LANGUAGE_ENGLISH,
@@ -81,6 +89,9 @@ typedef struct {
     bool match_play;          /* Standard games start a best-of-three match (the Play page's switch) */
     char names[LP_NAME_SLOTS][LP_NAME_SIZE];
     uint8_t seat_name[LP_MAX_PLAYERS]; /* slot in `names`, or LP_NO_NAME */
+    /* lp_sound_level_t. Last, in what was padding: a version 12 save has the same layout and loads with it off
+     * (save.c). */
+    uint8_t sound;
 } lp_settings_t;
 
 /* Fills `settings` with the defaults (Spanish, the crown in the name pill). Does nothing if `settings` is NULL. */
@@ -110,6 +121,9 @@ bool lp_settings_set_rule(lp_settings_t *settings, lp_rule_t rule, bool on);
 
 /* Sets where the Monarch's crown shows. Returns false (nothing changed) for an invalid placement. */
 bool lp_settings_set_crown(lp_settings_t *settings, lp_crown_t crown);
+
+/* Sets what the buzzer plays. Returns false (nothing changed) for NULL or an invalid level. */
+bool lp_settings_set_sound(lp_settings_t *settings, lp_sound_level_t level);
 
 /* Sets the language of every screen. Returns false (nothing changed) for an invalid language or NULL settings. */
 bool lp_settings_set_language(lp_settings_t *settings, lp_language_t language);

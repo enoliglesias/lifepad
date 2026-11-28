@@ -10,6 +10,7 @@
 #include "lifepad/records.h"
 #include "lifepad/save.h"
 #include "lifepad/settings.h"
+#include "lifepad/sound.h"
 
 /* Native resolution of the Waveshare ESP32-S3-Touch-LCD-4. */
 #define LP_SCREEN_W 480
@@ -50,6 +51,11 @@ typedef struct {
      * not block (on the board, the RTC is read by another task, or kept by the system clock). May be NULL:
      * games are then numbered, not dated. */
     bool (*read_time)(uint32_t *unix_seconds);
+    /* Plays `sound` (lp_sound_steps gives its rhythm) and returns at once; a new sound replaces one still
+     * playing. Called from LVGL context only when the Sound setting lets the sound play (lp_sound_plays) and the screen
+     * is awake: it must not
+     * block (on the board, a task switches the buzzer). May be NULL: nothing sounds. */
+    void (*play_sound)(lp_sound_t sound);
 } lp_ui_platform_t;
 
 /* Builds every screen once on the active LVGL display and shows the main menu. Call it once, after

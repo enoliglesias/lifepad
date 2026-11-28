@@ -63,12 +63,23 @@ Format the card as FAT32 or FAT16 (a card of 32 GB or less: Windows' own format 
 - **The panel.** With a card in, the boot screen and the game look the same as without one (no shifted colors or noise). GPIO1 and GPIO2 are also the panel's init lines, and its chip select must keep it deaf to the card's traffic.
 - **Without a card.** The board starts and plays as before; the log shows ESP-IDF's own errors (`sdmmc_card_init failed (0x107)`) and the warning `No usable card (ESP_ERR_TIMEOUT)`.
 
+### Buzzer
+
+Built: see `knowledge/domain/sound.md` and the buzzer notes in `knowledge/architecture/firmware.md`. Check on the board:
+
+- **Tone.** Picking Alerts or All in Settings → Table → Sound beeps twice, at one fixed pitch.
+- **Rhythm.** The fanfare's 25 ms drum roll comes out as separate clicks, not one long tone; if not, CH32 writes are stretching the steps.
+- **Shared bus.** Hold a life zone and move the brightness slider while the fanfare plays, and roll the dice at All (a tick every 70 ms): touch stays smooth and the rhythm keeps its pace.
+- **Off at boot.** After a reset during a sound, the buzzer is silent once the board has started.
+- **Loudness.** Whether it carries over a table of four.
+- **Silent buzzer.** If nothing sounds and the log says `The CH32 left the buzzer line low` (or, at boot, `CH32 outputs not applied`), unplug the board and plug it back: the CH32 keeps its state through a reset of the ESP32 and only a power cut clears it. Note what happened just before, since the cause is not known.
+
 ### Persistence (NVS)
 
 Built: see `knowledge/domain/persistence.md` and the storage notes in `knowledge/architecture/firmware.md`. Still open:
 
 - **Timing.** Optionally delay saves until `lv_display_get_inactive_time()` is at least 2 s (at most about 10 s), so writes fall between taps, if the flash-writes check above shows glitches.
-- **Versions.** A firmware update that bumps `LP_SAVE_VERSION` discards the saved names and settings along with the game. Before the first release, store settings and game under separate keys and migrate the settings.
+- **Versions.** A firmware update that bumps `LP_SAVE_VERSION` discards the saved names and settings along with the game, unless `save.c` migrates the old version. Before the first release, store settings and game under separate keys and migrate the settings.
 
 ### Clock
 

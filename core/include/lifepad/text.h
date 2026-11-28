@@ -341,10 +341,14 @@
     X(LP_TEXT_TURN_COUNTER_SUB, "Off: the hub shows a menu icon", "Apagado: el centro muestra un icono de menú")     \
     X(LP_TEXT_TURN_TIMER, "Turn timer", "Reloj de turno")                                                            \
     X(LP_TEXT_TURN_TIMER_SUB, "Clock under the turn, restarts each turn", "Reloj bajo el turno, empieza de cero cada turno") \
-    X(LP_TEXT_MONARCH_CROWN, "Monarch crown", "Corona del Monarca")                                                  \
+    X(LP_TEXT_CROWN, "Crown", "Corona")                                                                              \
     X(LP_TEXT_CROWN_CHIP, "Chip", "Chip")                                                                            \
     X(LP_TEXT_CROWN_NAME, "Name", "Nombre")                                                                          \
     X(LP_TEXT_CROWN_CORNER, "Corner", "Esquina")                                                                     \
+    X(LP_TEXT_SOUND, "Sound", "Sonido")                                                                              \
+    X(LP_TEXT_SOUND_OFF, "Off", "No")                                                                                \
+    X(LP_TEXT_SOUND_ALERTS, "Alerts", "Avisos")                                                                      \
+    X(LP_TEXT_SOUND_ALL, "All", "Todo")                                                                              \
     X(LP_TEXT_BRIGHTNESS, "Brightness", "Brillo")                                                                    \
     X(LP_TEXT_SLEEP_AFTER, "Sleep after", "Apagar tras")                                                             \
     X(LP_TEXT_DIM_WHEN_IDLE, "Dim when idle", "Atenuar en reposo")                                                   \

@@ -176,6 +176,33 @@ static void going_out_records_round_reason_and_source(void)
     CHECK(s.out_reason[2] == LP_OUT_NONE);
 }
 
+static void the_out_mask_has_one_bit_per_recorded_player(void)
+{
+    lp_game_t g;
+    lp_stats_t s;
+    start(&g, &s, 4, 40);
+    CHECK(lp_stats_out_mask(&s) == 0);
+    lp_game_adjust(&g, 1, -40);
+    lp_game_adjust_commander_damage(&g, 3, 0, LP_COMMANDER_DAMAGE_LETHAL, false);
+    lp_stats_update_out(&s, &g);
+    CHECK(lp_stats_out_mask(&s) == ((1u << 1) | (1u << 3)));
+    lp_game_keep_in(&g, 3);
+    lp_stats_update_out(&s, &g);
+    CHECK(lp_stats_out_mask(&s) == (1u << 1));
+    CHECK(lp_stats_out_mask(NULL) == 0);
+
+    /* Leaving counts like any other way out. */
+    lp_game_set_left(&g, 2, LP_LEAVE_CONCEDED);
+    lp_stats_update_out(&s, &g);
+    CHECK(lp_stats_out_mask(&s) == ((1u << 1) | (1u << 2)));
+
+    /* After the end nothing more is recorded, so the mask stays. */
+    CHECK(lp_stats_end(&s, &g, &k_settings, 0));
+    lp_game_adjust(&g, 3, -40);
+    lp_stats_update_out(&s, &g);
+    CHECK(lp_stats_out_mask(&s) == ((1u << 1) | (1u << 2)));
+}
+
 static void leaving_records_its_reason(void)
 {
     lp_game_t g;
@@ -605,6 +632,7 @@ int main(void)
     clear_clocks_keeps_everything_else();
     corrupted_stats_are_invalid();
     leaving_records_its_reason();
+    the_out_mask_has_one_bit_per_recorded_player();
     null_arguments_are_rejected();
     coming_back_clears_or_records_the_reason_again();
     the_winner_of_an_ended_game_can_be_fixed();
