@@ -45,6 +45,7 @@ From the V4.0 schematic and the board support package in [waveshareteam/ESP32-S3
 | `firmware/main/main.c` | `app_main`: the boot sequence, the platform hooks and the seed. |
 | `firmware/main/board.c`, `board.h` | `lp_board_*`: the I2C bus, the CH32, the panel, the touch controller and the backlight. The only file that knows pins and addresses. |
 | `firmware/main/display.c`, `display.h` | `lp_display_*`: starts `esp_lvgl_port`, adds the RGB display and one pointer input device per finger. |
+| `firmware/main/storage.c`, `storage.h` | `lp_storage_*`: the game and records blobs in NVS, and the `lp_storage` task that writes them ([persistence](../domain/persistence.md)). |
 | `firmware/main/lv_conf.h` | The board's LVGL options: `core/lv_conf_common.h`, the pool in PSRAM and the assert handler. |
 
 `main` builds with `-Wall -Wextra -Werror` as well.
@@ -73,14 +74,14 @@ From the V4.0 schematic and the board support package in [waveshareteam/ESP32-S3
 3. **Touch.** The GT911 is probed at both addresses.
 4. **Board task.** `lp_board` starts; it writes the backlight.
 5. **LVGL.** The `esp_lvgl_port` task starts, with a 5 ms tick from `esp_timer`. Then the display is added in partial render mode, with one 480x40 px draw buffer in internal RAM, and the touch pointers.
-6. **Seed.** It comes from the hardware random number generator, with `bootloader_random_enable()` around `esp_random()` because the radio is off.
-7. **UI.** `lp_ui_create()` runs under the port's lock with only `set_backlight` among the platform hooks. The UI draws the boot screen, then turns the backlight on at the settings' brightness (the defaults, 70 %, since nothing is loaded yet).
+6. **Storage.** The `lp_state` NVS partition is opened (erased first if NVS cannot use it) and the `lp_storage` task starts.
+7. **Seed.** It comes from the hardware random number generator, with `bootloader_random_enable()` around `esp_random()` because the radio is off.
+8. **UI.** `lp_ui_create()` runs under the port's lock with `set_backlight`, `load`, `save`, `load_records` and `save_records`. It loads both blobs, draws the boot screen, then turns the backlight on at the saved brightness (the defaults, 70 %, when nothing was saved).
 
-A failure in steps 1, 2, 4 or 5 logs the error and ends `app_main`, so the log says why. Once the CH32 has answered, the backlight stays off. A failed `lp_ui_create` is logged. A missing touch controller is logged, and the UI starts without input. `lp_board_init` cannot be retried after a failure.
+A failure in steps 1, 2, 4 or 5 logs the error and ends `app_main`, so the log says why. A failure in step 6 is logged and the UI starts without the storage hooks, so nothing is loaded or saved. Once the CH32 has answered, the backlight stays off. A failed `lp_ui_create` is logged. A missing touch controller is logged, and the UI starts without input. `lp_board_init` cannot be retried after a failure.
 
-The other hooks (`load`, `save`, `read_battery`, `load_records`, `save_records`, `read_time`) are NULL, so on the board:
+The other hooks (`read_battery`, `read_time`) are NULL, so on the board:
 
-- nothing is saved yet;
 - there is no battery indicator;
 - games are numbered, not dated.
 
@@ -90,9 +91,11 @@ The other hooks (`load`, `save`, `read_battery`, `load_records`, `save_records`,
 |---|---|---|---|---|
 | `taskLVGL` (`esp_lvgl_port`) | 1 | 4 | 12 KB | `lv_timer_handler`: rendering, flushing (a copy into the frame buffer), reading touch over I2C |
 | `lp_board` | 0 | 2 | 3 KB | Backlight writes over I2C |
+| `lp_storage` | 0 | 1 | 4 KB | NVS writes of the game and records blobs |
 | `main` | 0 | 1 | 16 KB | The boot sequence; it returns after `lp_ui_create`, freeing its stack |
 
 - `set_backlight` is called from LVGL context, often while the brightness slider moves. It only stores the percent in a task notification (overwriting any pending one), so a slow I2C write never stalls rendering. `lp_board` writes the latest value it finds, and tries a failed write again after 100 ms.
+- `save` and `save_records` are called from LVGL context at most every 3 s. Each copies its blob into a one-slot queue (`xQueueOverwrite`) and notifies `lp_storage`, which writes and commits it to NVS. An NVS write can take tens to hundreds of ms when a page is erased; it runs on core 0, and since code and read-only data run from PSRAM the panel and LVGL keep running meanwhile.
 - Any LVGL call outside `taskLVGL` holds the port's lock (`lvgl_port_lock`).
 - The I2C driver locks the bus per transfer. Touch reads give up after 20 ms, so a stuck bus skips a sample instead of freezing the UI. The CH32 driver's own transfers wait up to 1 s, but only `lp_board` makes them after boot.
 
@@ -104,6 +107,7 @@ The other hooks (`load`, `save`, `read_battery`, `load_records`, `save_records`,
 | Draw buffer | 1 x 480x40 RGB565, 37.5 KB | Internal RAM (DMA-capable) |
 | Frame buffer | 480x480 RGB565, 450 KB | PSRAM |
 | Bounce buffers | 2 x 480x20 RGB565, 18.75 KB each | Internal RAM |
+| Storage queues and write buffers | One copy of each blob in its queue and one in the task: 2 x (1480 + 3056) bytes, about 9 KB | Internal RAM |
 
 - **One draw buffer.** The RGB driver copies a strip into the frame buffer with the CPU before LVGL draws the next one, so a second buffer would never be in use.
 - **PSRAM.** It runs in octal mode at 80 MHz.
@@ -139,15 +143,18 @@ The other hooks (`load`, `save`, `read_battery`, `load_records`, `save_records`,
 
 ## Flash layout
 
-`firmware/partitions.csv` has three partitions:
+`firmware/partitions.csv` has four partitions:
 
 | Partition | Size |
 |---|---|
-| `nvs` | 24 KB |
+| `nvs` | 24 KB, ESP-IDF's own (unused so far; Wi-Fi and the PHY would keep their data there) |
 | `phy_init` | 4 KB |
 | `factory` (the app) | 4 MB |
+| `lp_state` | 64 KB (16 NVS pages): the game and the records, apart from ESP-IDF's data so that erasing either leaves the other |
 
 The rest of the 16 MB is unpartitioned.
+
+- **Wear.** The game blob is 1480 bytes, about 47 NVS entries, so a 4 KB page fills every two or three game saves. Spread over 16 pages with 100,000 erase cycles each, that is about 4 million saves: about 3,500 hours of play at one save every 3 s, and about 35,000 at one every 30 s (what a game mostly writes, see [persistence](../domain/persistence.md)).
 
 ## Building and flashing
 

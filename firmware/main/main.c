@@ -14,6 +14,7 @@
 #include "freertos/task.h"
 #include "lifepad/ui.h"
 #include "lvgl.h"
+#include "storage.h"
 
 static const char *TAG = "lifepad";
 
@@ -54,9 +55,19 @@ void app_main(void)
 
     static lp_game_t game;
     static lp_settings_t settings;
-    static const lp_ui_platform_t platform = {
+    static lp_ui_platform_t platform = {
         .set_backlight = lp_board_set_backlight,
     };
+    /* Without storage the board still plays; it only forgets everything when switched off. */
+    err = lp_storage_init();
+    if (err == ESP_OK) {
+        platform.load = lp_storage_load;
+        platform.save = lp_storage_save;
+        platform.load_records = lp_storage_load_records;
+        platform.save_records = lp_storage_save_records;
+    } else {
+        ESP_LOGE(TAG, "Storage did not start (%s); nothing will be saved", esp_err_to_name(err));
+    }
     lp_settings_defaults(&settings);
     const uint32_t seed = hardware_seed();
 

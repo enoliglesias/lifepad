@@ -53,23 +53,13 @@ Take them before relying on the numbers from the simulator:
 - **Touch.** Checked on the board: single taps count once, holds repeat smoothly, and four players can tap and hold at once.
 - **Stacks.** Log `uxTaskGetStackHighWaterMark()` for `taskLVGL` (12 KB) after the dice, the coin and the rotated sheets, and for `lp_board` (3 KB).
 - **Boot time.** Once the hardware is trusted, `CONFIG_SPIRAM_MEMTEST=n` skips the 8 MB PSRAM test at boot.
-- **Flash writes.** Once saving exists, save every 100 ms while the flipped panels and the dice animate, and watch for drift or tearing. Code and read-only data already run from PSRAM, and the panel's interrupt is IRAM-safe.
+- **Flash writes.** While a game is saved every 3 s, tap and hold life zones, animate the dice and open the flipped sheets, and watch for drift or tearing at the moment of a write (the log prints each write with the time it took). Code and read-only data run from PSRAM, and the panel's interrupt is IRAM-safe.
 
 ### Persistence (NVS)
 
-See `knowledge/domain/persistence.md`.
+Built: see `knowledge/domain/persistence.md` and the storage notes in `knowledge/architecture/firmware.md`. Still open:
 
-- **Partition.** Add a dedicated NVS partition (for example `lp_state`, 0x10000 = 16 pages) and call `nvs_flash_init_partition` before `lp_ui_create`. On `ESP_ERR_NVS_NO_FREE_PAGES` or `ESP_ERR_NVS_NEW_VERSION_FOUND`, erase it and accept that the save is lost.
-- **`load`.** Read the stored length first (`nvs_get_blob(handle, key, NULL, &len)`) and return false unless it equals `sizeof(lp_save_t)`, then read the blob.
-- **`save`.** Never write from the LVGL task, since an NVS page erase can block for tens to hundreds of ms.
-  - Copy the blob into a static buffer.
-  - Hand it to a low-priority task on core 0 with `xQueueOverwrite` on a length-1 queue, and return true.
-  - That task owns one NVS handle, runs `nvs_set_blob` plus `nvs_commit`, and retries the latest blob on failure.
-- **Records.** The playgroup records are a second blob (`load_records` / `save_records`, about 3 KB) under their own key, written by the same task.
-- **Timing.** Optionally delay saves until `lv_display_get_inactive_time()` is at least 2 s (at most about 10 s), so writes fall between taps.
-- **Wear.** The game blob is 1480 bytes, about 47 NVS entries per write, so a page fills every 2 to 3 writes.
-  - On 16 pages (100k erase cycles) that is about 4 M writes.
-  - That lasts about 3,500 hours at one save every 3 s, and about 35,000 hours at one every 30 s.
+- **Timing.** Optionally delay saves until `lv_display_get_inactive_time()` is at least 2 s (at most about 10 s), so writes fall between taps, if the flash-writes check above shows glitches.
 - **Versions.** A firmware update that bumps `LP_SAVE_VERSION` discards the saved names and settings along with the game. Before the first release, store settings and game under separate keys and migrate the settings.
 
 ### Clock

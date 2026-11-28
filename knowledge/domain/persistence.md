@@ -31,4 +31,8 @@ The playgroup records ([records](records.md)) are a second blob, `lp_records_sav
 ## Hosts
 
 - Simulator: `sim/main.c` stores the records in `lifepad_records.sav` the same way, and the game blob in `lifepad.sav` in the working directory (the repository root with `scripts/sim.ps1`; git ignores both). It writes `lifepad.sav.tmp` (`lifepad_records.sav.tmp`) and replaces the old file in one step (`MoveFileExA` with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` on Windows, `rename` elsewhere); `load` ignores a file of any other size.
-- Firmware: the hooks are NULL, so nothing is saved yet. The plan: `save` and `save_records` queue a copy for a persistence task that writes each blob under its own NVS key; `load` and `load_records` check the stored length first (see `firmware/README.md`).
+- Firmware: `firmware/main/storage.c` keeps both blobs in NVS, in a partition of their own (`lp_state`, 64 KB), namespace `lifepad`, keys `game` and `records` ([firmware](../architecture/firmware.md)).
+  - `load` and `load_records` run once at boot: each reads the stored length first and returns false unless it is exactly the blob's size, so a blob from another layout is treated as missing.
+  - `save` and `save_records` copy the bytes into a one-slot queue per blob (overwriting a copy not yet written), wake the `lp_storage` task and return true; they never touch the flash from LVGL context.
+  - The task writes the latest copy of each blob with `nvs_set_blob` and `nvs_commit`. A failed write is retried every second, until it succeeds or a newer copy replaces it. NVS keeps the old blob until the new one is complete, so a power loss mid-write leaves the previous save.
+  - If the partition cannot be opened, the board runs without saving (the hooks stay NULL) and logs why. A partition NVS cannot use (no free pages, or written by a newer NVS format) is erased once at boot, losing what it held.

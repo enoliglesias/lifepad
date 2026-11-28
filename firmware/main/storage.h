@@ -1,0 +1,29 @@
+/* The game and the playgroup records in NVS, in a partition of their own. Loads run at boot; saves are handed to a
+ * task, so the LVGL task never waits for the flash. */
+#ifndef LP_STORAGE_H
+#define LP_STORAGE_H
+
+#include <stdbool.h>
+
+#include "esp_err.h"
+#include "lifepad/records.h"
+#include "lifepad/save.h"
+
+/* Opens the `lp_state` partition (erasing it first when NVS cannot use it: no free pages, or a newer NVS format)
+ * and starts the task that writes the blobs. Returns ESP_OK, ESP_ERR_INVALID_STATE on a second call, or the first
+ * error; the load and save functions then return false. Cannot be retried after a failure. */
+esp_err_t lp_storage_init(void);
+
+/* Read the stored game or records blob into `save` and return true; false when there is none, it has another size
+ * (a build with another layout wrote it), it cannot be read, `save` is NULL or the storage did not start. Block on
+ * the flash: call them at boot only (lp_ui_create does). */
+bool lp_storage_load(lp_save_t *save);
+bool lp_storage_load_records(lp_records_save_t *save);
+
+/* Copy `save` for the storage task, replacing a copy it has not written yet, and return true; false for NULL or when
+ * the storage did not start. Never block, so they can be called from LVGL context. The task writes the latest copy
+ * of each blob and retries a failed write every second. */
+bool lp_storage_save(const lp_save_t *save);
+bool lp_storage_save_records(const lp_records_save_t *save);
+
+#endif
