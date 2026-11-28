@@ -45,6 +45,11 @@ extern const lv_image_dsc_t lp_icon_bell_14;
 extern const lv_image_dsc_t lp_icon_extra_turn_24;
 extern const lv_image_dsc_t lp_icon_extra_turn_14;
 extern const lv_image_dsc_t lp_icon_take_back_14;
+/* The main menu's Go to button and the pages it lists. */
+extern const lv_image_dsc_t lp_icon_play_24;
+extern const lv_image_dsc_t lp_icon_layout_24;
+extern const lv_image_dsc_t lp_icon_gear_24;
+extern const lv_image_dsc_t lp_icon_pages_22;
 /* Battery outline and nub (26x14; the UI draws the fill) and a charging bolt (10x14). */
 extern const lv_image_dsc_t lp_icon_battery_26;
 extern const lv_image_dsc_t lp_icon_bolt_14;

@@ -154,7 +154,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .batt svg { display: block; }
 .batt.low { color: var(--loss); }
 .batt.charging { color: var(--gain); }
-.batt-menu { position: absolute; top: 38px; right: 40px; z-index: 4; }
+.batt-menu { position: absolute; top: 38px; right: 92px; z-index: 4; }
 .batt-badge { position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); width: 40px; height: 22px; justify-content: center; border-radius: 11px; background: var(--surface); border: 2px solid var(--loss); display: flex; align-items: center; color: var(--loss); }
 .batt-states { display: grid; gap: 10px; margin-top: 6px; }
 .batt-states .rowi { cursor: default; }
@@ -209,6 +209,15 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .dots { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 3; }
 .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line); transition: height .2s; }
 .dots i.on { height: 22px; background: var(--accent); }
+/* Go to: a button at the right of the status line opens a sheet with every page of the menu. */
+.goto { position: absolute; top: 20px; right: 32px; width: 40px; height: 36px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; color: var(--text-2); z-index: 4; cursor: pointer; }
+.goto svg { width: 22px; height: 22px; }
+.goto-sheet { left: 20px; right: 20px; top: 72px; }
+.goto-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.goto-tile { height: 112px; border-radius: 14px; background: var(--surface-2); border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.goto-tile svg { width: 24px; height: 24px; color: var(--text-2); }
+.goto-tile.on { border-color: var(--accent); }
+.goto-tile.on svg { color: var(--accent); }
 .pager { width: 480px; height: 480px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; }
 .pager::-webkit-scrollbar { display: none; }
 .pager .page { scroll-snap-align: start; }
@@ -425,7 +434,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Check the battery</td><td>The main menu shows the level at the top right and the game menu next to its title, with a bolt while it charges. During a game, a red battery on the hub means 15 % or less: plug it in. With no battery nothing shows.</td></tr>
     <tr><td>Dice or coin mid-game</td><td>Game menu &rarr; <b>Dice</b> or <b>Coin</b>. The tool opens with a Back button that returns to the table.</td></tr>
     <tr><td>Read the game menu from your seat</td><td>It opens facing the bottom edge; the &#8635; button turns it 90&deg; per tap.</td></tr>
-    <tr><td>Move between menu pages</td><td>Swipe up or down. The hints at the top and bottom name the previous and next page; the dots on the right show where you are.</td></tr>
+    <tr><td>Move between menu pages</td><td>Swipe up or down: the hints at the top and bottom name the previous and next page, and the dots on the right show where you are. To jump, tap <b>&#9638;</b> at the top right and pick any page. Back from a game or a sub-screen, the menu shows the page you left.</td></tr>
     <tr><td>Wake the screen</td><td>Touch it anywhere. That first touch only wakes the screen; it never changes a life total.</td></tr>
   </table>
   <h3>Seats</h3>
@@ -1382,7 +1391,24 @@ const recPct = (g, w) => Math.round(100 * w / g);
 let logoId = 0;
 /* The menu's status line: the logo and name on the left (the battery sits on the right of the same line). */
 function brand() {
-  return `<div class="eyebrow brand">${logo(16)}LIFEPAD</div>`;
+  return `<div class="eyebrow brand">${logo(16)}LIFEPAD</div><div class="goto" title="Go to">${GOTO_GRID}</div>`;
+}
+/* The Go to button's icon: six squares, the pages of the menu. */
+const GOTO_GRID = '<svg viewBox="0 0 24 24"><g fill="currentColor">' + [3, 10, 17].flatMap(x => [6, 13].map(y => `<rect x="${x}" y="${y}" width="4.5" height="4.5" rx="1"/>`)).join('') + '</g></svg>';
+/* One icon per menu page, in page order: our own shapes, like the other icons. */
+const PAGE_ICONS = [
+  '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>',
+  '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="16" cy="16" r="1.6" fill="currentColor"/></svg>',
+  '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  '<svg viewBox="0 0 24 24"><g fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></g></svg>',
+  '<svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.4A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 8.4 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg>',
+  '<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></g></svg>',
+];
+/* The Go to sheet, with the page `current` outlined. */
+function gotoSheet(current) {
+  return `<div class="scrim" data-goto-close></div><div class="sheet goto-sheet">
+    <h4><span class="grow">Go to</span><div class="secondary" data-goto-close style="width:104px;height:56px;font-size:16px">Close</div></h4>
+    <div class="goto-grid">${PAGE_NAMES.map((n, i) => `<div class="goto-tile${i === current ? ' on' : ''}" data-goto="${i}">${PAGE_ICONS[i]}<span>${n}</span></div>`).join('')}</div></div>`;
 }
 /* Best first: most wins, then the higher win rate, then the saved name's slot (the order of REC_DEMO). */
 function recordsPage(rows) {
@@ -1621,6 +1647,24 @@ function wireToys(root) {
   const pager = s.querySelector('.pager'), dots = s.querySelectorAll('.dots i');
   pager.addEventListener('scroll', () => { const i = Math.round(pager.scrollTop / 480); dots.forEach((d, k) => d.classList.toggle('on', k === i)); });
   wire(s);
+  /* Go to: the sheet opens over the current page; a tile jumps straight to its page, with no scroll through the others. */
+  const screen = s;
+  s.querySelectorAll('.goto').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    screen.insertAdjacentHTML('beforeend', gotoSheet(Math.round(pager.scrollTop / 480)));
+    const close = () => screen.querySelectorAll('.scrim[data-goto-close], .goto-sheet').forEach(n => n.remove());
+    screen.querySelectorAll('[data-goto-close]').forEach(n => n.onclick = close);
+    screen.querySelectorAll('[data-goto]').forEach(t => t.onclick = () => { pager.scrollTo({ top: +t.dataset.goto * 480, behavior: 'instant' }); close(); });
+  });
+}
+{
+  const page = el(`<div style="position:absolute;inset:0">${pages[0]()}${gotoSheet(0)}</div>`);
+  page.querySelector('.page').insertAdjacentHTML('beforeend', `<div class="dots">${pages.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>`);
+  figure('menu-row', 'Go to any page', [
+    'The <b>&#9638;</b> button at the right of the status line, beside the battery, opens this sheet on any page of the menu. A tap on a tile closes it and shows that page at once, with no scroll through the pages between; the current page has the accent outline. Close, or a tap outside, keeps the page.',
+    'The button is 40x36 px drawn, 56x56 to the touch, and stays still while the pages scroll, like the logo and the battery. Swiping and the hints still work as before.',
+    'The menu keeps its page when you leave it: back from a sub-screen, a tool or a game, it shows the page you left. After a restart it opens on Play.',
+  ], page);
 }
 const pageNotes = [
   ['Pick a format and player count, then Start. Standard locks the count to 2. Tapping anywhere on a card selects it.'],
@@ -2138,7 +2182,7 @@ const ES = new Map(Object.entries({
   'Concede': 'Rendirse', 'Out now; life and counters stay.': 'Fuera ya; la vida y los contadores se quedan.',
   'Lost another way': 'Perdió de otra forma', 'Empty library, or a card says so.': 'Biblioteca vacía, o lo dice una carta.',
   'Won the game': 'Ganó la partida', 'An alternate win ends the game.': 'Una victoria alternativa acaba la partida.',
-  'Conceded': 'Se rindió', 'Lost': 'Perdió', 'Hold to bring back': 'Mantén para volver', 'Close': 'Cerrar',
+  'Conceded': 'Se rindió', 'Lost': 'Perdió', 'Hold to bring back': 'Mantén para volver', 'Close': 'Cerrar', 'Go to': 'Ir a',
   'Change life': 'Cambiar vida', 'Lose, gain or set an exact amount.': 'Pierde, gana o fija una cantidad exacta.',
   'Swap life': 'Intercambiar vida', 'Exchange totals with another player.': 'Intercambia el total con otro jugador.',
   'Extra turn': 'Turno extra', 'Only on your own turn.': 'Solo en tu propio turno.', 'Reminders': 'Recordatorios',

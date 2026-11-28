@@ -2,6 +2,13 @@
 
 #define PAGE_COUNT 6
 #define PAGE_W 400
+/* The Go to sheet: three tiles per row under a header with Close. */
+#define GOTO_SHEET_W 440
+#define GOTO_TILE_W 128
+#define GOTO_TILE_H 112
+#define GOTO_GAP 8
+#define GOTO_TILES_Y 76
+#define GOTO_SHEET_H (GOTO_TILES_Y + 2 * GOTO_TILE_H + GOTO_GAP + 20)
 #define CIRCLE_STEP 76
 /* Right of the player-count circles. */
 #define MATCH_CARD_X (40 + (LP_MAX_PLAYERS - 1) * CIRCLE_STEP)
@@ -28,12 +35,18 @@ typedef struct {
 
 static const lp_text_t k_page_names[PAGE_COUNT] = {LP_TEXT_PAGE_PLAY, LP_TEXT_DICE, LP_TEXT_COIN,
                                                    LP_TEXT_PAGE_LAYOUT, LP_TEXT_PAGE_RECORDS, LP_TEXT_PAGE_SETTINGS};
+static const lv_image_dsc_t *const k_page_icons[PAGE_COUNT] = {&lp_icon_play_24,   &lp_icon_dice_24,   &lp_icon_coin_24,
+                                                              &lp_icon_layout_24, &lp_icon_trophy_24, &lp_icon_gear_24};
 
 static lv_obj_t *s_screen;
 static lv_obj_t *s_pager;
 static lv_obj_t *s_dots[PAGE_COUNT];
 /* The previous and next page hints of each page, NULL where there is none. */
 static lv_obj_t *s_hints[PAGE_COUNT][2];
+/* The Go to overlay (its scrim holds the sheet), and each page's tile and icon on it. */
+static lv_obj_t *s_goto;
+static lv_obj_t *s_goto_tiles[PAGE_COUNT];
+static lv_obj_t *s_goto_icons[PAGE_COUNT];
 
 static lv_obj_t *s_resume;
 static lv_obj_t *s_resume_sub;
@@ -85,17 +98,92 @@ static void update_dots(uint8_t page)
     }
 }
 
+static uint8_t current_page(void)
+{
+    const int32_t y = lv_obj_get_scroll_y(s_pager);
+    return (uint8_t)LV_CLAMP(0, (y + LP_SCREEN_H / 2) / LP_SCREEN_H, PAGE_COUNT - 1);
+}
+
 static void on_scroll_end(lv_event_t *e)
 {
     (void)e;
-    const int32_t y = lv_obj_get_scroll_y(s_pager);
-    update_dots((uint8_t)LV_CLAMP(0, (y + LP_SCREEN_H / 2) / LP_SCREEN_H, PAGE_COUNT - 1));
+    update_dots(current_page());
 }
 
 static void on_hint(lv_event_t *e)
 {
     const uint8_t page = *(const uint8_t *)lv_event_get_user_data(e);
     lv_obj_scroll_to_y(s_pager, (int32_t)page * LP_SCREEN_H, LV_ANIM_ON);
+}
+
+/* ---------- Go to ---------- */
+
+static void on_goto_open(lv_event_t *e)
+{
+    (void)e;
+    const uint8_t page = current_page();
+    for (uint8_t i = 0; i < PAGE_COUNT; i++) {
+        lv_obj_set_state(s_goto_tiles[i], LV_STATE_CHECKED, i == page);
+        lv_obj_set_style_image_recolor(s_goto_icons[i], lv_color_hex(i == page ? UI_ACCENT : UI_TEXT_2), 0);
+    }
+    lv_obj_remove_flag(s_goto, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void on_goto_close(lv_event_t *e)
+{
+    (void)e;
+    lv_obj_add_flag(s_goto, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* Straight to the page, without scrolling through the ones between; an instant scroll sends no SCROLL_END. */
+static void on_goto_page(lv_event_t *e)
+{
+    const uint8_t page = *(const uint8_t *)lv_event_get_user_data(e);
+    lv_obj_add_flag(s_goto, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_scroll_to_y(s_pager, (int32_t)page * LP_SCREEN_H, LV_ANIM_OFF);
+    update_dots(page);
+}
+
+static void build_goto(void)
+{
+    lv_obj_t *button = lpui_button(s_screen, UI_BTN_SECONDARY, 40, 36, on_goto_open, NULL);
+    lv_obj_set_style_radius(button, 12, 0);
+    lv_obj_align(button, LV_ALIGN_TOP_RIGHT, -32, 20);
+    /* 60x56 to the touch; only the battery, which takes no touches, is near. */
+    lv_obj_set_ext_click_area(button, 10);
+    lv_obj_center(lpui_image(button, &lp_icon_pages_22, UI_TEXT_2));
+
+    /* An overlay of the menu screen: the scrim closes it, the sheet only stops taps from reaching the scrim. */
+    s_goto = lpui_box(s_screen, LP_SCREEN_W, LP_SCREEN_H);
+    lpui_fill(s_goto, 0x050608, 184, 0);
+    lv_obj_add_flag(s_goto, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(s_goto, on_goto_close, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *sheet = lpui_box(s_goto, GOTO_SHEET_W, GOTO_SHEET_H);
+    lpui_fill(sheet, UI_SURFACE, LV_OPA_COVER, 22);
+    lv_obj_set_style_border_width(sheet, 1, 0);
+    lv_obj_set_style_border_color(sheet, lv_color_hex(UI_LINE), 0);
+    lv_obj_add_flag(sheet, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_center(sheet);
+
+    lv_obj_t *title = lpui_label_text(sheet, &lp_font_bold_18, UI_TEXT, LP_TEXT_GO_TO);
+    lv_obj_set_pos(title, 20, 28);
+    lv_obj_t *close = lpui_button(sheet, UI_BTN_SECONDARY, 104, 56, on_goto_close, NULL);
+    lv_obj_set_pos(close, GOTO_SHEET_W - 20 - 104, 10);
+    lpui_button_text_id(close, &lp_font_bold_16, LP_TEXT_CLOSE);
+
+    for (uint8_t i = 0; i < PAGE_COUNT; i++) {
+        lv_obj_t *tile = lpui_button(sheet, UI_BTN_TILE, GOTO_TILE_W, GOTO_TILE_H, on_goto_page, &s_page_ctx[i]);
+        lv_obj_set_pos(tile, 20 + (i % 3) * (GOTO_TILE_W + GOTO_GAP), GOTO_TILES_Y + (i / 3) * (GOTO_TILE_H + GOTO_GAP));
+        /* An outline drawn inside the tile: a border would move its content down. */
+        lv_obj_set_style_outline_color(tile, lv_color_hex(UI_ACCENT), LV_STATE_CHECKED);
+        lv_obj_set_style_outline_width(tile, 2, LV_STATE_CHECKED);
+        lv_obj_set_style_outline_pad(tile, -2, LV_STATE_CHECKED);
+        s_goto_icons[i] = lpui_image(tile, k_page_icons[i], UI_TEXT_2);
+        lv_obj_align(s_goto_icons[i], LV_ALIGN_TOP_MID, 0, 32);
+        lv_obj_t *name = lpui_label_text(tile, &lp_font_bold_16, UI_TEXT, k_page_names[i]);
+        lv_obj_align(name, LV_ALIGN_TOP_MID, 0, 66);
+        s_goto_tiles[i] = tile;
+    }
 }
 
 /* "^ Play" and "Dice v": the page name with an arrow, rebuilt in the current language. */
@@ -501,7 +589,7 @@ void lpui_menu_create(void)
     lpui_brand_line(s_screen);
     lv_obj_t *battery = lpui_battery_indicator(s_screen);
     if (battery != NULL) {
-        lv_obj_align(battery, LV_ALIGN_TOP_RIGHT, -40, 38);
+        lv_obj_align(battery, LV_ALIGN_TOP_RIGHT, -92, 38);
     }
 
     lv_obj_t *dots = lpui_box(s_screen, 6, LV_SIZE_CONTENT);
@@ -513,4 +601,6 @@ void lpui_menu_create(void)
         lpui_fill(s_dots[i], UI_LINE, LV_OPA_COVER, 3);
     }
     update_dots(PAGE_PLAY);
+    /* Last, so its overlay covers the pager, the status line and the dots. */
+    build_goto();
 }

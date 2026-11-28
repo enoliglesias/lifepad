@@ -182,6 +182,31 @@ def bell_icon(c):
     c.line([(10, 21.6), (14, 21.6)], width=2)
 
 
+def play_icon(c):
+    c.polygon([(7, 4.5), (20, 12), (7, 19.5)])
+
+
+def layout_icon(c):
+    # Four panels, as on a four-player table.
+    for x, y in ((3, 3), (13, 3), (3, 13), (13, 13)):
+        c.rect(x, y, 8, 8, radius=2)
+
+
+def gear_icon(c):
+    c.circle(12, 12, 7, width=2)
+    c.circle(12, 12, 3.2, width=2)
+    for a in range(0, 360, 45):
+        dx, dy = math.cos(math.radians(a)), math.sin(math.radians(a))
+        c.line([(12 + 7 * dx, 12 + 7 * dy), (12 + 10 * dx, 12 + 10 * dy)], width=2)
+
+
+def pages_icon(c):
+    # Six squares: the pages of the main menu, as the Go to sheet lays them out.
+    for x in (3, 10, 17):
+        for y in (6, 13):
+            c.rect(x, y, 4.5, 4.5, radius=1)
+
+
 # ---------- Logo ----------
 
 # Each seat's default color in that seat's quarter of the four-player table (seats go clockwise from the bottom
@@ -419,6 +444,10 @@ ICONS = [
     ("lp_icon_extra_turn_24", extra_turn_icon, 24, 24, 24, 24),
     ("lp_icon_extra_turn_14", extra_turn_icon, 14, 14, 24, 24),
     ("lp_icon_take_back_14", take_back_icon, 14, 14, 24, 24),
+    ("lp_icon_play_24", play_icon, 24, 24, 24, 24),
+    ("lp_icon_layout_24", layout_icon, 24, 24, 24, 24),
+    ("lp_icon_gear_24", gear_icon, 24, 24, 24, 24),
+    ("lp_icon_pages_22", pages_icon, 22, 22, 24, 24),
     ("lp_icon_battery_26", battery_icon, 26, 14, 26, 14),
     ("lp_icon_bolt_14", bolt_icon, 10, 14, 10, 14),
     ("lp_coin_beads", coin_beads, 180, 180, 180, 180),
