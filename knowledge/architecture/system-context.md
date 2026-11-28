@@ -30,6 +30,7 @@ The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a 
 - `core/assets/`: generated fonts and icons (`lp_assets.h`; the coin's mana symbols come from the Mana font, see [ADR 0003](../adr/0003-generated-fonts-and-icons.md)) and the license `OFL.txt` with the copyright lines of Montserrat and the Mana font.
 - `tools/`: `gen_fonts.py` and `gen_icons.py`, which regenerate `core/assets/` ([ADR 0003](../adr/0003-generated-fonts-and-icons.md)).
 - `design/mockups.html`: screen sketches and the user guide.
+- `design/brand/`: the logo and wordmark as one-color and color SVGs (paths only), for use outside the app.
 - `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, `test_stats.c`, `test_history.c`, `test_match.c`, `test_save.c`, `test_battery.c`, `test_records.c`, `test_text.c`, CTest tests named `game`, `format`, `settings`, `dice`, `stats`, `history`, `match`, `save`, `battery`, `records`, `text`.
 - `sim/`: `main.c`, `lv_conf.h`, `CMakeLists.txt` (the top-level CMake project of the simulator build).
 - `firmware/`: the ESP-IDF project (`CMakeLists.txt`, `sdkconfig.defaults`, `partitions.csv`, `dependencies.lock`, `main/`, `components/lifepad/`); see [firmware](firmware.md).
