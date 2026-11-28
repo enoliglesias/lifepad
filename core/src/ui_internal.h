@@ -12,6 +12,7 @@
 #include "lifepad/match.h"
 #include "lifepad/settings.h"
 #include "lifepad/stats.h"
+#include "lifepad/text.h"
 #include "lifepad/ui.h"
 #include "lp_assets.h"
 #include "lvgl.h"
@@ -50,6 +51,9 @@ typedef enum {
 
 /* Longest text of lpui_format_duration: "1193:02:47" (UINT32_MAX ms). */
 #define UI_DURATION_SIZE 12
+
+/* Longest text of lpui_set_text_fmt, with room for a name and a reminder in one line. */
+#define UI_TEXT_FMT_SIZE 96
 
 typedef enum {
     UI_TOOL_DICE,
@@ -93,24 +97,46 @@ typedef struct {
 
 extern lpui_state_t lpui_state;
 
+/* An lp_text_t argument that means "no text": a row with no second line, a title set later. */
+#define UI_NO_TEXT LP_TEXT_COUNT
+
 /* lpui_theme.c */
 void lpui_theme_init(void);
 lv_color_t lpui_palette_color(lp_color_t color);
-const char *lpui_palette_name(lp_color_t color);
+/* The color's name; UI_NO_TEXT for an invalid color. */
+lp_text_t lpui_palette_name(lp_color_t color);
 lv_color_t lpui_seat_color(uint8_t seat);
 lv_obj_t *lpui_screen_create(void);
 lv_obj_t *lpui_box(lv_obj_t *parent, int32_t w, int32_t h);
 void lpui_fill(lv_obj_t *obj, uint32_t color, lv_opa_t opa, int32_t radius);
 lv_obj_t *lpui_label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, const char *text);
+/* The text `id` in the current language. The pointer stays valid for the whole run. */
+const char *lpui_text(lp_text_t id);
+/* Points `label` at the table's text `id`, not a copy, so a language switch changes it in place (ADR 0005); a label
+ * in dot mode gets a copy tagged with the id instead. Fixed texts always go through it or the helpers below; text
+ * built from numbers or names is set by refresh functions. */
+void lpui_set_text(lv_obj_t *label, lp_text_t id);
+/* Sets a text built from numbers or names (a copy) and drops the label's id, so a language switch leaves it to the
+ * screen's refresh. Dot-mode labels that also show fixed texts take their other texts through it. */
+void lpui_set_text_fmt(lv_obj_t *label, const char *format, ...) LV_FORMAT_ATTRIBUTE(2, 3);
+/* Cuts `label` to one line with an ellipsis. Dot mode writes the ellipsis into the text, so a label pointing into
+ * the table takes a tagged copy first; never set LV_LABEL_LONG_DOT directly. */
+void lpui_label_dot(lv_obj_t *label);
+/* lpui_label with a table text that follows the language. */
+lv_obj_t *lpui_label_text(lv_obj_t *parent, const lv_font_t *font, uint32_t color, lp_text_t id);
+/* Points every label that shows a table text at the same text in the current language. */
+void lpui_retext_labels(void);
 lv_obj_t *lpui_button(lv_obj_t *parent, lpui_btn_kind_t kind, int32_t w, int32_t h, lv_event_cb_t cb, void *user_data);
 lv_obj_t *lpui_button_text(lv_obj_t *button, const lv_font_t *font, const char *text);
+/* lpui_button_text with a table text that follows the language. */
+lv_obj_t *lpui_button_text_id(lv_obj_t *button, const lv_font_t *font, lp_text_t id);
 lv_obj_t *lpui_image(lv_obj_t *parent, const lv_image_dsc_t *src, uint32_t color);
 lv_obj_t *lpui_switch(lv_obj_t *parent, bool on);
 /* A main menu page's title, under the menu's status line. */
-lv_obj_t *lpui_page_title(lv_obj_t *page, const char *title);
+lv_obj_t *lpui_page_title(lv_obj_t *page, lp_text_t title);
 /* The 16 px logo and LIFEPAD at the left of the main menu's status line, as one object. */
 lv_obj_t *lpui_brand_line(lv_obj_t *screen);
-lv_obj_t *lpui_sub_header(lv_obj_t *screen, const char *title, lv_event_cb_t back_cb);
+lv_obj_t *lpui_sub_header(lv_obj_t *screen, lp_text_t title, lv_event_cb_t back_cb);
 lv_obj_t *lpui_bar(lv_obj_t *parent, int32_t w, int32_t h);
 void lpui_set_flag(lv_obj_t *obj, lv_obj_flag_t flag, bool on);
 
@@ -118,6 +144,8 @@ void lpui_set_flag(lv_obj_t *obj, lv_obj_flag_t flag, bool on);
 const char *lpui_seat_label(uint8_t seat, char buf[UI_SEAT_LABEL_SIZE]);
 const char *lpui_format_duration(uint32_t ms, char buf[UI_DURATION_SIZE]);
 void lpui_after_change(void);
+/* Switches every screen to `language` at once and stores it in the settings; ignores an invalid language. */
+void lpui_set_language(lp_language_t language);
 void lpui_show_menu(void);
 void lpui_start_game(lp_format_t format, uint8_t players);
 void lpui_resume_game(void);
@@ -130,11 +158,15 @@ bool lpui_is_sleeping(void);
 void lpui_menu_create(void);
 lv_obj_t *lpui_menu_screen(void);
 void lpui_menu_refresh(void);
+/* Rebuilds the menu's texts made from numbers and page names after a language switch. */
+void lpui_menu_retext(void);
 
 /* lpui_tools.c */
 void lpui_dice_create(lv_obj_t *parent, int32_t top, uint8_t instance);
 void lpui_coin_create(lv_obj_t *parent, int32_t top, uint8_t instance);
 void lpui_tools_create(void);
+/* Rebuilds the dice and coin texts made from numbers after a language switch. */
+void lpui_tools_retext(void);
 lv_obj_t *lpui_tool_screen(lpui_tool_t tool);
 
 /* lpui_table.c */
@@ -214,6 +246,8 @@ void lpui_match_dot_set(lv_obj_t *dot, bool won, uint32_t ring, lv_opa_t ring_op
 void lpui_settings_create(void);
 lv_obj_t *lpui_settings_screen(lpui_settings_screen_t screen);
 void lpui_settings_refresh(lpui_settings_screen_t screen);
+/* Rebuilds the settings texts made from numbers and names, and the keyboard's keys, after a language switch. */
+void lpui_settings_retext(void);
 
 /* lpui_records.c: the playgroup records, which it owns and saves, and the Records page with its Player and
  * Group screens. Load the records before building the menu, whose Records page lpui_records_page_create fills. */

@@ -1,3 +1,6 @@
+#include <stdarg.h>
+#include <stdio.h>
+
 #include "ui_internal.h"
 
 static const uint32_t k_palette[LP_COLOR_COUNT] = {
@@ -11,15 +14,15 @@ static const uint32_t k_palette[LP_COLOR_COUNT] = {
     [LP_COLOR_GRAPHITE] = 0x4a5260,
 };
 
-static const char *const k_palette_names[LP_COLOR_COUNT] = {
-    [LP_COLOR_INDIGO] = "indigo",
-    [LP_COLOR_CRIMSON] = "crimson",
-    [LP_COLOR_EMERALD] = "emerald",
-    [LP_COLOR_VIOLET] = "violet",
-    [LP_COLOR_COPPER] = "copper",
-    [LP_COLOR_OCEAN] = "ocean",
-    [LP_COLOR_ROSE] = "rose",
-    [LP_COLOR_GRAPHITE] = "graphite",
+static const lp_text_t k_palette_names[LP_COLOR_COUNT] = {
+    [LP_COLOR_INDIGO] = LP_TEXT_COLOR_INDIGO,
+    [LP_COLOR_CRIMSON] = LP_TEXT_COLOR_CRIMSON,
+    [LP_COLOR_EMERALD] = LP_TEXT_COLOR_EMERALD,
+    [LP_COLOR_VIOLET] = LP_TEXT_COLOR_VIOLET,
+    [LP_COLOR_COPPER] = LP_TEXT_COLOR_COPPER,
+    [LP_COLOR_OCEAN] = LP_TEXT_COLOR_OCEAN,
+    [LP_COLOR_ROSE] = LP_TEXT_COLOR_ROSE,
+    [LP_COLOR_GRAPHITE] = LP_TEXT_COLOR_GRAPHITE,
 };
 
 /* Shared by every button of a kind; LVGL keeps pointers to them, so they live for the whole program. */
@@ -38,9 +41,9 @@ lv_color_t lpui_palette_color(lp_color_t color)
     return lv_color_hex(is_color(color) ? k_palette[color] : UI_LINE);
 }
 
-const char *lpui_palette_name(lp_color_t color)
+lp_text_t lpui_palette_name(lp_color_t color)
 {
-    return is_color(color) ? k_palette_names[color] : "";
+    return is_color(color) ? k_palette_names[color] : UI_NO_TEXT;
 }
 
 lv_color_t lpui_seat_color(uint8_t seat)
@@ -142,6 +145,81 @@ lv_obj_t *lpui_label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, co
     return label;
 }
 
+const char *lpui_text(lp_text_t id)
+{
+    return lp_text(lpui_state.settings->language, id);
+}
+
+/* A label in dot mode cuts its text to fit by writing into it, so it cannot point into the table: it gets a copy, and
+ * the id rides in its user_data (id + 1; 0 for none) for the language switch. */
+void lpui_set_text(lv_obj_t *label, lp_text_t id)
+{
+    if (lv_label_get_long_mode(label) == LV_LABEL_LONG_DOT) {
+        lv_label_set_text(label, lpui_text(id));
+        lv_obj_set_user_data(label, (void *)(uintptr_t)(id + 1));
+    } else {
+        lv_label_set_text_static(label, lpui_text(id));
+    }
+}
+
+void lpui_set_text_fmt(lv_obj_t *label, const char *format, ...)
+{
+    char text[UI_TEXT_FMT_SIZE];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(text, sizeof text, format, args);
+    va_end(args);
+    lv_label_set_text(label, text);
+    lv_obj_set_user_data(label, NULL);
+}
+
+void lpui_label_dot(lv_obj_t *label)
+{
+    lp_text_t id;
+    const bool fixed = lp_text_find(lv_label_get_text(label), &id);
+    if (fixed) {
+        lv_label_set_text(label, "");
+    }
+    /* One line high: with a height that follows its content, a label wraps instead of cutting. */
+    lv_obj_set_height(label, lv_font_get_line_height(lv_obj_get_style_text_font(label, LV_PART_MAIN)));
+    lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+    if (fixed) {
+        lpui_set_text(label, id);
+    }
+}
+
+lv_obj_t *lpui_label_text(lv_obj_t *parent, const lv_font_t *font, uint32_t color, lp_text_t id)
+{
+    lv_obj_t *label = lpui_label(parent, font, color, "");
+    lpui_set_text(label, id);
+    return label;
+}
+
+static lv_obj_tree_walk_res_t retext(lv_obj_t *obj, void *user_data)
+{
+    (void)user_data;
+    if (!lv_obj_check_type(obj, &lv_label_class)) {
+        return LV_OBJ_TREE_WALK_NEXT;
+    }
+    /* Only lpui_set_text tags labels, and only dot-mode ones; lpui_set_text_fmt clears the tag. */
+    const uintptr_t tag = (uintptr_t)lv_obj_get_user_data(obj);
+    lp_text_t id;
+    if (tag != 0) {
+        if (tag - 1 < (uintptr_t)LP_TEXT_COUNT && lv_label_get_long_mode(obj) == LV_LABEL_LONG_DOT) {
+            lpui_set_text(obj, (lp_text_t)(tag - 1));
+        }
+    } else if (lp_text_find(lv_label_get_text(obj), &id)) {
+        lpui_set_text(obj, id);
+    }
+    return LV_OBJ_TREE_WALK_NEXT;
+}
+
+void lpui_retext_labels(void)
+{
+    /* NULL walks every screen of every display, the layers included. */
+    lv_obj_tree_walk(NULL, retext, NULL);
+}
+
 lv_obj_t *lpui_button(lv_obj_t *parent, lpui_btn_kind_t kind, int32_t w, int32_t h, lv_event_cb_t cb, void *user_data)
 {
     lv_obj_t *btn = lpui_box(parent, w, h);
@@ -163,6 +241,14 @@ lv_obj_t *lpui_button_text(lv_obj_t *button, const lv_font_t *font, const char *
     lv_obj_set_style_text_font(label, font, 0);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_text(label, text);
+    lv_obj_center(label);
+    return label;
+}
+
+lv_obj_t *lpui_button_text_id(lv_obj_t *button, const lv_font_t *font, lp_text_t id)
+{
+    lv_obj_t *label = lpui_button_text(button, font, "");
+    lpui_set_text(label, id);
     lv_obj_center(label);
     return label;
 }
@@ -216,9 +302,9 @@ static lv_obj_t *eyebrow_label(lv_obj_t *parent, const char *text)
     return label;
 }
 
-lv_obj_t *lpui_page_title(lv_obj_t *page, const char *title)
+lv_obj_t *lpui_page_title(lv_obj_t *page, lp_text_t title)
 {
-    lv_obj_t *head = lpui_label(page, &lp_font_title_34, UI_TEXT, title);
+    lv_obj_t *head = lpui_label_text(page, &lp_font_title_34, UI_TEXT, title);
     lv_obj_set_pos(head, 40, 56);
     return head;
 }
@@ -236,12 +322,12 @@ lv_obj_t *lpui_brand_line(lv_obj_t *screen)
     return row;
 }
 
-lv_obj_t *lpui_sub_header(lv_obj_t *screen, const char *title, lv_event_cb_t back_cb)
+lv_obj_t *lpui_sub_header(lv_obj_t *screen, lp_text_t title, lv_event_cb_t back_cb)
 {
     lv_obj_t *back = lpui_button(screen, UI_BTN_ROW, 56, 56, back_cb, NULL);
     lv_obj_set_pos(back, 40, 24);
     lpui_button_text(back, &lv_font_montserrat_28, LV_SYMBOL_LEFT);
-    lv_obj_t *head = lpui_label(screen, &lp_font_title_34, UI_TEXT, title);
+    lv_obj_t *head = lpui_label_text(screen, &lp_font_title_34, UI_TEXT, title);
     lv_obj_set_pos(head, 110, 31);
     return head;
 }

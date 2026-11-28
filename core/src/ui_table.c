@@ -234,24 +234,26 @@ static void refresh_out(uint8_t seat)
     char reason[OUT_REASON_SIZE];
     uint8_t source = 0;
     const lp_out_reason_t why = lp_game_out_reason(game(), seat, &source);
-    lv_label_set_text(p->out_hint, why == LP_OUT_CONCEDED || why == LP_OUT_LOST ? "Hold to bring back"
-                                                                                 : "Tap to keep playing");
+    lpui_set_text(p->out_hint, why == LP_OUT_CONCEDED || why == LP_OUT_LOST ? LP_TEXT_HOLD_TO_BRING_BACK
+                                                                             : LP_TEXT_TAP_TO_KEEP_PLAYING);
     switch (why) {
     case LP_OUT_CONCEDED:
-        lv_snprintf(reason, sizeof reason, "Conceded");
+        lv_snprintf(reason, sizeof reason, "%s", lpui_text(LP_TEXT_CONCEDED));
         break;
     case LP_OUT_LOST:
-        lv_snprintf(reason, sizeof reason, "Lost");
+        lv_snprintf(reason, sizeof reason, "%s", lpui_text(LP_TEXT_LOST));
         break;
-    case LP_OUT_LIFE:
-        lv_snprintf(reason, sizeof reason, "%d life", lp_game_life(game(), seat));
+    case LP_OUT_LIFE: {
+        const int life = lp_game_life(game(), seat);
+        lv_snprintf(reason, sizeof reason, lpui_text(life == 1 || life == -1 ? LP_TEXT_LIFE_N_ONE : LP_TEXT_LIFE_N_MANY), life);
         break;
+    }
     case LP_OUT_POISON:
-        lv_snprintf(reason, sizeof reason, "%u poison", (unsigned)lp_game_poison(game(), seat));
+        lv_snprintf(reason, sizeof reason, lpui_text(LP_TEXT_POISON_N), (unsigned)lp_game_poison(game(), seat));
         break;
     case LP_OUT_COMMANDER: {
         char name[UI_SEAT_LABEL_SIZE];
-        lv_snprintf(reason, sizeof reason, "%u from %s", (unsigned)lp_game_commander_damage(game(), seat, source),
+        lv_snprintf(reason, sizeof reason, lpui_text(LP_TEXT_DAMAGE_FROM), (unsigned)lp_game_commander_damage(game(), seat, source),
                     lpui_seat_label(source, name));
         break;
     }
@@ -450,27 +452,31 @@ static bool is_life_reminder(const due_t *due)
 static void fill_card(card_t *c, uint8_t seat)
 {
     const due_t *due = &s_due[seat][s_due_next[seat]];
-    const char *when = due->monarch                                  ? "MONARCH"
-                       : due->reminder.when == LP_REMINDER_UPKEEP ? "UPKEEP"
-                                                                    : "END STEP";
+    const lp_text_t when = due->monarch                               ? LP_TEXT_DUE_MONARCH
+                           : due->reminder.when == LP_REMINDER_UPKEEP ? LP_TEXT_DUE_UPKEEP
+                                                                      : LP_TEXT_DUE_END_STEP;
     if (s_due_count[seat] > 1) {
-        lv_label_set_text_fmt(c->title, "%s \xC2\xB7 %u of %u", when, (unsigned)s_due_next[seat] + 1u,
+        lv_label_set_text_fmt(c->title, lpui_text(LP_TEXT_DUE_COUNT), lpui_text(when), (unsigned)s_due_next[seat] + 1u,
                               (unsigned)s_due_count[seat]);
     } else {
-        lv_label_set_text(c->title, when);
+        lpui_set_text(c->title, when);
     }
     lv_image_set_src(c->icon, due->monarch ? &lp_icon_crown_14 : &lp_icon_bell_14);
     char text[32];
-    lv_label_set_text(c->text, due->monarch ? "Draw a card" : lpui_reminder_text(&due->reminder, text, sizeof text));
+    if (due->monarch) {
+        lpui_set_text(c->text, LP_TEXT_DRAW_A_CARD);
+    } else {
+        lpui_set_text_fmt(c->text, "%s", lpui_reminder_text(&due->reminder, text, sizeof text));
+    }
     const bool life = is_life_reminder(due);
     lpui_set_flag(c->skip, LV_OBJ_FLAG_HIDDEN, !life);
     if (life) {
         /* U+2212 MINUS SIGN, as on the delta pills. */
-        lv_label_set_text_fmt(c->apply_label, due->reminder.what == LP_REMINDER_LOSE_LIFE ? "Apply \xE2\x88\x92%u"
-                                                                                          : "Apply +%u",
+        lv_label_set_text_fmt(c->apply_label,
+                              lpui_text(due->reminder.what == LP_REMINDER_LOSE_LIFE ? LP_TEXT_APPLY_LOSE : LP_TEXT_APPLY_GAIN),
                               (unsigned)due->reminder.amount);
     } else {
-        lv_label_set_text(c->apply_label, "OK");
+        lpui_set_text(c->apply_label, LP_TEXT_OK);
     }
 }
 
@@ -612,14 +618,14 @@ static void build_card(uint8_t seat, lv_obj_t *parent)
 
     c->text = lpui_label(c->card, &lp_font_bold_18, UI_TEXT, "");
     lv_obj_set_width(c->text, LV_PCT(100));
-    lv_label_set_long_mode(c->text, LV_LABEL_LONG_DOT);
+    lpui_label_dot(c->text);
 
     lv_obj_t *buttons = lpui_box(c->card, LV_PCT(100), 56);
     lv_obj_set_flex_flow(buttons, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(buttons, 8, 0);
     c->skip = lpui_button(buttons, UI_BTN_SECONDARY, 10, 56, on_card_skip, &s_seat_ctx[seat]);
     lv_obj_set_flex_grow(c->skip, 1);
-    lpui_button_text(c->skip, &lp_font_bold_16, "Skip");
+    lpui_button_text_id(c->skip, &lp_font_bold_16, LP_TEXT_SKIP);
     lv_obj_t *apply = lpui_button(buttons, UI_BTN_PRIMARY, 10, 56, on_card_apply, &s_seat_ctx[seat]);
     lv_obj_set_flex_grow(apply, 1);
     c->apply_label = lpui_button_text(apply, &lp_font_bold_16, "");
@@ -930,7 +936,7 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     /* Short click only: the release of a hold that brings a player back must not also keep them in. */
     lv_obj_add_event_cb(p->out, on_keep_in, LV_EVENT_SHORT_CLICKED, &s_seat_ctx[seat]);
     lv_obj_add_event_cb(p->out, on_bring_back, LV_EVENT_LONG_PRESSED, &s_seat_ctx[seat]);
-    lv_obj_t *out_title = lpui_label(p->out, &lp_font_value_28, UI_TEXT_2, "OUT");
+    lv_obj_t *out_title = lpui_label_text(p->out, &lp_font_value_28, UI_TEXT_2, LP_TEXT_OUT_BANNER);
     lv_obj_set_style_text_letter_space(out_title, 4, 0);
     p->out_reason = lpui_label(p->out, &lp_font_bold_14, UI_LOSS, "");
     lv_obj_set_width(p->out_reason, w - 32);
@@ -1002,7 +1008,7 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     /* SHORT_CLICKED, not CLICKED: a hold opens the counters sheet and must not also add a cast. */
     lv_obj_add_event_cb(p->tax_chip, on_tax, LV_EVENT_SHORT_CLICKED, &s_seat_ctx[seat]);
     lv_obj_add_event_cb(p->tax_chip, on_chips, LV_EVENT_LONG_PRESSED, &s_seat_ctx[seat]);
-    lpui_label(p->tax_chip, &lp_font_caption_12, UI_TEXT, "TAX");
+    lpui_label_text(p->tax_chip, &lp_font_caption_12, UI_TEXT, LP_TEXT_TAX_CHIP);
     p->tax_label = lpui_label(p->tax_chip, &lp_font_bold_14, UI_TEXT, "");
 
     p->poison_chip = add_pill(chips, CHIP_H, CHIP_OPA);
@@ -1048,7 +1054,7 @@ static void build_panel(table_t *t, uint8_t seat, const seat_rect_t *rect)
     lv_obj_set_style_pad_hor(p->remind, 16, 0);
     lv_obj_set_style_pad_column(p->remind, 8, 0);
     lpui_image(p->remind, &lp_icon_crown_14, UI_ON_ACCENT);
-    lpui_label(p->remind, &lp_font_bold_16, UI_ON_ACCENT, "Draw a card");
+    lpui_label_text(p->remind, &lp_font_bold_16, UI_ON_ACCENT, LP_TEXT_DRAW_A_CARD);
     lv_obj_align(p->remind, LV_ALIGN_TOP_MID, 0, life_y - REMIND_H / 2);
     lv_obj_add_flag(p->remind, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(p->remind, on_remind, LV_EVENT_CLICKED, NULL);
@@ -1087,7 +1093,7 @@ static void build_table(table_t *t, uint8_t players, lp_layout_t layout)
     lv_obj_set_flex_flow(hub, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(hub, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_add_event_cb(hub, on_hub, LV_EVENT_CLICKED, NULL);
-    t->hub_caption = lpui_label(hub, &lp_font_caption_12, UI_TEXT_2, "TURN");
+    t->hub_caption = lpui_label_text(hub, &lp_font_caption_12, UI_TEXT_2, LP_TEXT_TURN_CAPTION);
     lv_obj_set_style_text_letter_space(t->hub_caption, 1, 0);
     t->hub_value = lpui_label(hub, &lp_font_value_28, UI_TEXT, "");
     t->hub_clock = lpui_label(hub, &lp_font_bold_14, UI_ACCENT, "");
@@ -1232,7 +1238,7 @@ static void refresh_panel(table_t *t, uint8_t seat)
         const bool winner = s_pick_mode == UI_PICK_WINNER;
         lpui_set_flag(p->pick_crown, LV_OBJ_FLAG_HIDDEN, winner);
         lpui_set_flag(p->pick_trophy, LV_OBJ_FLAG_HIDDEN, !winner);
-        lv_label_set_text(p->pick_label, winner ? "Winner" : lp_game_monarch(g) == seat ? "Remove" : "Give");
+        lpui_set_text(p->pick_label, winner ? LP_TEXT_WINNER : lp_game_monarch(g) == seat ? LP_TEXT_REMOVE : LP_TEXT_GIVE);
     }
     refresh_out(seat);
 }

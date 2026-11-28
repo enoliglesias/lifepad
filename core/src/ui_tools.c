@@ -167,12 +167,13 @@ static void draw_dice(dice_t *d)
         for (uint8_t i = 0; i < d->count; i++) {
             total += d->values[i];
         }
-        lv_label_set_text_fmt(d->total_label, "Total %u", total);
+        lv_label_set_text_fmt(d->total_label, lpui_text(LP_TEXT_DICE_TOTAL), total);
         lv_obj_remove_flag(d->total, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(d->total, LV_OBJ_FLAG_HIDDEN);
     }
-    lv_label_set_text_fmt(d->count_label, "%u %s", (unsigned)d->count, d->count == 1 ? "die" : "dice");
+    lv_label_set_text_fmt(d->count_label, lpui_text(d->count == 1 ? LP_TEXT_DICE_N_ONE : LP_TEXT_DICE_N_MANY),
+                          (unsigned)d->count);
 }
 
 /* Before the first roll every die shows its number of sides. */
@@ -344,7 +345,7 @@ void lpui_dice_create(lv_obj_t *parent, int32_t top, uint8_t instance)
     lv_obj_center(vertical);
     lv_obj_t *roll = lpui_button(parent, UI_BTN_PRIMARY, 188, 56, on_roll, d);
     lv_obj_set_pos(roll, 252, row);
-    lpui_button_text(roll, &lp_font_bold_18, "Roll");
+    lpui_button_text_id(roll, &lp_font_bold_18, LP_TEXT_ROLL);
 
     d->flicker = lv_timer_create(on_flicker, FLICKER_MS, d);
     lv_timer_pause(d->flicker);
@@ -357,7 +358,7 @@ static void show_face(coin_t *c, bool heads)
 {
     c->shown_heads = heads;
     lv_image_set_src(c->symbol, heads ? &lp_mana_b_88 : &lp_mana_w_88);
-    lv_label_set_text_static(c->text, heads ? "HEADS" : "TAILS");
+    lpui_set_text(c->text, heads ? LP_TEXT_HEADS : LP_TEXT_TAILS);
 }
 
 /* The animation's var is the coin object, so LVGL cancels it if that object is ever deleted. */
@@ -382,7 +383,7 @@ static void draw_history(coin_t *c)
         if (i < c->flips) {
             const bool heads = c->history_heads[i];
             lv_image_set_src(c->history_symbol[i], heads ? &lp_mana_b_16 : &lp_mana_w_16);
-            lv_label_set_text_static(c->history_label[i], heads ? "H" : "T");
+            lpui_set_text(c->history_label[i], heads ? LP_TEXT_HEADS_SHORT : LP_TEXT_TAILS_SHORT);
             lv_obj_remove_flag(c->history[i], LV_OBJ_FLAG_HIDDEN);
         } else {
             lv_obj_add_flag(c->history[i], LV_OBJ_FLAG_HIDDEN);
@@ -474,7 +475,7 @@ void lpui_coin_create(lv_obj_t *parent, int32_t top, uint8_t instance)
     lv_obj_align(c->text, LV_ALIGN_TOP_MID, 0, 142);
     show_face(c, true);
 
-    lv_obj_t *hint = lpui_label(parent, &lp_font_caption_12, UI_TEXT_2, "TAP TO FLIP");
+    lv_obj_t *hint = lpui_label_text(parent, &lp_font_caption_12, UI_TEXT_2, LP_TEXT_TAP_TO_FLIP);
     lv_obj_set_style_text_letter_space(hint, 2, 0);
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, top + COIN_H + 10);
 
@@ -507,12 +508,19 @@ static void on_back_to_game(lv_event_t *e)
 void lpui_tools_create(void)
 {
     s_tool_screens[UI_TOOL_DICE] = lpui_screen_create();
-    lpui_sub_header(s_tool_screens[UI_TOOL_DICE], "Dice", on_back_to_game);
+    lpui_sub_header(s_tool_screens[UI_TOOL_DICE], LP_TEXT_DICE, on_back_to_game);
     lpui_dice_create(s_tool_screens[UI_TOOL_DICE], 100, 1);
 
     s_tool_screens[UI_TOOL_COIN] = lpui_screen_create();
-    lpui_sub_header(s_tool_screens[UI_TOOL_COIN], "Coin", on_back_to_game);
+    lpui_sub_header(s_tool_screens[UI_TOOL_COIN], LP_TEXT_COIN, on_back_to_game);
     lpui_coin_create(s_tool_screens[UI_TOOL_COIN], 110, 1);
+}
+
+void lpui_tools_retext(void)
+{
+    for (uint8_t i = 0; i < TOOL_INSTANCES; i++) {
+        draw_dice(&s_dice[i]);
+    }
 }
 
 lv_obj_t *lpui_tool_screen(lpui_tool_t tool)

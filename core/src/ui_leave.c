@@ -46,8 +46,8 @@ static void set_won_armed(bool armed)
     lv_obj_set_style_text_color(s_won.title, lv_color_hex(armed ? UI_ON_ACCENT : UI_ACCENT), 0);
     lv_obj_set_style_text_color(s_won.note, lv_color_hex(text), 0);
     lv_obj_set_style_image_recolor(s_won.icon, lv_color_hex(armed ? UI_ON_ACCENT : UI_ACCENT), 0);
-    lv_label_set_text(s_won.title, armed ? "Tap again to end the game" : "Won the game");
-    lv_label_set_text(s_won.note, armed ? "Opens the final summary." : "An alternate win ends the game.");
+    lpui_set_text(s_won.title, armed ? LP_TEXT_TAP_AGAIN_TO_END : LP_TEXT_WON_THE_GAME);
+    lpui_set_text(s_won.note, armed ? LP_TEXT_OPENS_FINAL_SUMMARY : LP_TEXT_ALTERNATE_WIN);
     if (armed) {
         lv_timer_reset(s_won_timer);
         lv_timer_resume(s_won_timer);
@@ -101,7 +101,7 @@ static void on_action(lv_event_t *e)
 }
 
 static void build_row(leave_row_t *row, int32_t y, leave_action_t action, const lv_image_dsc_t *icon,
-                      const char *title, const char *note)
+                      lp_text_t title, lp_text_t note)
 {
     row->row = lpui_button(s_sheet, UI_BTN_SECONDARY, ROW_W, ROW_H, on_action, &s_action_ctx[action]);
     lv_obj_set_pos(row->row, 20, y);
@@ -111,11 +111,12 @@ static void build_row(leave_row_t *row, int32_t y, leave_action_t action, const 
         row->icon = lpui_label(row->row, &lv_font_montserrat_18, UI_TEXT_2, LV_SYMBOL_CLOSE);
     }
     lv_obj_align(row->icon, LV_ALIGN_LEFT_MID, 18, 0);
-    row->title = lpui_label(row->row, &lp_font_bold_18, UI_TEXT, title);
+    row->title = lpui_label_text(row->row, &lp_font_bold_18, UI_TEXT, title);
     lv_obj_set_pos(row->title, TEXT_X, 14);
-    row->note = lpui_label(row->row, &lp_font_bold_14, UI_TEXT_2, note);
+    row->note = lpui_label(row->row, &lp_font_bold_14, UI_TEXT_2, "");
     lv_obj_set_width(row->note, ROW_W - TEXT_X - 12);
-    lv_label_set_long_mode(row->note, LV_LABEL_LONG_DOT);
+    lpui_label_dot(row->note);
+    lpui_set_text(row->note, note);
     lv_obj_set_pos(row->note, TEXT_X, 40);
 }
 
@@ -133,13 +134,14 @@ void lpui_leave_sheet_create(void)
     lv_obj_set_pos(s_title, 48, 26);
 
     leave_row_t row;
-    build_row(&row, ROW_TOP, LEAVE_CONCEDE, &lp_icon_flag_24, "Concede", "Out now; life and counters stay.");
-    build_row(&row, ROW_TOP + ROW_STEP, LEAVE_LOST, NULL, "Lost another way", "Empty library, or a card says so.");
-    build_row(&s_won, ROW_TOP + 2 * ROW_STEP, LEAVE_WON, &lp_icon_trophy_24, "", "");
+    build_row(&row, ROW_TOP, LEAVE_CONCEDE, &lp_icon_flag_24, LP_TEXT_CONCEDE, LP_TEXT_CONCEDE_NOTE);
+    build_row(&row, ROW_TOP + ROW_STEP, LEAVE_LOST, NULL, LP_TEXT_LOST_ANOTHER_WAY, LP_TEXT_LOST_NOTE);
+    /* set_won_armed gives this row its texts. */
+    build_row(&s_won, ROW_TOP + 2 * ROW_STEP, LEAVE_WON, &lp_icon_trophy_24, LP_TEXT_WON_THE_GAME, LP_TEXT_ALTERNATE_WIN);
 
     lv_obj_t *back = lpui_button(s_sheet, UI_BTN_SECONDARY, ROW_W, 56, on_action, &s_action_ctx[LEAVE_BACK]);
     lv_obj_set_pos(back, 20, BUTTON_Y);
-    lpui_button_text(back, &lp_font_bold_16, "Back");
+    lpui_button_text_id(back, &lp_font_bold_16, LP_TEXT_BACK);
 
     s_won_timer = lv_timer_create(on_won_timeout, WON_ARM_MS, NULL);
     lv_timer_pause(s_won_timer);
@@ -164,7 +166,7 @@ void lpui_sheet_open_leave(uint8_t seat, int32_t rotation, bool from_detail)
     s_seat = seat;
     s_from_detail = from_detail;
     lv_obj_set_style_bg_color(s_dot, lpui_seat_color(seat), 0);
-    lv_label_set_text_fmt(s_title, "%s leaves the game", lpui_seat_label(seat, name));
+    lv_label_set_text_fmt(s_title, lpui_text(LP_TEXT_LEAVES_THE_GAME), lpui_seat_label(seat, name));
     set_won_armed(false);
     lv_obj_set_style_transform_rotation(s_sheet, rotation, 0);
     lpui_sheet_show(s_sheet, false);

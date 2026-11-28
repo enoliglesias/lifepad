@@ -26,11 +26,14 @@ typedef struct {
     uint8_t count;
 } thumb_t;
 
-static const char *const k_page_names[PAGE_COUNT] = {"Play", "Dice", "Coin", "Layout", "Records", "Settings"};
+static const lp_text_t k_page_names[PAGE_COUNT] = {LP_TEXT_PAGE_PLAY, LP_TEXT_DICE, LP_TEXT_COIN,
+                                                   LP_TEXT_PAGE_LAYOUT, LP_TEXT_PAGE_RECORDS, LP_TEXT_PAGE_SETTINGS};
 
 static lv_obj_t *s_screen;
 static lv_obj_t *s_pager;
 static lv_obj_t *s_dots[PAGE_COUNT];
+/* The previous and next page hints of each page, NULL where there is none. */
+static lv_obj_t *s_hints[PAGE_COUNT][2];
 
 static lv_obj_t *s_resume;
 static lv_obj_t *s_resume_sub;
@@ -38,6 +41,7 @@ static lv_obj_t *s_resume_title;
 static lv_obj_t *s_resume_go;
 static lv_obj_t *s_format_label;
 static lv_obj_t *s_format_cards[2];
+static lv_obj_t *s_format_subs[2];
 static lv_obj_t *s_players_label;
 static lv_obj_t *s_player_circles[LP_MAX_PLAYERS - 1];
 static lv_obj_t *s_match_card;
@@ -66,9 +70,9 @@ static lpui_settings_screen_t s_settings_ctx[UI_SETTINGS_COUNT] = {
 static lp_format_t s_choice_format = LP_FORMAT_COMMANDER;
 static uint8_t s_choice_players = 4;
 
-static const char *format_name(lp_format_t format)
+static lp_text_t format_name(lp_format_t format)
 {
-    return format == LP_FORMAT_STANDARD ? "Standard" : "Commander";
+    return format == LP_FORMAT_STANDARD ? LP_TEXT_STANDARD : LP_TEXT_COMMANDER;
 }
 
 /* ---------- Pager ---------- */
@@ -94,20 +98,32 @@ static void on_hint(lv_event_t *e)
     lv_obj_scroll_to_y(s_pager, (int32_t)page * LP_SCREEN_H, LV_ANIM_ON);
 }
 
+/* "^ Play" and "Dice v": the page name with an arrow, rebuilt in the current language. */
+static void retext_hints(void)
+{
+    for (uint8_t i = 0; i < PAGE_COUNT; i++) {
+        if (s_hints[i][0] != NULL) {
+            lv_label_set_text_fmt(s_hints[i][0], LV_SYMBOL_UP " %s", lpui_text(k_page_names[i - 1]));
+        }
+        if (s_hints[i][1] != NULL) {
+            lv_label_set_text_fmt(s_hints[i][1], "%s " LV_SYMBOL_DOWN, lpui_text(k_page_names[i + 1]));
+        }
+    }
+}
+
 static void add_hints(lv_obj_t *page, uint8_t index)
 {
-    static char texts[PAGE_COUNT][2][24];
     if (index > 0) {
-        lv_snprintf(texts[index][0], sizeof texts[index][0], LV_SYMBOL_UP " %s", k_page_names[index - 1]);
-        lv_obj_t *up = lpui_label(page, &lp_font_caption_12, UI_TEXT_2, texts[index][0]);
+        lv_obj_t *up = lpui_label(page, &lp_font_caption_12, UI_TEXT_2, "");
+        s_hints[index][0] = up;
         lv_obj_align(up, LV_ALIGN_TOP_MID, 0, 10);
         lv_obj_add_flag(up, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_ext_click_area(up, 16);
         lv_obj_add_event_cb(up, on_hint, LV_EVENT_CLICKED, &s_page_ctx[index - 1]);
     }
     if (index < PAGE_COUNT - 1) {
-        lv_snprintf(texts[index][1], sizeof texts[index][1], "%s " LV_SYMBOL_DOWN, k_page_names[index + 1]);
-        lv_obj_t *down = lpui_label(page, &lp_font_caption_12, UI_TEXT_2, texts[index][1]);
+        lv_obj_t *down = lpui_label(page, &lp_font_caption_12, UI_TEXT_2, "");
+        s_hints[index][1] = down;
         lv_obj_align(down, LV_ALIGN_BOTTOM_MID, 0, -10);
         lv_obj_add_flag(down, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_ext_click_area(down, 16);
@@ -115,9 +131,9 @@ static void add_hints(lv_obj_t *page, uint8_t index)
     }
 }
 
-static lv_obj_t *add_label_at(lv_obj_t *parent, const char *text, int32_t x, int32_t y)
+static lv_obj_t *add_label_at(lv_obj_t *parent, lp_text_t text, int32_t x, int32_t y)
 {
-    lv_obj_t *label = lpui_label(parent, &lp_font_bold_14, UI_TEXT_2, text);
+    lv_obj_t *label = lpui_label_text(parent, &lp_font_bold_14, UI_TEXT_2, text);
     lv_obj_set_pos(label, x, y);
     return label;
 }
@@ -141,32 +157,32 @@ static void refresh_play(void)
             char result[UI_SEAT_LABEL_SIZE + 8];
             const lp_match_t *match = lpui_state.match;
             const uint8_t match_winner = lp_match_winner(match);
-            lv_label_set_text(s_resume_title, "Last game");
-            lv_label_set_text(s_resume_go, "Summary");
+            lpui_set_text(s_resume_title, LP_TEXT_LAST_GAME);
+            lpui_set_text(s_resume_go, LP_TEXT_SUMMARY);
             if (match_winner != LP_NO_PLAYER) {
-                lv_label_set_text_fmt(s_resume_sub, "%s won the match %u-%u \xC2\xB7 %s",
+                lv_label_set_text_fmt(s_resume_sub, lpui_text(LP_TEXT_MATCH_WON_SUB),
                                       lpui_seat_label(match_winner, name), (unsigned)lp_match_wins(match, match_winner),
                                       (unsigned)lp_match_wins(match, lp_match_opponent(match_winner)),
                                       lpui_format_duration(stats->game_ms, time));
             } else {
                 if (stats->winner == LP_NO_PLAYER) {
-                    lv_snprintf(result, sizeof result, "No winner");
+                    lv_snprintf(result, sizeof result, "%s", lpui_text(LP_TEXT_NO_WINNER));
                 } else {
-                    lv_snprintf(result, sizeof result, "%s won", lpui_seat_label(stats->winner, name));
+                    lv_snprintf(result, sizeof result, lpui_text(LP_TEXT_SEAT_WON), lpui_seat_label(stats->winner, name));
                 }
                 lv_label_set_text_fmt(s_resume_sub, "%s \xC2\xB7 %s \xC2\xB7 %s", result,
-                                      format_name(lpui_state.format), lpui_format_duration(stats->game_ms, time));
+                                      lpui_text(format_name(lpui_state.format)), lpui_format_duration(stats->game_ms, time));
             }
         } else {
-            lv_label_set_text(s_resume_title, "Resume game");
-            lv_label_set_text(s_resume_go, "Resume");
+            lpui_set_text(s_resume_title, LP_TEXT_RESUME_GAME);
+            lpui_set_text(s_resume_go, LP_TEXT_RESUME);
             if (lp_match_on(lpui_state.match)) {
-                lv_label_set_text_fmt(s_resume_sub, "Best of 3 \xC2\xB7 game %u \xC2\xB7 turn %u",
+                lv_label_set_text_fmt(s_resume_sub, lpui_text(LP_TEXT_RESUME_MATCH_SUB),
                                       (unsigned)lp_match_game(lpui_state.match),
                                       (unsigned)lp_game_turn(lpui_state.game));
             } else {
-                lv_label_set_text_fmt(s_resume_sub, "%s \xC2\xB7 %u players \xC2\xB7 turn %u",
-                                      format_name(lpui_state.format), (unsigned)lp_game_players(lpui_state.game),
+                lv_label_set_text_fmt(s_resume_sub, lpui_text(LP_TEXT_RESUME_SUB),
+                                      lpui_text(format_name(lpui_state.format)), (unsigned)lp_game_players(lpui_state.game),
                                       (unsigned)lp_game_turn(lpui_state.game));
             }
         }
@@ -190,7 +206,19 @@ static void refresh_play(void)
     lpui_set_flag(s_match_card, LV_OBJ_FLAG_HIDDEN, s_choice_format != LP_FORMAT_STANDARD);
     lv_obj_set_state(s_match_switch, LV_STATE_CHECKED, lpui_state.settings->match_play);
     lv_obj_set_y(s_start, resume ? 378 : 332);
-    lv_label_set_text(s_start_label, resume ? "Start new game" : "Start game");
+    lpui_set_text(s_start_label, resume ? LP_TEXT_START_NEW_GAME : LP_TEXT_START_GAME);
+    for (int i = 0; i < 2; i++) {
+        const lp_format_t format = s_format_ctx[i];
+        const unsigned min_players = lp_format_min_players(format);
+        const unsigned max_players = lp_format_max_players(format);
+        if (min_players == max_players) {
+            lv_label_set_text_fmt(s_format_subs[i], lpui_text(LP_TEXT_FORMAT_SUB_FIXED), lp_format_starting_life(format),
+                                  min_players);
+        } else {
+            lv_label_set_text_fmt(s_format_subs[i], lpui_text(LP_TEXT_FORMAT_SUB_RANGE), lp_format_starting_life(format),
+                                  min_players, max_players);
+        }
+    }
 }
 
 static void on_format(lv_event_t *e)
@@ -234,11 +262,11 @@ static void on_resume(lv_event_t *e)
 
 static void build_play(lv_obj_t *page)
 {
-    lpui_page_title(page, "Play");
+    lpui_page_title(page, LP_TEXT_PAGE_PLAY);
 
     s_resume = lpui_button(page, UI_BTN_SECONDARY, PAGE_W, 60, on_resume, NULL);
     lv_obj_set_pos(s_resume, 40, 106);
-    s_resume_title = lpui_label(s_resume, &lp_font_bold_16, UI_TEXT, "Resume game");
+    s_resume_title = lpui_label_text(s_resume, &lp_font_bold_16, UI_TEXT, LP_TEXT_RESUME_GAME);
     lv_obj_set_pos(s_resume_title, 16, 10);
     s_resume_sub = lpui_label(s_resume, &lp_font_bold_14, UI_TEXT_2, "");
     lv_obj_set_pos(s_resume_sub, 16, 32);
@@ -246,29 +274,23 @@ static void build_play(lv_obj_t *page)
     lpui_fill(go, UI_ACCENT, LV_OPA_COVER, 12);
     lv_obj_set_style_pad_hor(go, 14, 0);
     lv_obj_align(go, LV_ALIGN_RIGHT_MID, -12, 0);
-    s_resume_go = lpui_label(go, &lp_font_bold_14, UI_ON_ACCENT, "Resume");
+    s_resume_go = lpui_label_text(go, &lp_font_bold_14, UI_ON_ACCENT, LP_TEXT_RESUME);
     lv_obj_center(s_resume_go);
 
-    s_format_label = add_label_at(page, "Format", 40, 112);
+    s_format_label = add_label_at(page, LP_TEXT_FORMAT, 40, 112);
     for (int i = 0; i < 2; i++) {
         const lp_format_t format = s_format_ctx[i];
         lv_obj_t *card = lpui_button(page, UI_BTN_CARD, 194, 76, on_format, &s_format_ctx[i]);
         lv_obj_set_pos(card, 40 + i * 206, 134);
-        lv_obj_t *name = lpui_label(card, &lp_font_bold_18, UI_TEXT, format_name(format));
+        lv_obj_t *name = lpui_label_text(card, &lp_font_bold_18, UI_TEXT, format_name(format));
         lv_obj_set_pos(name, 14, 12);
-        lv_obj_t *sub = lpui_label(card, &lp_font_bold_14, UI_TEXT_2, "");
-        const unsigned min = lp_format_min_players(format);
-        const unsigned max = lp_format_max_players(format);
-        if (min == max) {
-            lv_label_set_text_fmt(sub, "%d life \xC2\xB7 %u players", lp_format_starting_life(format), min);
-        } else {
-            lv_label_set_text_fmt(sub, "%d life \xC2\xB7 %u-%u players", lp_format_starting_life(format), min, max);
-        }
-        lv_obj_set_pos(sub, 14, 42);
+        /* "40 life · 2-4 players": filled by refresh_play. */
+        s_format_subs[i] = lpui_label(card, &lp_font_bold_14, UI_TEXT_2, "");
+        lv_obj_set_pos(s_format_subs[i], 14, 42);
         s_format_cards[i] = card;
     }
 
-    s_players_label = add_label_at(page, "Players", 40, 226);
+    s_players_label = add_label_at(page, LP_TEXT_PLAYERS, 40, 226);
     for (int i = 0; i < LP_MAX_PLAYERS - 1; i++) {
         lv_obj_t *circle = lpui_button(page, UI_BTN_CIRCLE, 64, 64, on_players, &s_players_ctx[i]);
         lv_obj_set_pos(circle, 40 + i * CIRCLE_STEP, 248);
@@ -280,16 +302,16 @@ static void build_play(lv_obj_t *page)
     /* Standard only: a best-of-three match, right of the player count (Standard locks it to 2). */
     s_match_card = lpui_button(page, UI_BTN_CARD, 40 + PAGE_W - MATCH_CARD_X, 64, on_match_play, NULL);
     lv_obj_set_pos(s_match_card, MATCH_CARD_X, 248);
-    lv_obj_t *match_title = lpui_label(s_match_card, &lp_font_bold_16, UI_TEXT, "Best of 3");
+    lv_obj_t *match_title = lpui_label_text(s_match_card, &lp_font_bold_16, UI_TEXT, LP_TEXT_MATCH_SWITCH);
     lv_obj_set_pos(match_title, 12, 11);
-    lv_obj_t *match_sub = lpui_label(s_match_card, &lp_font_caption_12, UI_TEXT_2, "Match play");
+    lv_obj_t *match_sub = lpui_label_text(s_match_card, &lp_font_caption_12, UI_TEXT_2, LP_TEXT_MATCH_SWITCH_SUB);
     lv_obj_set_pos(match_sub, 12, 33);
     s_match_switch = lpui_switch(s_match_card, false);
     lv_obj_align(s_match_switch, LV_ALIGN_RIGHT_MID, -10, 0);
 
     s_start = lpui_button(page, UI_BTN_PRIMARY, PAGE_W, 60, on_start, NULL);
     lv_obj_set_pos(s_start, 40, 332);
-    s_start_label = lpui_button_text(s_start, &lp_font_bold_18, "Start game");
+    s_start_label = lpui_button_text_id(s_start, &lp_font_bold_18, LP_TEXT_START_GAME);
 }
 
 /* ---------- Layout ---------- */
@@ -330,23 +352,24 @@ static void on_layout(lv_event_t *e)
 
 static void build_layout(lv_obj_t *page)
 {
-    static const char *const k_names[LP_LAYOUT_COUNT][2] = {{"Face to face", "Around"}, {"Same side", "Same side"}};
-    static const char *const k_subs[LP_LAYOUT_COUNT][2] = {{"Across the table", "Top row flipped"},
-                                                           {"Side by side", "All upright"}};
-    lpui_page_title(page, "Layout");
-    add_label_at(page, "2 players", 40, 112);
-    add_label_at(page, "3-4 players", 40, 256);
+    static const lp_text_t k_names[LP_LAYOUT_COUNT][2] = {{LP_TEXT_FACE_TO_FACE, LP_TEXT_AROUND},
+                                                          {LP_TEXT_SAME_SIDE, LP_TEXT_SAME_SIDE}};
+    static const lp_text_t k_subs[LP_LAYOUT_COUNT][2] = {{LP_TEXT_ACROSS_THE_TABLE, LP_TEXT_TOP_ROW_FLIPPED},
+                                                         {LP_TEXT_SIDE_BY_SIDE, LP_TEXT_ALL_UPRIGHT}};
+    lpui_page_title(page, LP_TEXT_PAGE_LAYOUT);
+    add_label_at(page, LP_TEXT_TWO_PLAYERS, 40, 112);
+    add_label_at(page, LP_TEXT_THREE_FOUR_PLAYERS, 40, 256);
     for (int group = 0; group < 2; group++) {
         for (int l = 0; l < LP_LAYOUT_COUNT; l++) {
             layout_choice_t *ctx = &s_layout_ctx[group][l];
             lv_obj_t *card = lpui_button(page, UI_BTN_CARD, 194, 100, on_layout, ctx);
             lv_obj_set_pos(card, 40 + l * 206, group == 0 ? 134 : 278);
             add_thumb(card, &s_thumbs[group][l], ctx->players, ctx->layout);
-            lv_obj_t *name = lpui_label(card, &lp_font_bold_16, UI_TEXT, k_names[l][group]);
+            lv_obj_t *name = lpui_label_text(card, &lp_font_bold_16, UI_TEXT, k_names[l][group]);
             lv_obj_set_width(name, 96);
             lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
             lv_obj_set_pos(name, 86, group == 0 && l == 0 ? 14 : 24);
-            lv_obj_t *sub = lpui_label(card, &lp_font_bold_14, UI_TEXT_2, k_subs[l][group]);
+            lv_obj_t *sub = lpui_label_text(card, &lp_font_bold_14, UI_TEXT_2, k_subs[l][group]);
             lv_obj_set_width(sub, 96);
             lv_label_set_long_mode(sub, LV_LABEL_LONG_WRAP);
             lv_obj_align_to(sub, name, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 2);
@@ -362,14 +385,16 @@ static void on_settings_row(lv_event_t *e)
     lpui_show_settings(*(const lpui_settings_screen_t *)lv_event_get_user_data(e));
 }
 
-static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_screen_t *ctx, const char *title,
-                                  const char *sub)
+/* A row of the Settings page: `sub` is a fixed text, or UI_NO_TEXT for one lpui_menu_refresh fills. */
+static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_screen_t *ctx, lp_text_t title,
+                                  lp_text_t sub)
 {
     lv_obj_t *row = lpui_button(page, UI_BTN_ROW, PAGE_W, 60, on_settings_row, ctx);
     lv_obj_set_pos(row, 40, y);
-    lv_obj_t *name = lpui_label(row, &lp_font_bold_16, UI_TEXT, title);
+    lv_obj_t *name = lpui_label_text(row, &lp_font_bold_16, UI_TEXT, title);
     lv_obj_set_pos(name, 16, 10);
-    lv_obj_t *detail = lpui_label(row, &lp_font_caption_12, UI_TEXT_2, sub);
+    lv_obj_t *detail = sub != UI_NO_TEXT ? lpui_label_text(row, &lp_font_caption_12, UI_TEXT_2, sub)
+                                           : lpui_label(row, &lp_font_caption_12, UI_TEXT_2, "");
     lv_obj_set_pos(detail, 16, 33);
     lv_obj_t *chevron = lpui_label(row, &lv_font_montserrat_16, UI_TEXT_2, LV_SYMBOL_RIGHT);
     lv_obj_align(chevron, LV_ALIGN_RIGHT_MID, -16, 0);
@@ -378,9 +403,9 @@ static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_scree
 
 static void build_settings(lv_obj_t *page)
 {
-    lpui_page_title(page, "Settings");
-    lv_obj_t *colors_sub = add_settings_row(page, 114, &s_settings_ctx[UI_SETTINGS_PLAYERS], "Players",
-                                            "Names and colors per seat");
+    lpui_page_title(page, LP_TEXT_PAGE_SETTINGS);
+    lv_obj_t *colors_sub = add_settings_row(page, 114, &s_settings_ctx[UI_SETTINGS_PLAYERS], LP_TEXT_PLAYERS,
+                                            LP_TEXT_NAMES_AND_COLORS);
     lv_obj_t *colors_row = lv_obj_get_parent(colors_sub);
     for (int i = 0; i < LP_MAX_PLAYERS; i++) {
         lv_obj_t *swatch = lpui_box(colors_row, 18, 18);
@@ -389,10 +414,10 @@ static void build_settings(lv_obj_t *page)
         lv_obj_align(swatch, LV_ALIGN_RIGHT_MID, -40 - (LP_MAX_PLAYERS - 1 - i) * 26, 0);
         s_color_swatches[i] = swatch;
     }
-    s_table_sub = add_settings_row(page, 182, &s_settings_ctx[UI_SETTINGS_TABLE], "Table", "");
-    add_settings_row(page, 250, &s_settings_ctx[UI_SETTINGS_RULES], "Game rules", "Poison, commander damage, Monarch");
-    s_display_sub = add_settings_row(page, 318, &s_settings_ctx[UI_SETTINGS_DISPLAY], "Display", "");
-    add_settings_row(page, 386, &s_settings_ctx[UI_SETTINGS_ABOUT], "About", "Version, license, credits");
+    s_table_sub = add_settings_row(page, 182, &s_settings_ctx[UI_SETTINGS_TABLE], LP_TEXT_TABLE, UI_NO_TEXT);
+    add_settings_row(page, 250, &s_settings_ctx[UI_SETTINGS_RULES], LP_TEXT_GAME_RULES, LP_TEXT_GAME_RULES_SUB);
+    s_display_sub = add_settings_row(page, 318, &s_settings_ctx[UI_SETTINGS_DISPLAY], LP_TEXT_DISPLAY, UI_NO_TEXT);
+    add_settings_row(page, 386, &s_settings_ctx[UI_SETTINGS_ABOUT], LP_TEXT_ABOUT, LP_TEXT_ABOUT_SUB);
 }
 
 /* ---------- Public ---------- */
@@ -418,15 +443,23 @@ void lpui_menu_refresh(void)
         lv_obj_set_style_bg_color(s_color_swatches[i], lpui_seat_color(i), 0);
     }
     const lp_settings_t *settings = lpui_state.settings;
-    lv_label_set_text_fmt(s_table_sub, "Hold step %u, turn counter %s, timer %s", (unsigned)settings->hold_step,
-                          lp_settings_rule(settings, LP_RULE_TURN_COUNTER) ? "on" : "off",
-                          lp_settings_rule(settings, LP_RULE_TURN_TIMER) ? "on" : "off");
+    const char *on = lpui_text(LP_TEXT_ON);
+    const char *off = lpui_text(LP_TEXT_OFF);
+    lv_label_set_text_fmt(s_table_sub, lpui_text(LP_TEXT_TABLE_SUB), (unsigned)settings->hold_step,
+                          lp_settings_rule(settings, LP_RULE_TURN_COUNTER) ? on : off,
+                          lp_settings_rule(settings, LP_RULE_TURN_TIMER) ? on : off);
     if (settings->sleep_minutes == 0) {
-        lv_label_set_text_fmt(s_display_sub, "Brightness %u %%, never sleeps", (unsigned)settings->brightness);
+        lv_label_set_text_fmt(s_display_sub, lpui_text(LP_TEXT_DISPLAY_SUB_NO_SLEEP), (unsigned)settings->brightness);
     } else {
-        lv_label_set_text_fmt(s_display_sub, "Brightness %u %%, sleep after %u min", (unsigned)settings->brightness,
+        lv_label_set_text_fmt(s_display_sub, lpui_text(LP_TEXT_DISPLAY_SUB), (unsigned)settings->brightness,
                               (unsigned)settings->sleep_minutes);
     }
+}
+
+void lpui_menu_retext(void)
+{
+    retext_hints();
+    lpui_menu_refresh();
 }
 
 lv_obj_t *lpui_menu_screen(void)
@@ -452,9 +485,9 @@ void lpui_menu_create(void)
         lv_obj_add_flag(pages[i], LV_OBJ_FLAG_SNAPPABLE);
     }
     build_play(pages[PAGE_PLAY]);
-    lpui_page_title(pages[PAGE_DICE], "Dice");
+    lpui_page_title(pages[PAGE_DICE], LP_TEXT_DICE);
     lpui_dice_create(pages[PAGE_DICE], 114, 0);
-    lpui_page_title(pages[PAGE_COIN], "Coin");
+    lpui_page_title(pages[PAGE_COIN], LP_TEXT_COIN);
     lpui_coin_create(pages[PAGE_COIN], 114, 0);
     build_layout(pages[PAGE_LAYOUT]);
     lpui_records_page_create(pages[PAGE_RECORDS]);
@@ -462,6 +495,7 @@ void lpui_menu_create(void)
     for (uint8_t i = 0; i < PAGE_COUNT; i++) {
         add_hints(pages[i], i);
     }
+    retext_hints();
 
     /* The status line sits on the menu screen, not a page, so it stays still while the pages scroll. */
     lpui_brand_line(s_screen);

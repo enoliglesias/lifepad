@@ -14,6 +14,8 @@
 #define LV_USE_STDLIB_STRING LV_STDLIB_BUILTIN
 #define LV_USE_STDLIB_SPRINTF LV_STDLIB_BUILTIN
 #define LV_USE_ASSERT_MALLOC 1
+/* Off: it checks every object pointer against the whole tree, and the language switch touches every label. */
+#define LV_USE_ASSERT_OBJ 0
 
 /* One task runs LVGL; the firmware's port guards it with its own lock. */
 #define LV_USE_OS LV_OS_NONE

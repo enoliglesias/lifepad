@@ -143,21 +143,24 @@ const char *lpui_reminder_text(const lp_reminder_t *reminder, char *buf, size_t 
 {
     switch ((lp_reminder_what_t)reminder->what) {
     case LP_REMINDER_LOSE_LIFE:
-        lv_snprintf(buf, size, "Lose %u life", (unsigned)reminder->amount);
+        lv_snprintf(buf, size, lpui_text(reminder->amount == 1 ? LP_TEXT_REMINDER_LOSE_ONE : LP_TEXT_REMINDER_LOSE_MANY),
+                    (unsigned)reminder->amount);
         break;
     case LP_REMINDER_GAIN_LIFE:
-        lv_snprintf(buf, size, "Gain %u life", (unsigned)reminder->amount);
+        lv_snprintf(buf, size, lpui_text(reminder->amount == 1 ? LP_TEXT_REMINDER_GAIN_ONE : LP_TEXT_REMINDER_GAIN_MANY),
+                    (unsigned)reminder->amount);
         break;
     case LP_REMINDER_DRAW:
         if (reminder->amount == 1) {
-            lv_snprintf(buf, size, "Draw a card");
+            lv_snprintf(buf, size, "%s", lpui_text(LP_TEXT_DRAW_A_CARD));
         } else {
-            lv_snprintf(buf, size, "Draw %u cards", (unsigned)reminder->amount);
+            lv_snprintf(buf, size, lpui_text(LP_TEXT_REMINDER_DRAW_MANY), (unsigned)reminder->amount);
         }
         break;
     case LP_REMINDER_OTHER:
     default:
-        lv_snprintf(buf, size, reminder->when == LP_REMINDER_UPKEEP ? "Upkeep trigger" : "End step trigger");
+        lv_snprintf(buf, size, "%s",
+                    lpui_text(reminder->when == LP_REMINDER_UPKEEP ? LP_TEXT_UPKEEP_TRIGGER : LP_TEXT_END_STEP_TRIGGER));
         break;
     }
     return buf;
@@ -174,7 +177,7 @@ static lv_obj_t *add_dot(lv_obj_t *parent, int32_t size)
 }
 
 /* A sheet with the seat dot and a title, and an optional 104x56 button at the top right. */
-static void build_head(player_sheet_t which, lpui_btn_kind_t kind, const char *button, lv_event_cb_t cb)
+static void build_head(player_sheet_t which, lpui_btn_kind_t kind, lp_text_t button, lv_event_cb_t cb)
 {
     sheet_head_t *head = &s_heads[which];
     head->sheet = lpui_sheet_add(SHEET);
@@ -182,28 +185,29 @@ static void build_head(player_sheet_t which, lpui_btn_kind_t kind, const char *b
     lv_obj_set_pos(head->dot, 20, 29);
     head->title = lpui_label(head->sheet, &lp_font_bold_18, UI_TEXT, "");
     lv_obj_set_pos(head->title, TITLE_X, 26);
-    lv_obj_set_width(head->title, button != NULL ? TITLE_W : SHEET - TITLE_X - 20);
-    lv_label_set_long_mode(head->title, LV_LABEL_LONG_DOT);
-    if (button != NULL) {
+    lv_obj_set_width(head->title, button != UI_NO_TEXT ? TITLE_W : SHEET - TITLE_X - 20);
+    lpui_label_dot(head->title);
+    if (button != UI_NO_TEXT) {
         lv_obj_t *b = lpui_button(head->sheet, kind, HEADER_BUTTON_W, 56, cb, NULL);
         lv_obj_set_pos(b, SHEET - 20 - HEADER_BUTTON_W, 10);
-        lpui_button_text(b, &lp_font_bold_16, button);
+        lpui_button_text_id(b, &lp_font_bold_16, button);
         if (which == SHEET_REMINDERS) {
             s_done = b;
         }
     }
 }
 
-/* Shows `which` for the current seat, facing them, with "Name" or "Name · suffix" as its title. */
-static void show_sheet(player_sheet_t which, const char *suffix)
+/* Shows `which` for the current seat, facing them, with "Name" or "Name · suffix" as its title; UI_NO_TEXT
+ * for no suffix. */
+static void show_sheet(player_sheet_t which, lp_text_t suffix)
 {
     char name[UI_SEAT_LABEL_SIZE];
     sheet_head_t *head = &s_heads[which];
     lv_obj_set_style_bg_color(head->dot, lpui_seat_color(s_seat), 0);
-    if (suffix != NULL) {
-        lv_label_set_text_fmt(head->title, "%s \xC2\xB7 %s", lpui_seat_label(s_seat, name), suffix);
+    if (suffix != UI_NO_TEXT) {
+        lpui_set_text_fmt(head->title, "%s \xC2\xB7 %s", lpui_seat_label(s_seat, name), lpui_text(suffix));
     } else {
-        lv_label_set_text(head->title, lpui_seat_label(s_seat, name));
+        lpui_set_text_fmt(head->title, "%s", lpui_seat_label(s_seat, name));
     }
     lv_obj_set_style_transform_rotation(head->sheet, lpui_table_seat_flipped(s_seat) ? 1800 : 0, 0);
     lpui_sheet_show(head->sheet, false);
@@ -241,10 +245,11 @@ static void refresh_reminders_note(void)
     lp_reminder_t first;
     char text[32];
     if (count > 0 && lp_game_reminder(game(), s_seat, 0, &first)) {
-        lv_label_set_text_fmt(s_reminders_note, "%u set \xC2\xB7 %s%s", (unsigned)count,
-                              lpui_reminder_text(&first, text, sizeof text), count > 1 ? ", ..." : "");
+        lpui_set_text_fmt(s_reminders_note, lpui_text(count == 1 ? LP_TEXT_REMINDERS_SET_ONE : LP_TEXT_REMINDERS_SET_MANY),
+                          (unsigned)count,
+                          lpui_reminder_text(&first, text, sizeof text), count > 1 ? ", ..." : "");
     } else {
-        lv_label_set_text(s_reminders_note, "Upkeep and end-step triggers.");
+        lpui_set_text(s_reminders_note, LP_TEXT_REMINDERS_NOTE);
     }
 }
 
@@ -254,13 +259,13 @@ static void refresh_extra_row(void)
     const uint8_t extra = lp_game_extra_turns(game());
     const bool mine = s_seat == lp_game_active(game());
     if (!mine) {
-        lv_label_set_text(s_extra_note, "Only on your own turn.");
+        lpui_set_text(s_extra_note, LP_TEXT_EXTRA_ONLY_OWN_TURN);
     } else if (extra >= LP_EXTRA_TURNS_MAX) {
-        lv_label_set_text_fmt(s_extra_note, "%u queued, the most at once.", (unsigned)extra);
+        lpui_set_text_fmt(s_extra_note, lpui_text(LP_TEXT_EXTRA_QUEUED_MAX), (unsigned)extra);
     } else if (extra > 0) {
-        lv_label_set_text_fmt(s_extra_note, "%u queued \xC2\xB7 tap to add another", (unsigned)extra);
+        lpui_set_text_fmt(s_extra_note, lpui_text(LP_TEXT_EXTRA_QUEUED), (unsigned)extra);
     } else {
-        lv_label_set_text(s_extra_note, "Another turn after this one.");
+        lpui_set_text(s_extra_note, LP_TEXT_EXTRA_NOTE);
     }
     lv_obj_set_state(s_extra_row, LV_STATE_DISABLED, !mine || extra >= LP_EXTRA_TURNS_MAX);
 }
@@ -297,7 +302,8 @@ static void on_cancel(lv_event_t *e)
     lpui_sheets_close();
 }
 
-static void build_player_row(player_row_t row, const lv_image_dsc_t *icon, const char *title, const char *note)
+/* `note` is UI_NO_TEXT for a note the sheet fills when it opens. */
+static void build_player_row(player_row_t row, const lv_image_dsc_t *icon, lp_text_t title, lp_text_t note)
 {
     s_row_ctx[row] = row;
     lv_obj_t *b = lpui_button(s_heads[SHEET_PLAYER].sheet, UI_BTN_SECONDARY, ROW_W, ROW_H, on_player_row,
@@ -305,11 +311,14 @@ static void build_player_row(player_row_t row, const lv_image_dsc_t *icon, const
     lv_obj_set_pos(b, 20, ROW_TOP + (int32_t)row * ROW_STEP);
     lv_obj_t *image = lpui_image(b, icon, UI_TEXT_2);
     lv_obj_align(image, LV_ALIGN_LEFT_MID, 18, 0);
-    lv_obj_t *label = lpui_label(b, &lp_font_bold_18, UI_TEXT, title);
+    lv_obj_t *label = lpui_label_text(b, &lp_font_bold_18, UI_TEXT, title);
     lv_obj_set_pos(label, TEXT_X, 10);
-    lv_obj_t *caption = lpui_label(b, &lp_font_bold_14, UI_TEXT_2, note);
+    lv_obj_t *caption = lpui_label(b, &lp_font_bold_14, UI_TEXT_2, "");
     lv_obj_set_width(caption, ROW_W - TEXT_X - 40);
-    lv_label_set_long_mode(caption, LV_LABEL_LONG_DOT);
+    lpui_label_dot(caption);
+    if (note != UI_NO_TEXT) {
+        lpui_set_text(caption, note);
+    }
     lv_obj_set_pos(caption, TEXT_X, 36);
     lv_obj_t *chevron = lpui_label(b, &lv_font_montserrat_16, UI_TEXT_2, LV_SYMBOL_RIGHT);
     lv_obj_align(chevron, LV_ALIGN_RIGHT_MID, -16, 0);
@@ -324,12 +333,12 @@ static void build_player_row(player_row_t row, const lv_image_dsc_t *icon, const
 /* Close sits in the header, as Back and Done do in the sheets it opens, so five rows fit. */
 static void build_player_sheet(void)
 {
-    build_head(SHEET_PLAYER, UI_BTN_SECONDARY, "Close", on_cancel);
-    build_player_row(ROW_CHANGE_LIFE, &lp_icon_keypad_24, "Change life", "Lose, gain or set an exact amount.");
-    build_player_row(ROW_SWAP, &lp_icon_swap_24, "Swap life", "Exchange totals with another player.");
-    build_player_row(ROW_EXTRA_TURN, &lp_icon_extra_turn_24, "Extra turn", "");
-    build_player_row(ROW_REMINDERS, &lp_icon_bell_24, "Reminders", "");
-    build_player_row(ROW_LEAVE, &lp_icon_flag_24, "Leave game", "Concede, lost another way, or won.");
+    build_head(SHEET_PLAYER, UI_BTN_SECONDARY, LP_TEXT_CLOSE, on_cancel);
+    build_player_row(ROW_CHANGE_LIFE, &lp_icon_keypad_24, LP_TEXT_CHANGE_LIFE, LP_TEXT_CHANGE_LIFE_NOTE);
+    build_player_row(ROW_SWAP, &lp_icon_swap_24, LP_TEXT_SWAP_LIFE, LP_TEXT_SWAP_LIFE_NOTE);
+    build_player_row(ROW_EXTRA_TURN, &lp_icon_extra_turn_24, LP_TEXT_EXTRA_TURN, UI_NO_TEXT);
+    build_player_row(ROW_REMINDERS, &lp_icon_bell_24, LP_TEXT_REMINDERS, UI_NO_TEXT);
+    build_player_row(ROW_LEAVE, &lp_icon_flag_24, LP_TEXT_LEAVE_GAME, LP_TEXT_LEAVE_GAME_NOTE);
 }
 
 static bool can_open(uint8_t seat)
@@ -345,7 +354,7 @@ bool lpui_sheet_open_player(uint8_t seat)
     s_seat = seat;
     refresh_reminders_note();
     refresh_extra_row();
-    show_sheet(SHEET_PLAYER, NULL);
+    show_sheet(SHEET_PLAYER, UI_NO_TEXT);
     return true;
 }
 
@@ -387,7 +396,7 @@ static const char *signed_text(int value, char *buf, size_t size)
 
 static const char *life_text(int life, char *buf, size_t size)
 {
-    lv_snprintf(buf, size, life < 0 ? "Life \xE2\x88\x92%d" : "Life %d", life < 0 ? -life : life);
+    lv_snprintf(buf, size, lpui_text(life < 0 ? LP_TEXT_LIFE_TOTAL_NEGATIVE : LP_TEXT_LIFE_TOTAL), life < 0 ? -life : life);
     return buf;
 }
 
@@ -405,21 +414,21 @@ static void refresh_keypad(void)
         lv_obj_set_state(s_actions[i].button, LV_STATE_DISABLED, !typed);
     }
     if (!typed) {
-        lv_label_set_text(s_actions[KEYPAD_LOSE].title, "Lose");
-        lv_label_set_text(s_actions[KEYPAD_LOSE].note, "from the total");
-        lv_label_set_text(s_actions[KEYPAD_GAIN].title, "Gain");
-        lv_label_set_text(s_actions[KEYPAD_GAIN].note, "to the total");
-        lv_label_set_text(s_actions[KEYPAD_SET].title, "Set to");
-        lv_label_set_text(s_actions[KEYPAD_SET].note, "an exact total");
+        lpui_set_text(s_actions[KEYPAD_LOSE].title, LP_TEXT_LOSE);
+        lpui_set_text(s_actions[KEYPAD_LOSE].note, LP_TEXT_FROM_THE_TOTAL);
+        lpui_set_text(s_actions[KEYPAD_GAIN].title, LP_TEXT_GAIN);
+        lpui_set_text(s_actions[KEYPAD_GAIN].note, LP_TEXT_TO_THE_TOTAL);
+        lpui_set_text(s_actions[KEYPAD_SET].title, LP_TEXT_SET_TO);
+        lpui_set_text(s_actions[KEYPAD_SET].note, LP_TEXT_AN_EXACT_TOTAL);
         return;
     }
-    lv_label_set_text_fmt(s_actions[KEYPAD_LOSE].title, "Lose %d", amount);
+    lv_label_set_text_fmt(s_actions[KEYPAD_LOSE].title, lpui_text(LP_TEXT_LOSE_N), amount);
     lv_label_set_text(s_actions[KEYPAD_LOSE].note, life_text(clamp_life(life - amount), text, sizeof text));
-    lv_label_set_text_fmt(s_actions[KEYPAD_GAIN].title, "Gain %d", amount);
+    lv_label_set_text_fmt(s_actions[KEYPAD_GAIN].title, lpui_text(LP_TEXT_GAIN_N), amount);
     lv_label_set_text(s_actions[KEYPAD_GAIN].note, life_text(clamp_life(life + amount), text, sizeof text));
-    lv_label_set_text_fmt(s_actions[KEYPAD_SET].title, "Set to %d", amount);
+    lv_label_set_text_fmt(s_actions[KEYPAD_SET].title, lpui_text(LP_TEXT_SET_TO_N), amount);
     lv_label_set_text(s_actions[KEYPAD_SET].note,
-                      amount == life ? "No change" : signed_text(amount - life, text, sizeof text));
+                      amount == life ? lpui_text(LP_TEXT_NO_CHANGE) : signed_text(amount - life, text, sizeof text));
 }
 
 static void on_key(lv_event_t *e)
@@ -490,7 +499,7 @@ static void build_action(keypad_action_t which, int32_t y, lpui_btn_kind_t kind,
 
 static void build_keypad_sheet(void)
 {
-    build_head(SHEET_KEYPAD, UI_BTN_SECONDARY, "Back", on_back);
+    build_head(SHEET_KEYPAD, UI_BTN_SECONDARY, LP_TEXT_BACK, on_back);
     lv_obj_t *sheet = s_heads[SHEET_KEYPAD].sheet;
 
     lv_obj_t *field = lpui_box(sheet, ROW_W, 56);
@@ -500,7 +509,7 @@ static void build_keypad_sheet(void)
     lv_obj_set_pos(field, 20, FIELD_Y);
     s_field_amount = lpui_label(field, &lp_font_value_28, UI_TEXT, "");
     lv_obj_align(s_field_amount, LV_ALIGN_LEFT_MID, 14, 0);
-    s_field_hint = lpui_label(field, &lp_font_bold_16, UI_TEXT_2, "Type an amount");
+    s_field_hint = lpui_label_text(field, &lp_font_bold_16, UI_TEXT_2, LP_TEXT_TYPE_AN_AMOUNT);
     lv_obj_align(s_field_hint, LV_ALIGN_LEFT_MID, 14, 0);
     s_field_life = lpui_label(field, &lp_font_bold_14, UI_TEXT_2, "");
     lv_obj_align(s_field_life, LV_ALIGN_RIGHT_MID, -14, 0);
@@ -530,7 +539,7 @@ static void open_keypad(void)
 {
     s_digits[0] = '\0';
     refresh_keypad();
-    show_sheet(SHEET_KEYPAD, "life");
+    show_sheet(SHEET_KEYPAD, LP_TEXT_SHEET_LIFE);
 }
 
 /* ---------- Swap life ---------- */
@@ -539,10 +548,7 @@ static void refresh_swap(void)
 {
     char name[UI_SEAT_LABEL_SIZE];
     const int mine = lp_game_life(game(), s_seat);
-    lv_label_set_text_fmt(s_swap_caption,
-                          "Tap a player to swap life totals with %s (%d). History " LV_SYMBOL_RIGHT
-                          " Undo swaps them back.",
-                          lpui_seat_label(s_seat, name), mine);
+    lv_label_set_text_fmt(s_swap_caption, lpui_text(LP_TEXT_SWAP_HINT), lpui_seat_label(s_seat, name), mine);
     uint8_t shown = 0;
     for (uint8_t p = 0; p < lp_game_players(game()); p++) {
         if (p == s_seat) {
@@ -556,11 +562,12 @@ static void refresh_swap(void)
         lv_obj_set_style_bg_color(row->dot, lpui_seat_color(p), 0);
         lv_label_set_text(row->name, lpui_seat_label(p, name));
         if (out) {
-            lv_label_set_text(row->note, "Out");
+            lpui_set_text(row->note, LP_TEXT_OUT);
         } else if (theirs == mine) {
-            lv_label_set_text(row->note, "Same total");
+            lpui_set_text(row->note, LP_TEXT_SAME_TOTAL);
         } else {
-            lv_label_set_text_fmt(row->note, "%d life", theirs);
+            lv_label_set_text_fmt(row->note, lpui_text(theirs == 1 || theirs == -1 ? LP_TEXT_LIFE_N_ONE : LP_TEXT_LIFE_N_MANY),
+                                  theirs);
         }
         lv_label_set_text_fmt(row->mine, "%d", mine);
         lv_label_set_text_fmt(row->theirs, "%d", theirs);
@@ -585,7 +592,7 @@ static void on_swap(lv_event_t *e)
 
 static void build_swap_sheet(void)
 {
-    build_head(SHEET_SWAP, UI_BTN_SECONDARY, "Back", on_back);
+    build_head(SHEET_SWAP, UI_BTN_SECONDARY, LP_TEXT_BACK, on_back);
     lv_obj_t *sheet = s_heads[SHEET_SWAP].sheet;
     s_swap_caption = lpui_label(sheet, &lp_font_bold_14, UI_TEXT_2, "");
     lv_obj_set_width(s_swap_caption, ROW_W);
@@ -615,7 +622,7 @@ static void build_swap_sheet(void)
 static void open_swap(void)
 {
     refresh_swap();
-    show_sheet(SHEET_SWAP, "swap life");
+    show_sheet(SHEET_SWAP, LP_TEXT_SHEET_SWAP);
 }
 
 /* ---------- Reminders ---------- */
@@ -630,7 +637,7 @@ static void refresh_editor(void)
     }
     const bool other = s_draft.what == LP_REMINDER_OTHER;
     lpui_set_flag(s_amount_row, LV_OBJ_FLAG_HIDDEN, other);
-    lv_label_set_text(s_amount_label, s_draft.what == LP_REMINDER_DRAW ? "Cards" : "Life");
+    lpui_set_text(s_amount_label, s_draft.what == LP_REMINDER_DRAW ? LP_TEXT_CARDS : LP_TEXT_LIFE);
     lv_label_set_text_fmt(s_amount_value, "%u", (unsigned)s_draft.amount);
     char name[UI_SEAT_LABEL_SIZE];
     char text[32];
@@ -639,11 +646,13 @@ static void refresh_editor(void)
         shown.amount = 0;
     }
     if (s_draft.when == LP_REMINDER_UPKEEP) {
-        lv_label_set_text_fmt(s_preview, "Shows %s when %s's turn begins%s.", lpui_reminder_text(&shown, text, sizeof text),
-                              lpui_seat_label(s_seat, name), is_life((lp_reminder_what_t)s_draft.what) ? ", with Apply" : "");
+        lv_label_set_text_fmt(s_preview, lpui_text(LP_TEXT_SHOWS_AT_UPKEEP), lpui_reminder_text(&shown, text, sizeof text),
+                              lpui_seat_label(s_seat, name),
+                              is_life((lp_reminder_what_t)s_draft.what) ? lpui_text(LP_TEXT_WITH_APPLY) : "");
     } else {
-        lv_label_set_text_fmt(s_preview, "Shows %s when %s ends the turn%s.", lpui_reminder_text(&shown, text, sizeof text),
-                              lpui_seat_label(s_seat, name), is_life((lp_reminder_what_t)s_draft.what) ? ", with Apply" : "");
+        lv_label_set_text_fmt(s_preview, lpui_text(LP_TEXT_SHOWS_AT_END_STEP), lpui_reminder_text(&shown, text, sizeof text),
+                              lpui_seat_label(s_seat, name),
+                              is_life((lp_reminder_what_t)s_draft.what) ? lpui_text(LP_TEXT_WITH_APPLY) : "");
     }
 }
 
@@ -656,16 +665,13 @@ static void refresh_reminders(void)
     lpui_set_flag(s_done, LV_OBJ_FLAG_HIDDEN, s_editing);
     if (s_editing) {
         lv_obj_set_width(s_heads[SHEET_REMINDERS].title, SHEET - TITLE_X - 20);
-        lv_label_set_text(s_heads[SHEET_REMINDERS].title, "Add reminder");
+        lpui_set_text(s_heads[SHEET_REMINDERS].title, LP_TEXT_ADD_REMINDER);
         refresh_editor();
         return;
     }
     lv_obj_set_width(s_heads[SHEET_REMINDERS].title, TITLE_W);
-    lv_label_set_text_fmt(s_heads[SHEET_REMINDERS].title, "%s \xC2\xB7 reminders", lpui_seat_label(s_seat, name));
-    lv_label_set_text_fmt(s_list_caption,
-                          "For triggers that repeat every turn. Each shows on %s's panel when the turn begins "
-                          "(upkeep) or ends (end step).",
-                          name);
+    lpui_set_text_fmt(s_heads[SHEET_REMINDERS].title, lpui_text(LP_TEXT_REMINDERS_TITLE), lpui_seat_label(s_seat, name));
+    lv_label_set_text_fmt(s_list_caption, lpui_text(LP_TEXT_REMINDERS_INTRO), name);
     const uint8_t count = lp_game_reminder_count(game(), s_seat);
     for (uint8_t i = 0; i < LP_REMINDERS_MAX; i++) {
         lp_reminder_t r;
@@ -673,8 +679,7 @@ static void refresh_reminders(void)
         lpui_set_flag(s_reminder_rows[i].row, LV_OBJ_FLAG_HIDDEN, !shown);
         if (shown) {
             lv_label_set_text(s_reminder_rows[i].text, lpui_reminder_text(&r, text, sizeof text));
-            lv_label_set_text(s_reminder_rows[i].when, r.when == LP_REMINDER_UPKEEP ? "Upkeep: when the turn begins"
-                                                                                    : "End step: when the turn ends");
+            lpui_set_text(s_reminder_rows[i].when, r.when == LP_REMINDER_UPKEEP ? LP_TEXT_UPKEEP_WHEN : LP_TEXT_END_STEP_WHEN);
         }
     }
     const bool full = count >= LP_REMINDERS_MAX;
@@ -736,7 +741,7 @@ static void on_editor_add(lv_event_t *e)
 }
 
 /* A segmented control of `count` options from `y`, with the option buttons stored in `out`. */
-static void build_segments(lv_obj_t *parent, int32_t y, int count, const char *const *names, lv_obj_t **out,
+static void build_segments(lv_obj_t *parent, int32_t y, int count, const lp_text_t *names, lv_obj_t **out,
                            lv_event_cb_t cb, void *ctx, size_t ctx_size)
 {
     lv_obj_t *group = lpui_box(parent, ROW_W, SEG_H);
@@ -746,21 +751,21 @@ static void build_segments(lv_obj_t *parent, int32_t y, int count, const char *c
     for (int i = 0; i < count; i++) {
         lv_obj_t *option = lpui_button(group, UI_BTN_SEGMENT, w, 48, cb, (uint8_t *)ctx + (size_t)i * ctx_size);
         lv_obj_set_pos(option, 4 + i * (w + 4), 4);
-        lpui_button_text(option, &lp_font_bold_14, names[i]);
+        lpui_button_text_id(option, &lp_font_bold_14, names[i]);
         out[i] = option;
     }
 }
 
-static lv_obj_t *add_caption(lv_obj_t *parent, const char *text, int32_t y)
+static lv_obj_t *add_caption(lv_obj_t *parent, lp_text_t text, int32_t y)
 {
-    lv_obj_t *label = lpui_label(parent, &lp_font_bold_14, UI_TEXT_2, text);
+    lv_obj_t *label = lpui_label_text(parent, &lp_font_bold_14, UI_TEXT_2, text);
     lv_obj_set_pos(label, 20, y);
     return label;
 }
 
 static void build_reminders_sheet(void)
 {
-    build_head(SHEET_REMINDERS, UI_BTN_PRIMARY, "Done", on_back);
+    build_head(SHEET_REMINDERS, UI_BTN_PRIMARY, LP_TEXT_DONE, on_back);
     lv_obj_t *sheet = s_heads[SHEET_REMINDERS].sheet;
 
     /* Both modes fill the sheet below the header; only one shows. */
@@ -788,21 +793,23 @@ static void build_reminders_sheet(void)
     }
     s_add = lpui_button(s_list, UI_BTN_CARD, ROW_W, REM_ROW_H, on_add, NULL);
     lv_obj_set_x(s_add, 20);
-    lv_obj_set_style_text_color(lpui_button_text(s_add, &lp_font_bold_16, "+ Add reminder"), lv_color_hex(UI_TEXT_2), 0);
-    s_full = lpui_label(s_list, &lp_font_bold_14, UI_TEXT_2, "Up to 3 reminders: remove one to add another.");
+    lv_obj_set_style_text_color(lpui_button_text_id(s_add, &lp_font_bold_16, LP_TEXT_ADD_REMINDER_BUTTON),
+                                lv_color_hex(UI_TEXT_2), 0);
+    s_full = lpui_label_text(s_list, &lp_font_bold_14, UI_TEXT_2, LP_TEXT_REMINDERS_FULL);
     lv_obj_set_pos(s_full, 20, REM_ROW_TOP + LP_REMINDERS_MAX * REM_ROW_STEP + 8);
 
     s_editor = lpui_box(sheet, SHEET, SHEET);
     lv_obj_set_pos(s_editor, 0, 0);
     lv_obj_remove_flag(s_editor, LV_OBJ_FLAG_CLICKABLE);
-    add_caption(s_editor, "When", 76);
-    static const char *const k_when[LP_REMINDER_WHEN_COUNT] = {"Upkeep", "End step"};
+    add_caption(s_editor, LP_TEXT_WHEN, 76);
+    static const lp_text_t k_when[LP_REMINDER_WHEN_COUNT] = {LP_TEXT_UPKEEP, LP_TEXT_END_STEP};
     for (int i = 0; i < LP_REMINDER_WHEN_COUNT; i++) {
         s_when_ctx[i] = (lp_reminder_when_t)i;
     }
     build_segments(s_editor, 98, LP_REMINDER_WHEN_COUNT, k_when, s_when, on_when, s_when_ctx, sizeof s_when_ctx[0]);
-    add_caption(s_editor, "What", 164);
-    static const char *const k_what[LP_REMINDER_WHAT_COUNT] = {"Lose life", "Gain life", "Draw", "Other"};
+    add_caption(s_editor, LP_TEXT_WHAT, 164);
+    static const lp_text_t k_what[LP_REMINDER_WHAT_COUNT] = {LP_TEXT_LOSE_LIFE, LP_TEXT_GAIN_LIFE, LP_TEXT_DRAW,
+                                                             LP_TEXT_OTHER};
     for (int i = 0; i < LP_REMINDER_WHAT_COUNT; i++) {
         s_what_ctx[i] = (lp_reminder_what_t)i;
     }
@@ -828,10 +835,10 @@ static void build_reminders_sheet(void)
 
     lv_obj_t *cancel = lpui_button(s_editor, UI_BTN_SECONDARY, (ROW_W - 12) / 2, 56, on_editor_cancel, NULL);
     lv_obj_set_pos(cancel, 20, BUTTON_Y);
-    lpui_button_text(cancel, &lp_font_bold_16, "Cancel");
+    lpui_button_text_id(cancel, &lp_font_bold_16, LP_TEXT_CANCEL);
     lv_obj_t *add = lpui_button(s_editor, UI_BTN_PRIMARY, (ROW_W - 12) / 2, 56, on_editor_add, NULL);
     lv_obj_set_pos(add, 20 + (ROW_W - 12) / 2 + 12, BUTTON_Y);
-    lpui_button_text(add, &lp_font_bold_16, "Add");
+    lpui_button_text_id(add, &lp_font_bold_16, LP_TEXT_ADD);
 
     /* The header button stays above both modes. */
     lv_obj_move_foreground(s_done);
@@ -840,7 +847,7 @@ static void build_reminders_sheet(void)
 static void open_reminders(void)
 {
     s_editing = false;
-    show_sheet(SHEET_REMINDERS, "reminders");
+    show_sheet(SHEET_REMINDERS, LP_TEXT_SHEET_REMINDERS);
     refresh_reminders();
 }
 

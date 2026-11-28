@@ -43,11 +43,16 @@ typedef struct {
     lv_obj_t *pct;
 } card_t;
 
-static const char *const k_kind_names[LP_RECORD_KIND_COUNT] = {"Commander", "Standard", "Best of three"};
-static const char *const k_out_names[LP_OUT_COUNT] = {"", "Life", "Poison", "Commander", "Conceded", "Lost"};
-static const char *const k_weekdays[7] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
-static const char *const k_months[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+static const lp_text_t k_kind_names[LP_RECORD_KIND_COUNT] = {LP_TEXT_COMMANDER, LP_TEXT_STANDARD,
+                                                              LP_TEXT_BEST_OF_THREE};
+/* LP_OUT_NONE is never shown. */
+static const lp_text_t k_out_names[LP_OUT_COUNT] = {LP_TEXT_OUT_BY_LIFE,      LP_TEXT_OUT_BY_LIFE, LP_TEXT_OUT_BY_POISON,
+                                                    LP_TEXT_OUT_BY_COMMANDER, LP_TEXT_OUT_BY_CONCEDED,
+                                                    LP_TEXT_OUT_BY_LOST};
+static const lp_text_t k_weekdays[7] = {LP_TEXT_MON, LP_TEXT_TUE, LP_TEXT_WED, LP_TEXT_THU,
+                                        LP_TEXT_FRI, LP_TEXT_SAT, LP_TEXT_SUN};
+static const lp_text_t k_months[12] = {LP_TEXT_JAN, LP_TEXT_FEB, LP_TEXT_MAR, LP_TEXT_APR, LP_TEXT_MAY, LP_TEXT_JUN,
+                                       LP_TEXT_JUL, LP_TEXT_AUG, LP_TEXT_SEP, LP_TEXT_OCT, LP_TEXT_NOV, LP_TEXT_DEC};
 
 /* The records with the copy before the last counted game, and the bytes last stored. */
 static lp_records_book_t s_book;
@@ -172,7 +177,7 @@ static void on_row(lv_event_t *e)
 
 void lpui_records_page_create(lv_obj_t *page)
 {
-    lpui_page_title(page, "Records");
+    lpui_page_title(page, LP_TEXT_PAGE_RECORDS);
 
     s_row = lpui_button(page, UI_BTN_ROW, CONTENT_W, ROW_H, on_row, NULL);
     lv_obj_set_pos(s_row, CONTENT_X, ROW_Y);
@@ -192,7 +197,7 @@ void lpui_records_page_create(lv_obj_t *page)
         lv_obj_align(card->rank, LV_ALIGN_LEFT_MID, 12, 0);
         card->name = lpui_label(card->button, &lp_font_bold_16, UI_TEXT, "");
         lv_obj_set_width(card->name, CARD_NAME_W);
-        lv_label_set_long_mode(card->name, LV_LABEL_LONG_DOT);
+        lpui_label_dot(card->name);
         lv_obj_set_pos(card->name, CARD_TEXT_X, 9);
         card->sub = lpui_label(card->button, &lp_font_bold_14, UI_TEXT_2, "");
         lv_obj_set_pos(card->sub, CARD_TEXT_X, 31);
@@ -204,9 +209,7 @@ void lpui_records_page_create(lv_obj_t *page)
     lpui_fill(s_empty, UI_SURFACE, LV_OPA_COVER, 14);
     lv_obj_set_style_pad_all(s_empty, 18, 0);
     lv_obj_set_pos(s_empty, CONTENT_X, ROW_Y);
-    lv_obj_t *text = lpui_label(s_empty, &lp_font_bold_14, UI_TEXT_2,
-                                "No records yet. A game counts here when it ends with a winner, for each player "
-                                "with a saved name (Settings, Players, Name).");
+    lv_obj_t *text = lpui_label_text(s_empty, &lp_font_bold_14, UI_TEXT_2, LP_TEXT_NO_RECORDS_YET);
     lv_obj_set_width(text, CONTENT_W - 36);
     lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
 }
@@ -223,15 +226,16 @@ void lpui_records_refresh(void)
      * within reach. */
     lpui_set_flag(s_empty, LV_OBJ_FLAG_HIDDEN, games > 0);
     lpui_set_flag(s_row, LV_OBJ_FLAG_HIDDEN, games == 0);
-    lv_label_set_text_fmt(s_row_title, "%lu %s", (unsigned long)games, games == 1 ? "game" : "games");
+    lv_label_set_text_fmt(s_row_title, lpui_text(games == 1 ? LP_TEXT_GAMES_N_ONE : LP_TEXT_GAMES_N_MANY),
+                          (unsigned long)games);
     const uint16_t singles = single_games();
     if (singles > 0) {
         char duration[UI_DURATION_SIZE];
-        lv_label_set_text_fmt(s_row_sub, "First player won %u %% \xC2\xB7 average game %s",
+        lv_label_set_text_fmt(s_row_sub, lpui_text(LP_TEXT_FIRST_WON_AVERAGE),
                               percent(records->first_won, singles),
                               lpui_format_duration(records->game_ms / singles, duration));
     } else {
-        lv_label_set_text(s_row_sub, "Best-of-three matches only");
+        lpui_set_text(s_row_sub, LP_TEXT_MATCHES_ONLY);
     }
     for (uint8_t i = 0; i < LP_NAME_SLOTS; i++) {
         const card_t *card = &s_cards[i];
@@ -244,7 +248,7 @@ void lpui_records_refresh(void)
         const uint32_t won = lp_record_won(rec);
         lv_label_set_text_fmt(card->rank, "%u", (unsigned)i + 1);
         lv_label_set_text(card->name, rec->name);
-        lv_label_set_text_fmt(card->sub, "%lu of %lu won", (unsigned long)won, (unsigned long)played);
+        lv_label_set_text_fmt(card->sub, lpui_text(LP_TEXT_CARD_WON), (unsigned long)won, (unsigned long)played);
         lv_label_set_text_fmt(card->pct, "%u%%", percent(won, played));
     }
 }
@@ -257,7 +261,7 @@ static void on_back(lv_event_t *e)
     lpui_show_menu();
 }
 
-static void add_tiles(lv_obj_t *screen, lv_obj_t *values[3], const char *const captions[3])
+static void add_tiles(lv_obj_t *screen, lv_obj_t *values[3], const lp_text_t captions[3])
 {
     for (int i = 0; i < 3; i++) {
         lv_obj_t *tile = lpui_box(screen, TILE_W, TILE_H);
@@ -265,7 +269,7 @@ static void add_tiles(lv_obj_t *screen, lv_obj_t *values[3], const char *const c
         lv_obj_set_pos(tile, CONTENT_X + i * (TILE_W + TILE_GAP), TILE_Y);
         values[i] = lpui_label(tile, &lp_font_value_28, UI_TEXT, "");
         lv_obj_align(values[i], LV_ALIGN_CENTER, 0, -9);
-        lv_obj_t *caption = lpui_label(tile, &lp_font_caption_12, UI_TEXT_2, captions[i]);
+        lv_obj_t *caption = lpui_label_text(tile, &lp_font_caption_12, UI_TEXT_2, captions[i]);
         lv_obj_align(caption, LV_ALIGN_CENTER, 0, 20);
     }
 }
@@ -284,10 +288,10 @@ static void add_rows(lv_obj_t *screen, kv_row_t *rows, uint8_t count)
     }
 }
 
-/* Fills the next row: `key` (static text) and a value. Returns the next row's index. */
-static uint8_t set_row(kv_row_t *rows, uint8_t at, const char *key, const char *value)
+/* Fills the next row: `key` and a value. Returns the next row's index. */
+static uint8_t set_row(kv_row_t *rows, uint8_t at, lp_text_t key, const char *value)
 {
-    lv_label_set_text_static(rows[at].key, key);
+    lpui_set_text(rows[at].key, key);
     lv_label_set_text(rows[at].value, value);
     return (uint8_t)(at + 1);
 }
@@ -322,7 +326,7 @@ static void format_out(const lp_record_t *rec, char *buf, size_t size)
         }
         shown[best] = true;
         const int written = lv_snprintf(buf + len, size - len, "%s%s %u", len > 0 ? " \xC2\xB7 " : "",
-                                        k_out_names[best], (unsigned)rec->out[best]);
+                                        lpui_text(k_out_names[best]), (unsigned)rec->out[best]);
         if (written < 0 || (size_t)written >= size - len) {
             /* Drop the part that did not fit, which may end inside the two bytes of the dot. */
             buf[len] = '\0';
@@ -331,18 +335,18 @@ static void format_out(const lp_record_t *rec, char *buf, size_t size)
         len += (size_t)written;
     }
     if (len == 0) {
-        lv_snprintf(buf, size, "Never");
+        lv_snprintf(buf, size, "%s", lpui_text(LP_TEXT_NEVER));
     }
 }
 
 static void format_streak(int16_t streak, char *buf, size_t size)
 {
     if (streak == 0) {
-        lv_snprintf(buf, size, "None");
+        lv_snprintf(buf, size, "%s", lpui_text(LP_TEXT_NONE));
     } else if (streak > 0) {
-        lv_snprintf(buf, size, "%d %s", streak, streak == 1 ? "win" : "wins");
+        lv_snprintf(buf, size, lpui_text(streak == 1 ? LP_TEXT_WINS_N_ONE : LP_TEXT_WINS_N_MANY), streak);
     } else {
-        lv_snprintf(buf, size, "%d %s", -streak, streak == -1 ? "loss" : "losses");
+        lv_snprintf(buf, size, lpui_text(streak == -1 ? LP_TEXT_LOSSES_N_ONE : LP_TEXT_LOSSES_N_MANY), -streak);
     }
 }
 
@@ -360,34 +364,35 @@ static void open_player(uint8_t entry)
     lv_label_set_text_fmt(s_player_tiles[1], "%lu", (unsigned long)won);
     lv_label_set_text_fmt(s_player_tiles[2], "%u%%", percent(won, played));
 
-    char text[64];
+    char text[96];
     char duration[UI_DURATION_SIZE];
     uint8_t at = 0;
     for (int k = 0; k < LP_RECORD_KIND_COUNT; k++) {
         if (rec->played[k] > 0) {
-            lv_snprintf(text, sizeof text, k == LP_RECORD_MATCH ? "%u of %u matches won" : "%u of %u won",
+            lv_snprintf(text, sizeof text, lpui_text(k == LP_RECORD_MATCH ? LP_TEXT_KIND_MATCHES_WON : LP_TEXT_KIND_WON),
                         (unsigned)rec->won[k], (unsigned)rec->played[k]);
             at = set_row(s_player_rows, at, k_kind_names[k], text);
         }
     }
     if (rec->turns > 0) {
-        at = set_row(s_player_rows, at, "Average turn", lpui_format_duration(lp_record_average_turn_ms(rec), duration));
+        at = set_row(s_player_rows, at, LP_TEXT_AVERAGE_TURN,
+                     lpui_format_duration(lp_record_average_turn_ms(rec), duration));
     }
     if (rec->longest_game_ms > 0) {
-        at = set_row(s_player_rows, at, "Longest game", lpui_format_duration(rec->longest_game_ms, duration));
+        at = set_row(s_player_rows, at, LP_TEXT_LONGEST_GAME, lpui_format_duration(rec->longest_game_ms, duration));
     }
     format_out(rec, text, sizeof text);
-    at = set_row(s_player_rows, at, "Out by", text);
+    at = set_row(s_player_rows, at, LP_TEXT_OUT_BY, text);
     uint16_t beaten = 0;
     const uint8_t nemesis = lp_records_nemesis(records, entry, &beaten);
     if (nemesis != LP_RECORDS_NONE) {
         lv_snprintf(text, sizeof text, "%s \xC2\xB7 %u", records->entries[nemesis].name, (unsigned)beaten);
     } else {
-        lv_snprintf(text, sizeof text, "Nobody");
+        lv_snprintf(text, sizeof text, "%s", lpui_text(LP_TEXT_NOBODY));
     }
-    at = set_row(s_player_rows, at, "Beaten most by", text);
+    at = set_row(s_player_rows, at, LP_TEXT_BEATEN_MOST_BY, text);
     format_streak(rec->streak, text, sizeof text);
-    at = set_row(s_player_rows, at, "Streak", text);
+    at = set_row(s_player_rows, at, LP_TEXT_STREAK, text);
     show_rows(s_player_rows, PLAYER_ROWS, at);
     lv_screen_load(s_player_screen);
 }
@@ -399,7 +404,7 @@ static void set_reset_armed(bool armed)
     s_reset_armed = armed;
     lv_obj_set_style_bg_color(s_reset, lv_color_hex(armed ? UI_DANGER : UI_SURFACE_2), 0);
     lv_obj_set_style_text_color(s_reset_label, lv_color_hex(armed ? UI_ON_DANGER : UI_DANGER), 0);
-    lv_label_set_text_static(s_reset_label, armed ? "Tap again" : "Reset records");
+    lpui_set_text(s_reset_label, armed ? LP_TEXT_TAP_AGAIN : LP_TEXT_RESET_RECORDS);
     if (armed) {
         lv_timer_reset(s_reset_timer);
         lv_timer_resume(s_reset_timer);
@@ -436,7 +441,7 @@ static void on_reset(lv_event_t *e)
 static void open_group(void)
 {
     const lp_records_t *records = &s_book.records;
-    char text[64];
+    char text[96];
     char duration[UI_DURATION_SIZE];
     const uint16_t singles = single_games();
     lv_label_set_text_fmt(s_group_tiles[0], "%lu", (unsigned long)records->games);
@@ -447,28 +452,29 @@ static void open_group(void)
     for (int k = 0; k < LP_RECORD_KIND_COUNT; k++) {
         const unsigned n = records->kind_games[k];
         if (n > 0) {
-            lv_snprintf(text, sizeof text, "%u %s", n,
-                        k == LP_RECORD_MATCH ? (n == 1 ? "match" : "matches") : (n == 1 ? "game" : "games"));
+            const lp_text_t count = k == LP_RECORD_MATCH ? (n == 1 ? LP_TEXT_MATCHES_N_ONE : LP_TEXT_MATCHES_N_MANY)
+                                                         : (n == 1 ? LP_TEXT_GAMES_N_ONE : LP_TEXT_GAMES_N_MANY);
+            lv_snprintf(text, sizeof text, lpui_text(count), (unsigned long)n);
             at = set_row(s_group_rows, at, k_kind_names[k], text);
         }
     }
     if (singles > 0) {
-        lv_snprintf(text, sizeof text, "%u of %u (%u %%)", (unsigned)records->first_won, (unsigned)singles,
+        lv_snprintf(text, sizeof text, lpui_text(LP_TEXT_FIRST_WON_SHARE), (unsigned)records->first_won, (unsigned)singles,
                     percent(records->first_won, singles));
-        at = set_row(s_group_rows, at, "First player won", text);
+        at = set_row(s_group_rows, at, LP_TEXT_FIRST_PLAYER_WON, text);
     }
     if (records->games > 0) {
         lp_date_t date;
-        const char *kind = records->last_kind < LP_RECORD_KIND_COUNT ? k_kind_names[records->last_kind] : "";
+        const char *kind = records->last_kind < LP_RECORD_KIND_COUNT ? lpui_text(k_kind_names[records->last_kind]) : "";
         if (lp_records_date(records->last_time, &date)) {
-            lv_snprintf(text, sizeof text, "%s %u %s \xC2\xB7 %s", k_weekdays[date.weekday], (unsigned)date.day,
-                        k_months[date.month - 1], kind);
+            lv_snprintf(text, sizeof text, "%s %u %s \xC2\xB7 %s", lpui_text(k_weekdays[date.weekday]), (unsigned)date.day,
+                        lpui_text(k_months[date.month - 1]), kind);
         } else {
-            lv_snprintf(text, sizeof text, "Game %lu \xC2\xB7 %s", (unsigned long)records->games, kind);
+            lv_snprintf(text, sizeof text, lpui_text(LP_TEXT_GAME_N), (unsigned long)records->games, kind);
         }
-        at = set_row(s_group_rows, at, "Last game", text);
+        at = set_row(s_group_rows, at, LP_TEXT_LAST_GAME, text);
         if (records->last_winner[0] != '\0') {
-            at = set_row(s_group_rows, at, "Won by", records->last_winner);
+            at = set_row(s_group_rows, at, LP_TEXT_WON_BY, records->last_winner);
         }
     }
     show_rows(s_group_rows, GROUP_ROWS, at);
@@ -479,21 +485,22 @@ static void open_group(void)
 
 void lpui_records_create(void)
 {
-    static const char *const k_player_captions[3] = {"Played", "Won", "Win rate"};
-    static const char *const k_group_captions[3] = {"Games", "Average", "Longest"};
+    static const lp_text_t k_player_captions[3] = {LP_TEXT_PLAYED, LP_TEXT_WON, LP_TEXT_WIN_RATE};
+    static const lp_text_t k_group_captions[3] = {LP_TEXT_GAMES, LP_TEXT_AVERAGE, LP_TEXT_LONGEST};
 
     s_player_screen = lpui_screen_create();
-    s_player_title = lpui_sub_header(s_player_screen, "", on_back);
+    /* The player's name, set by open_player. */
+    s_player_title = lpui_sub_header(s_player_screen, UI_NO_TEXT, on_back);
     add_tiles(s_player_screen, s_player_tiles, k_player_captions);
     add_rows(s_player_screen, s_player_rows, PLAYER_ROWS);
 
     s_group_screen = lpui_screen_create();
-    lpui_sub_header(s_group_screen, "Group", on_back);
+    lpui_sub_header(s_group_screen, LP_TEXT_GROUP, on_back);
     add_tiles(s_group_screen, s_group_tiles, k_group_captions);
     add_rows(s_group_screen, s_group_rows, GROUP_ROWS);
     s_delete = lpui_button(s_group_screen, UI_BTN_SECONDARY, BUTTON_W, 60, on_delete, NULL);
     lv_obj_set_pos(s_delete, CONTENT_X, BUTTON_Y);
-    lpui_button_text(s_delete, &lp_font_bold_16, "Delete last game");
+    lpui_button_text_id(s_delete, &lp_font_bold_16, LP_TEXT_DELETE_LAST_GAME);
     s_reset = lpui_button(s_group_screen, UI_BTN_SECONDARY, BUTTON_W, 60, on_reset, NULL);
     lv_obj_set_pos(s_reset, CONTENT_X + BUTTON_W + CARD_GAP, BUTTON_Y);
     s_reset_label = lpui_button_text(s_reset, &lp_font_bold_16, "");

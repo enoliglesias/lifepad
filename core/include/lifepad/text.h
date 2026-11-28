@@ -10,7 +10,7 @@
  * changes the word there is a text for 1 (_ONE) and one for the rest (_MANY). The sources are UTF-8. */
 #define LP_TEXT_LIST(X)                                                                                              \
     /* Shared */                                                                                                     \
-    X(LP_TEXT_PLAYER_N, "Player %u", "Jugador %u")                                                                  \
+    X(LP_TEXT_PLAYER_N, "Player %u", "Jugador %u")                                                                   \
     X(LP_TEXT_BACK, "Back", "Atrás")                                                                                 \
     X(LP_TEXT_DONE, "Done", "Hecho")                                                                                 \
     X(LP_TEXT_CLOSE, "Close", "Cerrar")                                                                              \
@@ -57,7 +57,7 @@
     X(LP_TEXT_NO_WINNER, "No winner", "Sin ganador")                                                                 \
     X(LP_TEXT_SEAT_WON, "%s won", "Ganó %s")                                                                         \
     X(LP_TEXT_RESUME_GAME, "Resume game", "Continuar partida")                                                       \
-    X(LP_TEXT_RESUME_MATCH_SUB, "Best of 3 · game %u · turn %u", "Al mejor de 3 · partida %u · turno %u")           \
+    X(LP_TEXT_RESUME_MATCH_SUB, "Best of 3 · game %u · turn %u", "Al mejor de 3 · partida %u · turno %u")            \
     X(LP_TEXT_RESUME_SUB, "%s · %u players · turn %u", "%s · %u jugadores · turno %u")                               \
     X(LP_TEXT_START_NEW_GAME, "Start new game", "Empezar otra partida")                                              \
     X(LP_TEXT_START_GAME, "Start game", "Empezar partida")                                                           \
@@ -131,10 +131,10 @@
     X(LP_TEXT_WINS_MATCH_DOT, "%s wins · match %u-%u", "Gana %s · duelo %u-%u")                                      \
     X(LP_TEXT_WINNER_TAG, "WINNER", "GANADOR")                                                                       \
     X(LP_TEXT_OUT_ROUND_TAG, "OUT R%u", "FUERA R%u")                                                                 \
-    X(LP_TEXT_LIFE_AND_DAMAGE, "−%u / +%u life · cmd %u dealt", "−%u / +%u vidas · cmd %u hecho")                    \
+    X(LP_TEXT_LIFE_AND_DAMAGE, "−%u / +%u life · cmd %u dealt", "−%u / +%u vidas · cmd %u")                          \
     X(LP_TEXT_LIFE_LOST_GAINED_N, "−%u / +%u life", "−%u / +%u vidas")                                               \
-    X(LP_TEXT_TURNS_AVG_ONE, "%u turn · %s avg", "%u turno · %s de media")                                           \
-    X(LP_TEXT_TURNS_AVG_MANY, "%u turns · %s avg", "%u turnos · %s de media")                                        \
+    X(LP_TEXT_TURNS_AVG_ONE, "%u turn · %s avg", "%u turno · media %s")                                              \
+    X(LP_TEXT_TURNS_AVG_MANY, "%u turns · %s avg", "%u turnos · media %s")                                           \
     X(LP_TEXT_END_GAME, "End game", "Terminar")                                                                      \
     X(LP_TEXT_REMATCH, "Rematch", "Revancha")                                                                        \
     X(LP_TEXT_NEW_MATCH, "New match", "Nuevo duelo")                                                                 \
@@ -144,7 +144,7 @@
     X(LP_TEXT_LONGEST_TURN, "Longest turn", "Turno más largo")                                                       \
     X(LP_TEXT_LIFE_LOST_GAINED, "Life lost / gained", "Vida perdida / ganada")                                       \
     X(LP_TEXT_LOWEST_LIFE, "Lowest life", "Vida mínima")                                                             \
-    X(LP_TEXT_DAMAGE_DEALT_TAKEN, "Commander damage dealt / taken", "Daño de comandante hecho / recibido")            \
+    X(LP_TEXT_DAMAGE_DEALT_TAKEN, "Commander damage dealt / taken", "Daño de comandante hecho / recibido")           \
     X(LP_TEXT_TIME_AS_MONARCH, "Time as Monarch", "Tiempo como Monarca")                                             \
     X(LP_TEXT_RESULT, "Result", "Resultado")                                                                         \
     X(LP_TEXT_STILL_IN, "Still in", "Sigue en juego")                                                                \
@@ -190,9 +190,9 @@
     X(LP_TEXT_TAP_AGAIN_TO_END, "Tap again to end the game", "Toca otra vez para terminar")                          \
     X(LP_TEXT_WON_THE_GAME, "Won the game", "Ganó la partida")                                                       \
     X(LP_TEXT_OPENS_FINAL_SUMMARY, "Opens the final summary.", "Abre el resumen final.")                             \
-    X(LP_TEXT_ALTERNATE_WIN, "An alternate win ends the game.", "Una victoria alternativa acaba la partida.")         \
+    X(LP_TEXT_ALTERNATE_WIN, "An alternate win ends the game.", "Una victoria alternativa acaba la partida.")        \
     X(LP_TEXT_CONCEDE, "Concede", "Rendirse")                                                                        \
-    X(LP_TEXT_CONCEDE_NOTE, "Out now; life and counters stay.", "Fuera ya; la vida y los contadores se quedan.")       \
+    X(LP_TEXT_CONCEDE_NOTE, "Out now; life and counters stay.", "Fuera ya; la vida y los contadores se quedan.")     \
     X(LP_TEXT_LOST_NOTE, "Empty library, or a card says so.", "Biblioteca vacía, o lo dice una carta.")              \
     X(LP_TEXT_LEAVES_THE_GAME, "%s leaves the game", "%s abandona la partida")                                       \
     X(LP_TEXT_MATCH_TITLE, "%s · match", "%s · duelo")                                                               \
@@ -216,11 +216,11 @@
     X(LP_TEXT_EXTRA_QUEUED, "%u queued · tap to add another", "%u en cola · toca para otro")                         \
     X(LP_TEXT_EXTRA_NOTE, "Another turn after this one.", "Otro turno después de este.")                             \
     X(LP_TEXT_CHANGE_LIFE, "Change life", "Cambiar vida")                                                            \
-    X(LP_TEXT_CHANGE_LIFE_NOTE, "Lose, gain or set an exact amount.", "Pierde, gana o fija una cantidad exacta.")     \
+    X(LP_TEXT_CHANGE_LIFE_NOTE, "Lose, gain or set an exact amount.", "Pierde, gana o fija una cantidad exacta.")    \
     X(LP_TEXT_SWAP_LIFE, "Swap life", "Intercambiar vida")                                                           \
     X(LP_TEXT_SWAP_LIFE_NOTE, "Exchange totals with another player.", "Intercambia el total con otro jugador.")      \
     X(LP_TEXT_REMINDERS, "Reminders", "Recordatorios")                                                               \
-    X(LP_TEXT_LEAVE_GAME_NOTE, "Concede, lost another way, or won.", "Rendirse, perder de otra forma o ganar.")       \
+    X(LP_TEXT_LEAVE_GAME_NOTE, "Concede, lost another way, or won.", "Rendirse, perder de otra forma o ganar.")      \
     X(LP_TEXT_LIFE_TOTAL, "Life %d", "Vida %d")                                                                      \
     X(LP_TEXT_LIFE_TOTAL_NEGATIVE, "Life −%d", "Vida −%d")                                                           \
     X(LP_TEXT_LOSE, "Lose", "Perder")                                                                                \
@@ -316,13 +316,14 @@
     X(LP_TEXT_WON_BY, "Won by", "Ganada por")                                                                        \
     X(LP_TEXT_PLAYED, "Played", "Jugadas")                                                                           \
     X(LP_TEXT_WON, "Won", "Ganadas")                                                                                 \
-    X(LP_TEXT_WIN_RATE, "Win rate", "Victorias")                                                                   \
+    X(LP_TEXT_WIN_RATE, "Win rate", "Victorias")                                                                     \
     X(LP_TEXT_GAMES, "Games", "Partidas")                                                                            \
     X(LP_TEXT_AVERAGE, "Average", "Media")                                                                           \
     X(LP_TEXT_LONGEST, "Longest", "Más larga")                                                                       \
     X(LP_TEXT_GROUP, "Group", "Grupo")                                                                               \
     X(LP_TEXT_DELETE_LAST_GAME, "Delete last game", "Borrar última partida")                                         \
     /* Settings */                                                                                                   \
+    X(LP_TEXT_SEAT_TAB, "P%u", "J%u")                                                                                \
     X(LP_TEXT_NAME, "Name", "Nombre")                                                                                \
     X(LP_TEXT_COLOR, "Color", "Color")                                                                               \
     X(LP_TEXT_ADD_NAME_SLOT, "+ Add name", "+ Añadir nombre")                                                        \
@@ -359,13 +360,13 @@
     X(LP_TEXT_MONARCH_SUB, "Reminds the Monarch to draw a card", "Recuerda al Monarca que robe una carta")           \
     X(LP_TEXT_COMMANDER_TAX, "Commander tax", "Impuesto de comandante")                                              \
     X(LP_TEXT_VERSION, "Version %s", "Versión %s")                                                                   \
-    X(LP_TEXT_ABOUT_TEXT, "A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.",          \
+    X(LP_TEXT_ABOUT_TEXT, "A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.",           \
       "Un contador de vidas para juegos de cartas en la Waveshare ESP32-S3-Touch-LCD-4.")                            \
     X(LP_TEXT_MADE_BY, "Made by Enol Iglesias. MIT License.", "Hecho por Enol Iglesias. Licencia MIT.")              \
     X(LP_TEXT_BUILT_WITH,                                                                                            \
       "Built with LVGL (MIT), the Montserrat font and the Mana font's symbols by Andrew Gioia (both SIL Open Font License 1.1).", \
       "Hecho con LVGL (MIT), la fuente Montserrat y los símbolos de la fuente Mana de Andrew Gioia (ambas con SIL Open Font License 1.1).") \
-    /* Wizards of the Coast's Fan Content notice, word for word in every language. */                               \
+    /* Wizards of the Coast's Fan Content notice, word for word in every language. */                                \
     X(LP_TEXT_FAN_CONTENT,                                                                                           \
       "Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. (c) Wizards of the Coast LLC.", \
       "Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. (c) Wizards of the Coast LLC.") \

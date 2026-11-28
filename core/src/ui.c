@@ -51,7 +51,7 @@ const char *lpui_seat_label(uint8_t seat, char buf[UI_SEAT_LABEL_SIZE])
     if (name[0] != '\0') {
         return name;
     }
-    lv_snprintf(buf, UI_SEAT_LABEL_SIZE, "Player %u", (unsigned)seat + 1);
+    lv_snprintf(buf, UI_SEAT_LABEL_SIZE, lpui_text(LP_TEXT_PLAYER_N), (unsigned)seat + 1);
     return buf;
 }
 
@@ -80,6 +80,19 @@ void lpui_after_change(void)
     lpui_table_end_take_back();
     lp_stats_update_out(lpui_state.stats, lpui_state.game);
     lpui_sheets_check_decided();
+}
+
+void lpui_set_language(lp_language_t language)
+{
+    if (language == lpui_state.settings->language || !lp_settings_set_language(lpui_state.settings, language)) {
+        return;
+    }
+    lpui_retext_labels();
+    /* What the labels cannot follow on their own: texts built from numbers or names, and the keyboard's keys. The
+     * menu's refresh includes the records page. */
+    lpui_menu_retext();
+    lpui_tools_retext();
+    lpui_settings_retext();
 }
 
 void lpui_show_menu(void)
@@ -246,7 +259,9 @@ static uint32_t show_boot(void)
     lv_obj_center(column);
     lv_image_set_src(lv_image_create(column), &lp_logo_150);
     lpui_label(column, &lp_font_wordmark_46, UI_TEXT, "Lifepad");
-    lv_obj_t *version = lpui_label(screen, &lp_font_bold_14, UI_TEXT_2, "LIFE COUNTER \xC2\xB7 v" UI_VERSION);
+    /* Shown once, at startup: no language switch reaches it, so it can be a copy. */
+    lv_obj_t *version = lpui_label(screen, &lp_font_bold_14, UI_TEXT_2, "");
+    lv_label_set_text_fmt(version, lpui_text(LP_TEXT_BOOT_TAGLINE), UI_VERSION);
     lv_obj_set_style_text_letter_space(version, 3, 0);
     lv_obj_align(version, LV_ALIGN_BOTTOM_MID, 0, -28);
     lv_screen_load(screen);

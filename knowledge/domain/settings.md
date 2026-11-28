@@ -28,7 +28,7 @@ The eight colors (`lp_color_t`) are names only; their RGB values belong to the U
 
 ## Names
 
-- A name is UTF-8 of up to `LP_NAME_MAX_CHARS` (8) characters from `A`-`Z`, `Ñ`, `-` and space, stored NUL-terminated in `LP_NAME_SIZE` bytes (Ñ takes 2). The generated text fonts (Bold 14/16/18, ExtraBold 28) include `Ñ`, so every name renders.
+- A name is UTF-8 of up to `LP_NAME_MAX_CHARS` (8) characters from `A`-`Z`, `Ñ`, `-` and space, stored NUL-terminated in `LP_NAME_SIZE` bytes (Ñ takes 2). Every generated text font (titles 34, ExtraBold 28, Bold 14/16/18, Medium 12 captions) includes `Ñ`, so every name renders.
 - `lp_settings_set_name(s, slot, text)` trims leading and trailing spaces and stores the rest. An empty result frees the slot and resets every seat that used it to `LP_NO_NAME`. It returns false (nothing changed) for a bad slot, `NULL` text, a character outside the set or more than 8 characters.
 - `lp_settings_is_stored_name(name)` checks a stored name (NUL within `LP_NAME_SIZE`, trimmed, the name set, at most 8 characters; `""` is valid). Statistics use it for the names they keep.
 - Eight characters keep every name on one line in the narrowest place it shows (a quadrant's name pill beside a corner or name-pill crown, and the saved-name buttons): eight of the widest letter are 128 px in Bold 14.

@@ -131,6 +131,7 @@ The other hooks (`load`, `save`, `read_battery`, `load_records`, `save_records`,
   - color depth, refresh period, DPI and fonts;
   - the circle cache;
   - the builtin allocator;
+  - the object assert off (`LV_USE_ASSERT_OBJ`), since it scans the whole tree on every check and the language switch touches every label;
   - the widgets and features the UI uses.
 - **Why state them all.** On ESP-IDF, an option missing from `lv_conf.h` takes its value from the `lvgl` component's Kconfig, so the shared header states every option the UI depends on.
 - **Board-only options.** `firmware/main/lv_conf.h` adds the pool in PSRAM and the assert handler.

@@ -382,7 +382,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 <header>
   <h1>Lifepad: screens and interaction guide</h1>
   <p>Every screen is 1:1 with the 480x480 display. Colors, shapes and type follow the <code>ui-design</code> skill. Screens marked <span class="live">LIVE</span> work: tap the halves of a panel, end turns, open the game menu, roll dice, flip the coin. This page is both the design reference and the user documentation, so it is updated with every screen change.</p>
-  <p>The switch at the top right shows the screens in English or Spanish, a sketch of a future language setting (captions and this guide stay in English). In Spanish, text that does not fit its box is outlined in red.</p>
+  <p>The switch at the top right shows the screens in English or Spanish, the language that Settings → Display → Language picks on the board (captions and this guide stay in English). In Spanish, text that does not fit its box is outlined in red.</p>
 </header>
 <div class="lang" id="lang">Screens <button data-lang="en" class="on">English</button><button data-lang="es">Espa&ntilde;ol</button><span class="count"></span></div>
 
@@ -1931,7 +1931,7 @@ const displayScreen = el(sub('Display', `
   </div>`));
 /* Three rows under the brightness and sleep controls: the screen packs a little tighter to keep a 24 px margin below. */
 displayScreen.style.gap = '10px';
-/* The language row drives the page's screen language, as the setting will on the board: every screen changes at once. */
+/* The language row drives the page's screen language, as the setting does on the board: every screen changes at once. */
 const syncLangRow = () => displayScreen.querySelectorAll('.lang-row [data-lang]').forEach(d => d.classList.toggle('sel', d.dataset.lang === screenLang));
 displayScreen.querySelectorAll('.lang-row [data-lang]').forEach(d => d.onclick = () => setScreenLang(d.dataset.lang));
 figure('settings-row', 'Display', ['The whole row toggles. Sleep turns the backlight off; the first touch after it only wakes the screen.',
@@ -2189,8 +2189,8 @@ const ES_PATTERNS = [
   [/^First player won (\d+) % · average game (.*)$/, (m, a, b) => `Gana quien empieza ${a} % · partida media ${b}`],
   [/^(\S+) won · (.*)$/, (m, a, b) => `Ganó ${a} · ${b}`],
   [/^(.*) · (\d+) players · turn (\d+)$/, (m, a, b, c) => `${a} · ${b} jugadores · turno ${c}`],
-  [/^(\d+) turns · (.*) avg$/, (m, a, b) => `${a} turnos · ${b} de media`],
-  [/^(.*) \/ (.*) life · cmd (\d+) dealt$/, (m, a, b, c) => `${a} / ${b} vidas · cmd ${c} hecho`],
+  [/^(\d+) turns · (.*) avg$/, (m, a, b) => `${a} turnos · media ${b}`],
+  [/^(.*) \/ (.*) life · cmd (\d+) dealt$/, (m, a, b, c) => `${a} / ${b} vidas · cmd ${c}`],
   [/^(.*) \/ (.*) life$/, (m, a, b) => `${a} / ${b} vidas`],
   [/^(.*) · (\d+) rounds · in progress$/, (m, a, b) => `${a} · ${b} rondas · en curso`],
   [/^(.*) · (\d+) rounds ·$/, (m, a, b) => `${a} · ${b} rondas ·`],

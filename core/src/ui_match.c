@@ -50,14 +50,14 @@ static void refresh(void)
     const lp_match_t *match = lpui_state.match;
     char name[UI_SEAT_LABEL_SIZE];
     lv_obj_set_style_bg_color(s_dot, lpui_seat_color(s_seat), 0);
-    lv_label_set_text_fmt(s_title, "%s \xC2\xB7 match", lpui_seat_label(s_seat, name));
-    lv_label_set_text_fmt(s_hint, "Games won by %s: tap to fill or clear", name);
+    lv_label_set_text_fmt(s_title, lpui_text(LP_TEXT_MATCH_TITLE), lpui_seat_label(s_seat, name));
+    lv_label_set_text_fmt(s_hint, lpui_text(LP_TEXT_MATCH_HINT), name);
 
     const uint8_t winner = lp_match_winner(match);
     if (winner != LP_NO_PLAYER) {
-        lv_label_set_text_fmt(s_caption, "%s wins the match", lpui_seat_label(winner, name));
+        lv_label_set_text_fmt(s_caption, lpui_text(LP_TEXT_WINS_THE_MATCH), lpui_seat_label(winner, name));
     } else {
-        lv_label_set_text_fmt(s_caption, "Best of three \xC2\xB7 game %u", (unsigned)lp_match_game(match));
+        lv_label_set_text_fmt(s_caption, lpui_text(LP_TEXT_MATCH_GAME_N), (unsigned)lp_match_game(match));
     }
     lv_obj_set_style_text_color(s_caption, lv_color_hex(winner != LP_NO_PLAYER ? UI_ACCENT : UI_TEXT_2), 0);
 
@@ -122,11 +122,11 @@ void lpui_match_sheet_create(void)
     s_title = lpui_label(s_sheet, &lp_font_bold_18, UI_TEXT, "");
     lv_obj_set_pos(s_title, 48, 28);
     lv_obj_set_width(s_title, SHEET - 48 - 20 - DONE_W - 12);
-    lv_label_set_long_mode(s_title, LV_LABEL_LONG_DOT);
+    lpui_label_dot(s_title);
 
     lv_obj_t *done = lpui_button(s_sheet, UI_BTN_PRIMARY, DONE_W, 56, on_done, NULL);
     lv_obj_set_pos(done, SHEET - 20 - DONE_W, 10);
-    lpui_button_text(done, &lp_font_bold_16, "Done");
+    lpui_button_text_id(done, &lp_font_bold_16, LP_TEXT_DONE);
 
     s_caption = lpui_label(s_sheet, &lp_font_bold_14, UI_TEXT_2, "");
     lv_obj_set_pos(s_caption, 20, 78);
@@ -139,7 +139,7 @@ void lpui_match_sheet_create(void)
         s_games[i] = lpui_button(s_sheet, UI_BTN_CIRCLE, GAME_SIZE, GAME_SIZE, on_game, &s_game_ctx[i]);
         lv_obj_set_style_border_width(s_games[i], 4, 0);
         lv_obj_set_pos(s_games[i], left + i * (GAME_SIZE + GAME_GAP), GAMES_Y);
-        s_game_labels[i] = lpui_button_text(s_games[i], &lp_font_bold_14, "Won");
+        s_game_labels[i] = lpui_button_text_id(s_games[i], &lp_font_bold_14, LP_TEXT_MATCH_GAME_WON);
     }
     for (uint8_t seat = 0; seat < LP_MATCH_PLAYERS; seat++) {
         build_line(&s_lines[seat], LINES_Y + seat * (LINE_H + 10));

@@ -143,7 +143,7 @@ static void set_restart_armed(bool armed)
     s_restart_armed = armed;
     lv_obj_set_style_bg_color(s_restart_tile, lv_color_hex(armed ? UI_DANGER : UI_SURFACE_2), 0);
     lv_obj_set_style_text_color(s_restart_tile, lv_color_hex(armed ? UI_ON_DANGER : UI_TEXT), 0);
-    lv_label_set_text(s_restart_label, armed ? "Tap again" : "Restart");
+    lpui_set_text(s_restart_label, armed ? LP_TEXT_TAP_AGAIN : LP_TEXT_RESTART);
     if (armed) {
         lv_timer_reset(s_restart_timer);
         lv_timer_resume(s_restart_timer);
@@ -278,7 +278,7 @@ static void on_action(lv_event_t *e)
 }
 
 static lv_obj_t *add_tile(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, action_t action,
-                          const lv_image_dsc_t *icon, const char *text)
+                          const lv_image_dsc_t *icon, lp_text_t text)
 {
     lv_obj_t *tile = lpui_button(parent, UI_BTN_TILE, w, 84, on_action, &s_action_ctx[action]);
     lv_obj_set_pos(tile, x, y);
@@ -298,7 +298,7 @@ static lv_obj_t *add_tile(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, act
     lv_obj_set_width(label, w - 8);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-    lv_label_set_text(label, text);
+    lpui_set_text(label, text);
     return tile;
 }
 
@@ -336,7 +336,7 @@ lv_obj_t *lpui_sheet_add(int32_t size)
 static void build_game_sheet(void)
 {
     s_game_sheet = lpui_sheet_add(GAME_SHEET);
-    lv_obj_t *title = lpui_label(s_game_sheet, &lp_font_bold_18, UI_TEXT, "Game");
+    lv_obj_t *title = lpui_label_text(s_game_sheet, &lp_font_bold_18, UI_TEXT, LP_TEXT_GAME);
     lv_obj_set_pos(title, 20, 28);
     lv_obj_t *rotate = lpui_button(s_game_sheet, UI_BTN_TILE, 48, 48, on_action, &s_action_ctx[ACT_ROTATE]);
     lv_obj_set_pos(rotate, GAME_SHEET - 20 - 48, 16);
@@ -347,7 +347,7 @@ static void build_game_sheet(void)
         lv_obj_align(battery, LV_ALIGN_TOP_RIGHT, -(20 + 48 + 14), 31);
     }
 
-    lv_obj_t *turn = lpui_label(s_game_sheet, &lp_font_bold_16, UI_TEXT, "Turn");
+    lv_obj_t *turn = lpui_label_text(s_game_sheet, &lp_font_bold_16, UI_TEXT, LP_TEXT_TURN);
     lv_obj_set_pos(turn, 20, 94);
     lpui_sheet_add_step(s_game_sheet, 252, 76, false, on_action, &s_action_ctx[ACT_TURN_DOWN]);
     s_turn_value = lpui_label(s_game_sheet, &lp_font_value_28, UI_TEXT, "");
@@ -356,22 +356,22 @@ static void build_game_sheet(void)
     lv_obj_set_pos(s_turn_value, 308, 88);
     lpui_sheet_add_step(s_game_sheet, 356, 76, true, on_action, &s_action_ctx[ACT_TURN_UP]);
 
-    add_tile(s_game_sheet, 20, 148, TILE_W, ACT_DICE, &lp_icon_dice_24, "Dice");
-    add_tile(s_game_sheet, 20 + TILE_STEP, 148, TILE_W, ACT_COIN, &lp_icon_coin_24, "Coin");
-    add_tile(s_game_sheet, 20 + 2 * TILE_STEP, 148, TILE_W, ACT_FIRST, &lp_icon_flag_24, "First player");
-    s_monarch_tile = add_tile(s_game_sheet, 20 + 3 * TILE_STEP, 148, TILE_W, ACT_MONARCH, &lp_icon_crown_24, "Monarch");
-    add_tile(s_game_sheet, 20, 242, TILE_W, ACT_GROUP, &lp_icon_drain_24, "Drain");
-    add_tile(s_game_sheet, 20 + TILE_STEP, 242, TILE_W, ACT_HISTORY, &lp_icon_history_24, "History");
-    add_tile(s_game_sheet, 20 + 2 * TILE_STEP, 242, TILE_W, ACT_SUMMARY, &lp_icon_summary_24, "Summary");
-    s_restart_tile = add_tile(s_game_sheet, 20 + 3 * TILE_STEP, 242, TILE_W, ACT_RESTART, NULL, "Restart");
+    add_tile(s_game_sheet, 20, 148, TILE_W, ACT_DICE, &lp_icon_dice_24, LP_TEXT_DICE);
+    add_tile(s_game_sheet, 20 + TILE_STEP, 148, TILE_W, ACT_COIN, &lp_icon_coin_24, LP_TEXT_COIN);
+    add_tile(s_game_sheet, 20 + 2 * TILE_STEP, 148, TILE_W, ACT_FIRST, &lp_icon_flag_24, LP_TEXT_FIRST_PLAYER);
+    s_monarch_tile = add_tile(s_game_sheet, 20 + 3 * TILE_STEP, 148, TILE_W, ACT_MONARCH, &lp_icon_crown_24, LP_TEXT_MONARCH);
+    add_tile(s_game_sheet, 20, 242, TILE_W, ACT_GROUP, &lp_icon_drain_24, LP_TEXT_DRAIN);
+    add_tile(s_game_sheet, 20 + TILE_STEP, 242, TILE_W, ACT_HISTORY, &lp_icon_history_24, LP_TEXT_HISTORY);
+    add_tile(s_game_sheet, 20 + 2 * TILE_STEP, 242, TILE_W, ACT_SUMMARY, &lp_icon_summary_24, LP_TEXT_SUMMARY);
+    s_restart_tile = add_tile(s_game_sheet, 20 + 3 * TILE_STEP, 242, TILE_W, ACT_RESTART, NULL, LP_TEXT_RESTART);
     s_restart_label = lv_obj_get_child(s_restart_tile, 1);
 
     lv_obj_t *menu = lpui_button(s_game_sheet, UI_BTN_SECONDARY, 191, 60, on_action, &s_action_ctx[ACT_MENU]);
     lv_obj_set_pos(menu, 20, 352);
-    lpui_button_text(menu, &lp_font_bold_16, "Main menu");
+    lpui_button_text_id(menu, &lp_font_bold_16, LP_TEXT_MAIN_MENU);
     lv_obj_t *resume = lpui_button(s_game_sheet, UI_BTN_PRIMARY, 191, 60, on_action, &s_action_ctx[ACT_RESUME]);
     lv_obj_set_pos(resume, 221, 352);
-    lpui_button_text(resume, &lp_font_bold_18, "Resume");
+    lpui_button_text_id(resume, &lp_font_bold_18, LP_TEXT_RESUME);
 
     s_restart_timer = lv_timer_create(on_restart_timeout, RESTART_ARM_MS, NULL);
     lv_timer_pause(s_restart_timer);
@@ -459,12 +459,12 @@ static void build_tax_row(void)
     counter_row_t *row = &s_tax_row;
     row->row = lpui_box(s_counters_sheet, COUNTERS_SHEET - 40, 60);
     lv_obj_set_x(row->row, 20);
-    row->name = lpui_label(row->row, &lp_font_bold_16, UI_TEXT, "Commander tax");
+    row->name = lpui_label_text(row->row, &lp_font_bold_16, UI_TEXT, LP_TEXT_COMMANDER_TAX_SHORT);
     lv_obj_align(row->name, LV_ALIGN_LEFT_MID, 0, 0);
     /* Full height, between the label and the -2 step. */
     lv_obj_t *reset = lpui_button(row->row, UI_BTN_SECONDARY, 64, 56, on_tax_reset, NULL);
     lv_obj_set_pos(reset, 160, 2);
-    lpui_button_text(reset, &lp_font_bold_14, "Reset");
+    lpui_button_text_id(reset, &lp_font_bold_14, LP_TEXT_RESET_COUNTER);
     add_text_step(row->row, 232, "\xE2\x88\x92" "2", &s_tax_ctx[0]);
     row->value = lpui_label(row->row, &lp_font_value_28, UI_TEXT, "");
     lv_obj_set_width(row->value, 44);
@@ -488,7 +488,9 @@ static void build_counter_row(counter_row_t *row, counter_ctx_t ctx[2], bool poi
         lv_obj_set_style_border_color(row->dot, lv_color_hex(0xffffff), 0);
         lv_obj_align(row->dot, LV_ALIGN_LEFT_MID, 4, 0);
     }
-    row->name = lpui_label(row->row, &lp_font_bold_16, UI_TEXT, poison ? "Poison" : "");
+    /* A commander damage row's name is set when the sheet opens. */
+    row->name = poison ? lpui_label_text(row->row, &lp_font_bold_16, UI_TEXT, LP_TEXT_POISON)
+                       : lpui_label(row->row, &lp_font_bold_16, UI_TEXT, "");
     lv_obj_align(row->name, LV_ALIGN_LEFT_MID, 26, 0);
     lpui_sheet_add_step(row->row, 232, 2, false, on_counter, &ctx[0]);
     row->value = lpui_label(row->row, &lp_font_value_28, UI_TEXT, "");
@@ -509,16 +511,16 @@ static void build_counters_sheet(void)
     lv_obj_set_pos(s_counters_title, 48, 28);
     /* Room for Done on the right of the title. */
     lv_obj_set_width(s_counters_title, COUNTERS_SHEET - 48 - 20 - DONE_W - 12);
-    lv_label_set_long_mode(s_counters_title, LV_LABEL_LONG_DOT);
+    lpui_label_dot(s_counters_title);
 
     /* Done sits in the header so five rows fit: tax, poison and three commander damage rows. */
     lv_obj_t *done = lpui_button(s_counters_sheet, UI_BTN_PRIMARY, DONE_W, 56, on_done, NULL);
     lv_obj_set_pos(done, COUNTERS_SHEET - 20 - DONE_W, 10);
-    lpui_button_text(done, &lp_font_bold_16, "Done");
+    lpui_button_text_id(done, &lp_font_bold_16, LP_TEXT_DONE);
 
     build_tax_row();
     build_counter_row(&s_poison_row, s_poison_ctx, true);
-    s_damage_header = lpui_label(s_counters_sheet, &lp_font_bold_14, UI_TEXT_2, "Commander damage taken");
+    s_damage_header = lpui_label_text(s_counters_sheet, &lp_font_bold_14, UI_TEXT_2, LP_TEXT_COMMANDER_DAMAGE_TAKEN);
     lv_obj_set_x(s_damage_header, 20);
     for (int i = 0; i < OPPONENTS; i++) {
         s_damage_ctx[i][0] = (counter_ctx_t){.row = (int8_t)i, .sign = -1};
@@ -537,7 +539,7 @@ void lpui_sheet_open_counters(uint8_t seat)
     s_counter_last_row = COUNTER_NO_ROW;
     lv_obj_set_style_bg_color(s_counters_dot, lpui_seat_color(seat), 0);
     char name[UI_SEAT_LABEL_SIZE];
-    lv_label_set_text_fmt(s_counters_title, "%s \xC2\xB7 counters", lpui_seat_label(seat, name));
+    lv_label_set_text_fmt(s_counters_title, lpui_text(LP_TEXT_COUNTERS_TITLE), lpui_seat_label(seat, name));
 
     int32_t y = 76;
     const bool tax = lpui_state.format == LP_FORMAT_COMMANDER &&
@@ -567,7 +569,7 @@ void lpui_sheet_open_counters(uint8_t seat)
         counter_row_t *r = &s_damage_rows[row++];
         r->source = source;
         lv_obj_set_style_bg_color(r->dot, lpui_seat_color(source), 0);
-        lv_label_set_text_fmt(r->name, "From %s", lpui_seat_label(source, name));
+        lv_label_set_text_fmt(r->name, lpui_text(LP_TEXT_FROM_SEAT), lpui_seat_label(source, name));
         lv_obj_set_y(r->row, y);
         lv_obj_remove_flag(r->row, LV_OBJ_FLAG_HIDDEN);
         y += 64;
@@ -597,23 +599,23 @@ static const char *out_text(const lp_stats_t *s, uint8_t seat, char *buf, size_t
     char name[UI_SEAT_LABEL_SIZE];
     switch ((lp_out_reason_t)s->out_reason[seat]) {
     case LP_OUT_LIFE:
-        lv_snprintf(buf, size, "Round %u \xC2\xB7 no life left", (unsigned)s->out_round[seat]);
+        lv_snprintf(buf, size, lpui_text(LP_TEXT_ROUND_NO_LIFE), (unsigned)s->out_round[seat]);
         break;
     case LP_OUT_POISON:
-        lv_snprintf(buf, size, "Round %u \xC2\xB7 poison", (unsigned)s->out_round[seat]);
+        lv_snprintf(buf, size, lpui_text(LP_TEXT_ROUND_POISON), (unsigned)s->out_round[seat]);
         break;
     case LP_OUT_COMMANDER:
-        lv_snprintf(buf, size, "Round %u \xC2\xB7 %s's commander", (unsigned)s->out_round[seat],
+        lv_snprintf(buf, size, lpui_text(LP_TEXT_ROUND_COMMANDER), (unsigned)s->out_round[seat],
                     lpui_seat_label(s->out_source[seat], name));
         break;
     case LP_OUT_CONCEDED:
-        lv_snprintf(buf, size, "Round %u \xC2\xB7 conceded", (unsigned)s->out_round[seat]);
+        lv_snprintf(buf, size, lpui_text(LP_TEXT_ROUND_CONCEDED), (unsigned)s->out_round[seat]);
         break;
     case LP_OUT_LOST:
-        lv_snprintf(buf, size, "Round %u \xC2\xB7 lost", (unsigned)s->out_round[seat]);
+        lv_snprintf(buf, size, lpui_text(LP_TEXT_ROUND_LOST), (unsigned)s->out_round[seat]);
         break;
     default:
-        lv_snprintf(buf, size, "Round %u", (unsigned)s->out_round[seat]);
+        lv_snprintf(buf, size, lpui_text(LP_TEXT_ROUND_N), (unsigned)s->out_round[seat]);
         break;
     }
     return buf;
@@ -632,29 +634,29 @@ static void refresh_summary(void)
     char name[UI_SEAT_LABEL_SIZE];
 
     const unsigned rounds = lp_game_turn(g);
-    lv_label_set_text_fmt(s_sum_head, "%s \xC2\xB7 %u %s \xC2\xB7", lpui_format_duration(s->game_ms, time), rounds,
-                          rounds == 1 ? "round" : "rounds");
+    lv_label_set_text_fmt(s_sum_head, lpui_text(rounds == 1 ? LP_TEXT_SUMMARY_HEAD_ONE : LP_TEXT_SUMMARY_HEAD_MANY),
+                          lpui_format_duration(s->game_ms, time), rounds);
     const lp_match_t *match = lpui_state.match;
     const uint8_t match_winner = lp_match_winner(match);
     if (!s->ended) {
         if (lp_match_on(match)) {
-            lv_label_set_text_fmt(s_sum_state, "game %u of %u", (unsigned)lp_match_game(match),
+            lv_label_set_text_fmt(s_sum_state, lpui_text(LP_TEXT_GAME_OF), (unsigned)lp_match_game(match),
                                   (unsigned)LP_MATCH_GAMES);
         } else {
-            lv_label_set_text(s_sum_state, "in progress");
+            lpui_set_text(s_sum_state, LP_TEXT_IN_PROGRESS);
         }
     } else if (s->winner == LP_NO_PLAYER) {
-        lv_label_set_text(s_sum_state, "no winner");
+        lpui_set_text(s_sum_state, LP_TEXT_NO_WINNER_LOWER);
     } else if (match_winner != LP_NO_PLAYER) {
-        lv_label_set_text_fmt(s_sum_state, "%s wins the match %u-%u", lpui_seat_label(match_winner, name),
+        lv_label_set_text_fmt(s_sum_state, lpui_text(LP_TEXT_WINS_MATCH_SCORE), lpui_seat_label(match_winner, name),
                               (unsigned)lp_match_wins(match, match_winner),
                               (unsigned)lp_match_wins(match, lp_match_opponent(match_winner)));
     } else if (lp_match_on(match) && s->winner < LP_MATCH_PLAYERS) {
-        lv_label_set_text_fmt(s_sum_state, "%s wins \xC2\xB7 match %u-%u", lpui_seat_label(s->winner, name),
+        lv_label_set_text_fmt(s_sum_state, lpui_text(LP_TEXT_WINS_MATCH_DOT), lpui_seat_label(s->winner, name),
                               (unsigned)lp_match_wins(match, s->winner),
                               (unsigned)lp_match_wins(match, lp_match_opponent(s->winner)));
     } else {
-        lv_label_set_text_fmt(s_sum_state, "%s wins", lpui_seat_label(s->winner, name));
+        lv_label_set_text_fmt(s_sum_state, lpui_text(LP_TEXT_WINS), lpui_seat_label(s->winner, name));
     }
     lv_obj_set_style_text_color(s_sum_state, lv_color_hex(s->ended && s->winner != LP_NO_PLAYER ? UI_ACCENT : UI_TEXT_2),
                                 0);
@@ -673,32 +675,34 @@ static void refresh_summary(void)
         const bool winner = s->ended && s->winner == seat;
         lpui_set_flag(row->tag, LV_OBJ_FLAG_HIDDEN, !winner && s->out_round[seat] == 0);
         if (winner) {
-            lv_label_set_text(row->tag, "WINNER");
+            lpui_set_text(row->tag, LP_TEXT_WINNER_TAG);
         } else {
-            lv_label_set_text_fmt(row->tag, "OUT R%u", (unsigned)s->out_round[seat]);
+            lv_label_set_text_fmt(row->tag, lpui_text(LP_TEXT_OUT_ROUND_TAG), (unsigned)s->out_round[seat]);
         }
         lv_obj_set_style_bg_color(row->tag, lv_color_hex(winner ? UI_ACCENT : UI_LINE), 0);
         lv_obj_set_style_text_color(row->tag, lv_color_hex(winner ? UI_ON_ACCENT : UI_TEXT_2), 0);
 
         if (commander_game()) {
-            lv_label_set_text_fmt(row->life, "\xE2\x88\x92%u / +%u life \xC2\xB7 cmd %u dealt", (unsigned)s->life_lost[seat],
+            lv_label_set_text_fmt(row->life, lpui_text(LP_TEXT_LIFE_AND_DAMAGE), (unsigned)s->life_lost[seat],
                                   (unsigned)s->life_gained[seat], lp_game_commander_damage_dealt(g, seat));
         } else {
-            lv_label_set_text_fmt(row->life, "\xE2\x88\x92%u / +%u life", (unsigned)s->life_lost[seat],
+            lv_label_set_text_fmt(row->life, lpui_text(LP_TEXT_LIFE_LOST_GAINED_N), (unsigned)s->life_lost[seat],
                                   (unsigned)s->life_gained[seat]);
         }
         lv_label_set_text(row->time, lpui_format_duration(lp_stats_turn_ms(s, g, seat), time));
         lv_obj_set_style_text_color(row->time, lv_color_hex(seat == slowest ? UI_ACCENT : UI_TEXT), 0);
         const unsigned turns = lp_stats_turns(s, g, seat);
-        lv_label_set_text_fmt(row->turns, "%u %s \xC2\xB7 %s avg", turns, turns == 1 ? "turn" : "turns",
+        lv_label_set_text_fmt(row->turns, lpui_text(turns == 1 ? LP_TEXT_TURNS_AVG_ONE : LP_TEXT_TURNS_AVG_MANY), turns,
                               lpui_format_duration(lp_stats_average_turn_ms(s, g, seat), time));
     }
-    lv_label_set_text(s_sum_left_label, s->ended ? "Main menu" : "End game");
-    const char *again = !lp_match_on(match) ? "Rematch" : match_winner != LP_NO_PLAYER ? "New match" : "Next game";
-    lv_label_set_text(s_sum_right_label, s->ended ? again : "Back");
+    lpui_set_text(s_sum_left_label, s->ended ? LP_TEXT_MAIN_MENU : LP_TEXT_END_GAME);
+    const lp_text_t again = !lp_match_on(match)            ? LP_TEXT_REMATCH
+                            : match_winner != LP_NO_PLAYER ? LP_TEXT_NEW_MATCH
+                                                           : LP_TEXT_NEXT_GAME;
+    lpui_set_text(s_sum_right_label, s->ended ? again : LP_TEXT_BACK);
 }
 
-static void add_detail_value(int32_t *y, const char *key, const char *value, bool gold)
+static void add_detail_value(int32_t *y, lp_text_t key, const char *value, bool gold)
 {
     if (s_detail_count >= DETAIL_ROWS) {
         return;
@@ -706,7 +710,7 @@ static void add_detail_value(int32_t *y, const char *key, const char *value, boo
     detail_row_t *row = &s_detail_rows[s_detail_count++];
     lv_obj_set_y(row->row, *y);
     lv_obj_remove_flag(row->row, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(row->key, key);
+    lpui_set_text(row->key, key);
     lv_label_set_text(row->value, value);
     lv_obj_set_style_text_color(row->value, lv_color_hex(gold ? UI_ACCENT : UI_TEXT), 0);
     *y += DETAIL_ROW_H;
@@ -727,27 +731,27 @@ static void refresh_detail(void)
     s_detail_count = 0;
     int32_t y = DETAIL_TOP;
     lv_snprintf(value, sizeof value, "%u", (unsigned)lp_stats_turns(s, g, seat));
-    add_detail_value(&y, "Turns", value, false);
-    add_detail_value(&y, "Time in turns", lpui_format_duration(lp_stats_turn_ms(s, g, seat), a), false);
-    add_detail_value(&y, "Average turn", lpui_format_duration(lp_stats_average_turn_ms(s, g, seat), a), false);
-    add_detail_value(&y, "Longest turn", lpui_format_duration(lp_stats_longest_turn_ms(s, g, seat), a),
+    add_detail_value(&y, LP_TEXT_TURNS, value, false);
+    add_detail_value(&y, LP_TEXT_TIME_IN_TURNS, lpui_format_duration(lp_stats_turn_ms(s, g, seat), a), false);
+    add_detail_value(&y, LP_TEXT_AVERAGE_TURN, lpui_format_duration(lp_stats_average_turn_ms(s, g, seat), a), false);
+    add_detail_value(&y, LP_TEXT_LONGEST_TURN, lpui_format_duration(lp_stats_longest_turn_ms(s, g, seat), a),
                      lp_stats_slowest_player(s, g) == seat);
     lv_snprintf(value, sizeof value, "\xE2\x88\x92%u / +%u", (unsigned)s->life_lost[seat], (unsigned)s->life_gained[seat]);
-    add_detail_value(&y, "Life lost / gained", value, false);
+    add_detail_value(&y, LP_TEXT_LIFE_LOST_GAINED, value, false);
     lv_snprintf(value, sizeof value, "%d", (int)s->lowest_life[seat]);
-    add_detail_value(&y, "Lowest life", value, false);
+    add_detail_value(&y, LP_TEXT_LOWEST_LIFE, value, false);
     if (commander_game()) {
         lv_snprintf(value, sizeof value, "%u / %u", lp_game_commander_damage_dealt(g, seat),
                     lp_game_commander_damage_taken(g, seat));
-        add_detail_value(&y, "Commander damage dealt / taken", value, false);
+        add_detail_value(&y, LP_TEXT_DAMAGE_DEALT_TAKEN, value, false);
     }
-    add_detail_value(&y, "Time as Monarch", lpui_format_duration(s->monarch_ms[seat], a), false);
+    add_detail_value(&y, LP_TEXT_TIME_AS_MONARCH, lpui_format_duration(s->monarch_ms[seat], a), false);
     if (s->ended && s->winner == seat) {
-        add_detail_value(&y, "Result", "Winner", true);
+        add_detail_value(&y, LP_TEXT_RESULT, lpui_text(LP_TEXT_WINNER), true);
     } else if (s->out_round[seat] != 0) {
-        add_detail_value(&y, "Result", out_text(s, seat, value, sizeof value), false);
+        add_detail_value(&y, LP_TEXT_RESULT, out_text(s, seat, value, sizeof value), false);
     } else {
-        add_detail_value(&y, "Result", "Still in", false);
+        add_detail_value(&y, LP_TEXT_RESULT, lpui_text(LP_TEXT_STILL_IN), false);
     }
     for (uint8_t i = s_detail_count; i < DETAIL_ROWS; i++) {
         lv_obj_add_flag(s_detail_rows[i].row, LV_OBJ_FLAG_HIDDEN);
@@ -785,8 +789,8 @@ static void open_card(uint8_t winner)
     char name[UI_SEAT_LABEL_SIZE];
     char time[UI_DURATION_SIZE];
     s_card_winner = winner;
-    lv_label_set_text_fmt(s_card_title, "%s wins", lpui_seat_label(winner, name));
-    lv_label_set_text_fmt(s_card_sub, "Round %u \xC2\xB7 %s", (unsigned)lp_game_turn(lpui_state.game),
+    lv_label_set_text_fmt(s_card_title, lpui_text(LP_TEXT_WINS), lpui_seat_label(winner, name));
+    lv_label_set_text_fmt(s_card_sub, lpui_text(LP_TEXT_ROUND_AT), (unsigned)lp_game_turn(lpui_state.game),
                           lpui_format_duration(lpui_state.stats->game_ms, time));
     lpui_sheet_show(s_card, true);
 }
@@ -947,7 +951,7 @@ static lv_obj_t *add_sheet_button(lv_obj_t *parent, lpui_btn_kind_t kind, int32_
 static void build_summary_sheet(void)
 {
     s_summary_sheet = lpui_sheet_add(COUNTERS_SHEET);
-    lv_obj_t *title = lpui_label(s_summary_sheet, &lp_font_bold_18, UI_TEXT, "Summary");
+    lv_obj_t *title = lpui_label_text(s_summary_sheet, &lp_font_bold_18, UI_TEXT, LP_TEXT_SUMMARY);
     lv_obj_set_pos(title, 20, 26);
     lv_obj_t *rotate = lpui_button(s_summary_sheet, UI_BTN_TILE, 48, 48, on_summary_action,
                                    &s_action_ctx[ACT_SUM_ROTATE]);
@@ -1028,13 +1032,13 @@ static void build_detail_sheet(void)
     lv_obj_t *label = NULL;
     s_detail_leave = add_sheet_button(s_detail_sheet, UI_BTN_SECONDARY, 20, COUNTERS_SHEET - 76, 202, ACT_DETAIL_LEAVE,
                                       &label);
-    lv_label_set_text(label, "Leave game");
+    lpui_set_text(label, LP_TEXT_LEAVE_GAME);
     s_detail_winner = add_sheet_button(s_detail_sheet, UI_BTN_SECONDARY, 20, COUNTERS_SHEET - 76, 202,
                                        ACT_DETAIL_WINNER, &label);
-    lv_label_set_text(label, "Make winner");
+    lpui_set_text(label, LP_TEXT_MAKE_WINNER);
     s_detail_back = add_sheet_button(s_detail_sheet, UI_BTN_PRIMARY, 20, COUNTERS_SHEET - 76, COUNTERS_SHEET - 40,
                                      ACT_DETAIL_BACK, &label);
-    lv_label_set_text(label, "Back");
+    lpui_set_text(label, LP_TEXT_BACK);
 }
 
 static void build_winner_card(void)
@@ -1055,9 +1059,9 @@ static void build_winner_card(void)
 
     lv_obj_t *label = NULL;
     add_sheet_button(s_card, UI_BTN_SECONDARY, 20, CARD_H - 76, 154, ACT_CARD_KEEP, &label);
-    lv_label_set_text(label, "Keep playing");
+    lpui_set_text(label, LP_TEXT_KEEP_PLAYING);
     add_sheet_button(s_card, UI_BTN_PRIMARY, 186, CARD_H - 76, 154, ACT_CARD_END, &label);
-    lv_label_set_text(label, "End game");
+    lpui_set_text(label, LP_TEXT_END_GAME);
 }
 
 void lpui_sheets_create(void)
