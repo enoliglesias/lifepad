@@ -15,7 +15,9 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
-# Code and read-only data run from PSRAM, so writing flash does not stop the cache the RGB panel is fed from.
+# Code and read-only data run from PSRAM, so writing flash does not stop the cache the RGB panel is fed from. That
+# holds only while no flash region is mapped (spi_flash_mmap, esp_partition_mmap): with one mapped, every NVS write
+# stops the caches and the other core again, freezing LVGL and starving the panel.
 CONFIG_SPIRAM_XIP_FROM_PSRAM=y
 CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
 # Code runs from PSRAM, which the panel also reads: a bigger instruction cache misses less.

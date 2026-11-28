@@ -51,9 +51,9 @@ Take them before relying on the numbers from the simulator:
   - Bands only inside the redrawn area, which move when `DRAW_LINES` changes: one frame buffer is written while the panel reads it. The fix is direct mode with two frame buffers and `avoid_tearing` (+450 KB PSRAM), and a pool of about 2-2.5 MB, since layers are no longer bounded by a strip (a full-screen rotated sheet takes about 900 KB contiguous). The simulator would switch to direct mode with the same pool.
   - Glitches in static areas too: PSRAM bandwidth (the bounce buffers refill late). Try 40-line bounce buffers, and LVGL's hot paths in IRAM (`CONFIG_LV_ATTRIBUTE_FAST_MEM_USE_IRAM`).
 - **Touch.** Checked on the board: single taps count once, holds repeat smoothly, and four players can tap and hold at once.
-- **Stacks.** Log `uxTaskGetStackHighWaterMark()` for `taskLVGL` (12 KB) after the dice, the coin and the rotated sheets, and for `lp_board` (3 KB).
+- **Stacks.** Log `uxTaskGetStackHighWaterMark()` for `taskLVGL` (12 KB) after the dice, the coin and the rotated sheets, for `lp_board` (3 KB), and for `lp_storage` (6 KB, after a records save that changes page) to size it.
 - **Boot time.** Once the hardware is trusted, `CONFIG_SPIRAM_MEMTEST=n` skips the 8 MB PSRAM test at boot.
-- **Flash writes.** While a game is saved every 3 s, tap and hold life zones, animate the dice and open the flipped sheets, and watch for drift or tearing at the moment of a write (the log prints each write with the time it took). Code and read-only data run from PSRAM, and the panel's interrupt is IRAM-safe.
+- **Flash writes.** While a game is saved every 3 s, tap and hold life zones, animate the dice and open the flipped sheets, and watch for drift or tearing at the moment of a write (the log prints the writes slower than 20 ms). Code and read-only data run from PSRAM, and the panel's interrupt is IRAM-safe.
 
 ### Persistence (NVS)
 

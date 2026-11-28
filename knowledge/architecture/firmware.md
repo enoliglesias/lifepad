@@ -76,7 +76,7 @@ From the V4.0 schematic and the board support package in [waveshareteam/ESP32-S3
 5. **LVGL.** The `esp_lvgl_port` task starts, with a 5 ms tick from `esp_timer`. Then the display is added in partial render mode, with one 480x40 px draw buffer in internal RAM, and the touch pointers.
 6. **Storage.** The `lp_state` NVS partition is opened (erased first if NVS cannot use it) and the `lp_storage` task starts.
 7. **Seed.** It comes from the hardware random number generator, with `bootloader_random_enable()` around `esp_random()` because the radio is off.
-8. **UI.** `lp_ui_create()` runs under the port's lock with `set_backlight`, `load`, `save`, `load_records` and `save_records`. It loads both blobs, draws the boot screen, then turns the backlight on at the saved brightness (the defaults, 70 %, when nothing was saved).
+8. **UI.** `lp_ui_create()` runs under the port's lock with `set_backlight`, `load`, `save`, `load_records` and `save_records`. It loads the game blob, draws the boot screen, turns the backlight on at the saved brightness (the defaults, 70 %, when nothing was saved), then loads the records.
 
 A failure in steps 1, 2, 4 or 5 logs the error and ends `app_main`, so the log says why. A failure in step 6 is logged and the UI starts without the storage hooks, so nothing is loaded or saved. Once the CH32 has answered, the backlight stays off. A failed `lp_ui_create` is logged. A missing touch controller is logged, and the UI starts without input. `lp_board_init` cannot be retried after a failure.
 
@@ -91,11 +91,11 @@ The other hooks (`read_battery`, `read_time`) are NULL, so on the board:
 |---|---|---|---|---|
 | `taskLVGL` (`esp_lvgl_port`) | 1 | 4 | 12 KB | `lv_timer_handler`: rendering, flushing (a copy into the frame buffer), reading touch over I2C |
 | `lp_board` | 0 | 2 | 3 KB | Backlight writes over I2C |
-| `lp_storage` | 0 | 1 | 4 KB | NVS writes of the game and records blobs |
+| `lp_storage` | 0 | 1 | 6 KB (not measured yet) | NVS writes of the game and records blobs |
 | `main` | 0 | 1 | 16 KB | The boot sequence; it returns after `lp_ui_create`, freeing its stack |
 
 - `set_backlight` is called from LVGL context, often while the brightness slider moves. It only stores the percent in a task notification (overwriting any pending one), so a slow I2C write never stalls rendering. `lp_board` writes the latest value it finds, and tries a failed write again after 100 ms.
-- `save` and `save_records` are called from LVGL context at most every 3 s. Each copies its blob into a one-slot queue (`xQueueOverwrite`) and notifies `lp_storage`, which writes and commits it to NVS. An NVS write can take tens to hundreds of ms when a page is erased; it runs on core 0, and since code and read-only data run from PSRAM the panel and LVGL keep running meanwhile.
+- `save` and `save_records` are called from LVGL context at most every 3 s. Each copies its blob into a one-slot queue (`xQueueOverwrite`) and notifies `lp_storage`, which writes and commits it to NVS. An NVS write can take tens to hundreds of ms when a page is erased; it runs on core 0, and since code and read-only data run from PSRAM the panel and LVGL keep running meanwhile. NVS makes a few small, short-lived allocations on the internal heap while it writes: the one exception to allocating nothing after startup.
 - Any LVGL call outside `taskLVGL` holds the port's lock (`lvgl_port_lock`).
 - The I2C driver locks the bus per transfer. Touch reads give up after 20 ms, so a stuck bus skips a sample instead of freezing the UI. The CH32 driver's own transfers wait up to 1 s, but only `lp_board` makes them after boot.
 
@@ -107,11 +107,12 @@ The other hooks (`read_battery`, `read_time`) are NULL, so on the board:
 | Draw buffer | 1 x 480x40 RGB565, 37.5 KB | Internal RAM (DMA-capable) |
 | Frame buffer | 480x480 RGB565, 450 KB | PSRAM |
 | Bounce buffers | 2 x 480x20 RGB565, 18.75 KB each | Internal RAM |
-| Storage queues and write buffers | One copy of each blob in its queue and one in the task: 2 x (1480 + 3056) bytes, about 9 KB | Internal RAM |
+| Storage queues and write buffers | One static copy of each blob as its queue's storage and one the task writes from: 2 x (1480 + 3056) bytes, about 9 KB. Internal, because the queue copies them with interrupts masked | Internal RAM |
 
 - **One draw buffer.** The RGB driver copies a strip into the frame buffer with the CPU before LVGL draws the next one, so a second buffer would never be in use.
 - **PSRAM.** It runs in octal mode at 80 MHz.
 - **Code and read-only data run from PSRAM** (`SPIRAM_XIP_FROM_PSRAM`, which enables `SPIRAM_FETCH_INSTRUCTIONS` and `SPIRAM_RODATA`). Writing flash then does not stop the cache that feeds the panel. `LCD_RGB_ISR_IRAM_SAFE` keeps the panel's interrupt running during those writes.
+- **Never keep a flash region mapped** (`spi_flash_mmap`, `esp_partition_mmap`). While one is mapped, ESP-IDF stops the caches and the other core for every flash write again, so each save would freeze LVGL and touch for tens to hundreds of ms and starve the panel. Nothing maps flash today.
 - **Caches.** The data cache is 64 KB with 64-byte lines, for the bandwidth the RGB panel takes from PSRAM. The instruction cache is 32 KB, since every miss reads PSRAM, which the panel is also reading.
 - **Running out.** An LVGL assert (an allocation failure included) calls `abort()`: the board logs the panic and restarts instead of freezing with the LVGL lock held.
 - **Boot log.** After `lp_ui_create` the log shows:
@@ -150,11 +151,11 @@ The other hooks (`read_battery`, `read_time`) are NULL, so on the board:
 | `nvs` | 24 KB, ESP-IDF's own (unused so far; Wi-Fi and the PHY would keep their data there) |
 | `phy_init` | 4 KB |
 | `factory` (the app) | 4 MB |
-| `lp_state` | 64 KB (16 NVS pages): the game and the records, apart from ESP-IDF's data so that erasing either leaves the other |
+| `lp_state` | 256 KB (64 NVS pages) at 0xF00000, the end of the flash: the game and the records, apart from ESP-IDF's data so that erasing either leaves the other. At the end so that a bigger app or OTA partitions never move it |
 
-The rest of the 16 MB is unpartitioned.
+The space between the app and `lp_state` is unpartitioned. `idf.py erase-flash` wipes `lp_state` too; `idf.py flash` leaves it.
 
-- **Wear.** The game blob is 1480 bytes, about 47 NVS entries, so a 4 KB page fills every two or three game saves. Spread over 16 pages with 100,000 erase cycles each, that is about 4 million saves: about 3,500 hours of play at one save every 3 s, and about 35,000 at one every 30 s (what a game mostly writes, see [persistence](../domain/persistence.md)).
+- **Wear.** A game save is about 49 NVS entries (47 of data, a chunk header and an index) of a page's 126, so a page fills every two or three; a records save takes most of a page. Spread over 64 pages with 100,000 erase cycles each, that is about 15 million game saves: about 13,000 hours of play at one save every 3 s (the most the UI writes), and ten times that at one every 30 s (the rate while only the clocks move, see [persistence](../domain/persistence.md)). NVS also skips a blob identical to the stored one.
 
 ## Building and flashing
 

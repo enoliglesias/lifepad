@@ -9,7 +9,7 @@ Lifepad is a life counter for Magic: The Gathering (Commander, Standard, ...) th
 
 ## C4 level 1: context
 
-- **Players** tap the touch screen to track life, turns, counters and the Monarch, to roll dice or flip a coin, and to review a game summary and declare the winner. No network or accounts are involved; the game, its statistics, its change history, the best-of-three score, the settings and the playgroup records are kept in local storage (a file in the simulator; on the board nothing is saved yet, NVS is planned; see [persistence](../domain/persistence.md)).
+- **Players** tap the touch screen to track life, turns, counters and the Monarch, to roll dice or flip a coin, and to review a game summary and declare the winner. No network or accounts are involved; the game, its statistics, its change history, the best-of-three score, the settings and the playgroup records are kept in local storage (a file in the simulator, NVS on the board; see [persistence](../domain/persistence.md)).
 - **Lifepad** is the only system. It has no external services.
 
 ## C4 level 2: containers

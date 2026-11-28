@@ -21,8 +21,9 @@ typedef struct {
      * Called from LVGL context, possibly many times per second while the slider moves: it must not
      * block or take the LVGL lock. */
     void (*set_backlight)(uint8_t percent);
-    /* Reads the last blob passed to `save` into `save`; returns false when there is none. Called once,
-     * from lp_ui_create. May be NULL. */
+    /* Reads the last blob passed to `save` into `save`; returns false when there is none. On false `save` may
+     * hold part of a blob (a read that failed partway), which the UI ignores. Called once, from lp_ui_create.
+     * May be NULL. */
     bool (*load)(lp_save_t *save);
     /* Stores `save` (sizeof(lp_save_t) raw bytes) and returns whether it did, or queued it for a task
      * that will. Called from LVGL context at most every 3 s and only after the state changed; it must

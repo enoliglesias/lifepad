@@ -17,11 +17,17 @@ static const char *TAG = "storage";
 #define STORAGE_PARTITION "lp_state"
 #define STORAGE_NAMESPACE "lifepad"
 
-/* Core 0, below lp_board: an NVS write may wait for a page erase, and nothing waits for it. */
-#define STORAGE_TASK_STACK 4096
+/* Core 0, below lp_board: an NVS write may wait for a page erase, and nothing waits for it. The stack is not
+ * measured yet: NVS takes about 3 KB at its peak, and logging runs after it returns. */
+#define STORAGE_TASK_STACK 6144
 #define STORAGE_TASK_PRIORITY 1
 #define STORAGE_TASK_CORE 0
-#define STORAGE_RETRY_MS 1000
+/* A failed write is tried again after 1 s, then 2, 4... up to 60 s: every try uses NVS entries, so a flash that
+ * keeps failing is not worn down faster. A new copy is written at once. */
+#define STORAGE_RETRY_MIN_MS 1000
+#define STORAGE_RETRY_MAX_MS 60000
+/* Writes up to this long are not logged; a page erase takes longer. */
+#define STORAGE_SLOW_MS 20
 
 typedef enum {
     BLOB_GAME,
@@ -36,7 +42,8 @@ typedef struct {
     uint8_t *copy;       /* the copy the task writes, kept while a write fails */
     QueueHandle_t queue;
     bool pending;        /* `copy` is not stored yet */
-    bool failing;        /* the last write of `copy` failed (logged once per streak) */
+    uint32_t retry_ms;   /* 0, or the wait after the last failed write */
+    TickType_t retry_at; /* when a pending `copy` is due */
 } blob_t;
 
 static uint8_t s_game_slot[sizeof(lp_save_t)];
@@ -51,7 +58,8 @@ static blob_t s_blobs[BLOB_COUNT] = {
 };
 
 static nvs_handle_t s_nvs;
-static bool s_open;
+static bool s_started; /* lp_storage_init ran, even if it failed */
+static bool s_open;    /* ... and succeeded */
 static TaskHandle_t s_task;
 
 static void write_blob(blob_t *blob)
@@ -61,34 +69,54 @@ static void write_blob(blob_t *blob)
     if (err == ESP_OK) {
         err = nvs_commit(s_nvs);
     }
-    blob->pending = err != ESP_OK;
-    if (blob->pending) {
-        if (!blob->failing) {
-            ESP_LOGW(TAG, "Saving %s failed (%s), retrying", blob->key, esp_err_to_name(err));
+    if (err == ESP_OK) {
+        const unsigned ms = (unsigned)((esp_timer_get_time() - start) / 1000);
+        if (blob->retry_ms != 0) {
+            ESP_LOGI(TAG, "Saved %s again", blob->key);
+        } else if (ms > STORAGE_SLOW_MS) {
+            ESP_LOGI(TAG, "Saving %s took %u ms", blob->key, ms);
         }
-    } else {
-        /* One line per write, with its time: the flash's effect on the panel is still to be measured. */
-        ESP_LOGI(TAG, "Saved %s (%u bytes) in %u ms", blob->key, (unsigned)blob->size,
-                 (unsigned)((esp_timer_get_time() - start) / 1000));
+        blob->pending = false;
+        blob->retry_ms = 0;
+        return;
     }
-    blob->failing = blob->pending;
+    if (blob->retry_ms == 0) {
+        ESP_LOGW(TAG, "Saving %s failed (%s), retrying", blob->key, esp_err_to_name(err));
+        blob->retry_ms = STORAGE_RETRY_MIN_MS;
+    } else if (blob->retry_ms < STORAGE_RETRY_MAX_MS) {
+        blob->retry_ms = blob->retry_ms * 2 > STORAGE_RETRY_MAX_MS ? STORAGE_RETRY_MAX_MS : blob->retry_ms * 2;
+    }
+    blob->retry_at = xTaskGetTickCount() + pdMS_TO_TICKS(blob->retry_ms);
+}
+
+/* Ticks until the first pending blob is due: 0 when one already is, portMAX_DELAY when none is pending. */
+static TickType_t next_wait(TickType_t now)
+{
+    TickType_t wait = portMAX_DELAY;
+    for (int i = 0; i < BLOB_COUNT; i++) {
+        const blob_t *blob = &s_blobs[i];
+        if (blob->pending) {
+            const int32_t left = (int32_t)(blob->retry_at - now);
+            const TickType_t ticks = left > 0 ? (TickType_t)left : 0;
+            wait = ticks < wait ? ticks : wait;
+        }
+    }
+    return wait;
 }
 
 static void storage_task(void *arg)
 {
     (void)arg;
     for (;;) {
-        bool pending = false;
-        for (int i = 0; i < BLOB_COUNT; i++) {
-            pending = pending || s_blobs[i].pending;
-        }
-        ulTaskNotifyTake(pdTRUE, pending ? pdMS_TO_TICKS(STORAGE_RETRY_MS) : portMAX_DELAY);
+        ulTaskNotifyTake(pdTRUE, next_wait(xTaskGetTickCount()));
+        const TickType_t now = xTaskGetTickCount();
         for (int i = 0; i < BLOB_COUNT; i++) {
             blob_t *blob = &s_blobs[i];
             if (xQueueReceive(blob->queue, blob->copy, 0) == pdTRUE) {
                 blob->pending = true;
+                blob->retry_at = now;
             }
-            if (blob->pending) {
+            if (blob->pending && (int32_t)(now - blob->retry_at) >= 0) {
                 write_blob(blob);
             }
         }
@@ -97,7 +125,8 @@ static void storage_task(void *arg)
 
 esp_err_t lp_storage_init(void)
 {
-    ESP_RETURN_ON_FALSE(!s_open, ESP_ERR_INVALID_STATE, TAG, "storage already started");
+    ESP_RETURN_ON_FALSE(!s_started, ESP_ERR_INVALID_STATE, TAG, "storage already started");
+    s_started = true;
     esp_err_t err = nvs_flash_init_partition(STORAGE_PARTITION);
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_LOGW(TAG, "Erasing the %s partition (%s): its saves are lost", STORAGE_PARTITION, esp_err_to_name(err));
@@ -146,7 +175,7 @@ static bool load_blob(const blob_t *blob, void *out)
     return true;
 }
 
-static bool queue_blob(blob_t *blob, const void *data)
+static bool queue_blob(const blob_t *blob, const void *data)
 {
     if (!s_open || data == NULL) {
         return false;

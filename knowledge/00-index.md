@@ -20,7 +20,7 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
   - [`history.md`](domain/history.md): `lp_history_t`: the log of life and counter changes, players leaving, End turn and extra turns, undo, group life changes (drain, each opponent, everyone) and life swaps.
   - [`match.md`](domain/match.md): `lp_match_t`: the score of a best-of-three match (Standard 1v1).
   - [`records.md`](domain/records.md): `lp_records_t`: the playgroup's records per saved name, what counts, Delete last game and their own save blob.
-  - [`persistence.md`](domain/persistence.md): the save blobs (game and records), their validation, and when the UI loads and saves them.
+  - [`persistence.md`](domain/persistence.md): the save blobs (game and records), their validation, when the UI loads and saves them, and how each host stores them (a file in the simulator, NVS on the board).
   - [`randomness.md`](domain/randomness.md): the seeded generator, dice and coin.
   - [`text.md`](domain/text.md): the text table in English and Spanish, `lp_text`, `lp_text_find`, formats and plurals.
   - [`battery.md`](domain/battery.md): `lp_battery_t`: the battery reading from the host and what the screens show (hidden, normal, charging, low).
