@@ -6,7 +6,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 include(FetchContent)
 
-# SDL2 is built from source so no manual install is needed on Windows.
+# SDL2 is built from source so no manual install is needed (on Linux it needs the X11 or Wayland headers).
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST OFF CACHE BOOL "" FORCE)
@@ -17,8 +17,11 @@ set(LV_CONF_PATH "${CMAKE_CURRENT_SOURCE_DIR}/lv_conf.h" CACHE STRING "" FORCE)
 set(LV_CONF_BUILD_DISABLE_EXAMPLES ON CACHE BOOL "" FORCE)
 set(LV_CONF_BUILD_DISABLE_DEMOS ON CACHE BOOL "" FORCE)
 set(LV_CONF_BUILD_DISABLE_THORVG_INTERNAL ON CACHE BOOL "" FORCE)
-# LVGL's CMake marks its global data as dllimport for MSVC consumers, so it must be a DLL there.
-set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+# LVGL's CMake marks its global data as dllimport for MSVC consumers, so it must be a DLL there; elsewhere it
+# stays a static library.
+if(MSVC)
+    set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+endif()
 # Keeps lvgl.dll next to lifepad_sim.exe.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 FetchContent_Declare(lvgl
