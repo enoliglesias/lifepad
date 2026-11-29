@@ -9,7 +9,7 @@ status: active
 
 | Field | Default | Rules |
 |---|---|---|
-| `seat_color[4]` | indigo, crimson, emerald, violet | `lp_settings_set_seat_color(s, seat, color)`: if another seat has `color`, the two seats swap, so seats never share a color. |
+| `seat_color[4]` | blue, amber, pink, green | `lp_settings_set_seat_color(s, seat, color)`: if another seat has `color`, the two seats swap, so seats never share a color. |
 | `layout_two` | `LP_LAYOUT_FACING` | Layout for 2 players: facing (far half flipped) or same side (two upright columns). |
 | `layout_multi` | `LP_LAYOUT_FACING` | Layout for 3-4 players: facing (top row flipped) or same side (all upright). `lp_settings_layout(s, players)` / `lp_settings_set_layout(s, players, layout)` pick the right one from the player count. |
 | `rules[LP_RULE_COUNT]` | poison off; commander damage, damage lowers life, turn counter, Monarch, commander tax, turn timer on | `lp_settings_set_rule` / `lp_settings_rule`. `LP_RULE_TURN_TIMER` shows a per-turn clock on the hub; `LP_RULE_MONARCH` the Monarch, with its end-of-turn draw reminder; `LP_RULE_COMMANDER_TAX` the tax chip on Commander panels. |
@@ -25,7 +25,9 @@ status: active
 | `seat_name[4]` | `LP_NO_NAME` | Saved-name slot shown for each seat, or `LP_NO_NAME` for the default "Player N". |
 | `sound` | `LP_SOUND_OFF` | `lp_sound_level_t` stored in a byte: Off, Alerts (reminders, players out, the winner) or All (also End turn, First player, holds, dice and coin) ([sound](sound.md)): Settings → Table → Sound. `lp_settings_set_sound` accepts only those. The last field, in what was padding at the end of the struct, so a version 12 save still loads, with `sound` set to Off ([persistence](persistence.md)). |
 
-The eight colors (`lp_color_t`) are names only; their RGB values belong to the UI theme ([screens](../architecture/screens.md)).
+The eight colors (`lp_color_t`: blue, red, green, violet, amber, teal, pink, slate) are names only; their RGB values belong to the UI theme ([screens](../architecture/screens.md)). Each value keeps the enum index of the nearest color of the previous palette (indigo, crimson, emerald, violet, copper, ocean, rose, graphite), so a save that stores those indexes loads with similar colors under the same `LP_SAVE_VERSION`.
+
+A game of N players uses seats 1 to N, so it takes the first N default colors: the 2- and 3-player colors are a subset of the 4-player ones. Minimum color difference (CIEDE2000) between the defaults in play, normal / deuteranopia / protanopia vision (Machado 2009, full severity): 2 players 51 / 57 / 55, 3 players 32 / 20 / 17, 4 players 32 / 11 / 7; over the whole palette 14.8 / 5.1 / 5.1. Blue, red and pink have chroma 60 (lightness and hue kept), so they do not glare on the dark screen. Amber is a muted dark yellow, kept apart from red. Blue and violet, a close pair under deuteranopia, are never both defaults.
 
 ## Names
 

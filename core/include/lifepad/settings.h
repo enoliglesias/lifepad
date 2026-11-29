@@ -9,14 +9,14 @@
 
 /* Palette names; the UI theme owns their RGB values. */
 typedef enum {
-    LP_COLOR_INDIGO,
-    LP_COLOR_CRIMSON,
-    LP_COLOR_EMERALD,
+    LP_COLOR_BLUE,
+    LP_COLOR_RED,
+    LP_COLOR_GREEN,
     LP_COLOR_VIOLET,
-    LP_COLOR_COPPER,
-    LP_COLOR_OCEAN,
-    LP_COLOR_ROSE,
-    LP_COLOR_GRAPHITE,
+    LP_COLOR_AMBER,
+    LP_COLOR_TEAL,
+    LP_COLOR_PINK,
+    LP_COLOR_SLATE,
     LP_COLOR_COUNT
 } lp_color_t;
 

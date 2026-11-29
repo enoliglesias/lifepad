@@ -18,10 +18,10 @@ static void defaults_match_the_design(void)
 {
     lp_settings_t s;
     lp_settings_defaults(&s);
-    CHECK(s.seat_color[0] == LP_COLOR_INDIGO);
-    CHECK(s.seat_color[1] == LP_COLOR_CRIMSON);
-    CHECK(s.seat_color[2] == LP_COLOR_EMERALD);
-    CHECK(s.seat_color[3] == LP_COLOR_VIOLET);
+    CHECK(s.seat_color[0] == LP_COLOR_BLUE);
+    CHECK(s.seat_color[1] == LP_COLOR_AMBER);
+    CHECK(s.seat_color[2] == LP_COLOR_PINK);
+    CHECK(s.seat_color[3] == LP_COLOR_GREEN);
     CHECK(lp_settings_layout(&s, 2) == LP_LAYOUT_FACING);
     CHECK(lp_settings_layout(&s, 4) == LP_LAYOUT_FACING);
     CHECK(!lp_settings_rule(&s, LP_RULE_POISON));
@@ -40,30 +40,30 @@ static void picking_a_used_color_swaps_seats(void)
 {
     lp_settings_t s;
     lp_settings_defaults(&s);
-    CHECK(lp_settings_set_seat_color(&s, 0, LP_COLOR_EMERALD));
-    CHECK(s.seat_color[0] == LP_COLOR_EMERALD);
-    CHECK(s.seat_color[2] == LP_COLOR_INDIGO);
+    CHECK(lp_settings_set_seat_color(&s, 0, LP_COLOR_PINK));
+    CHECK(s.seat_color[0] == LP_COLOR_PINK);
+    CHECK(s.seat_color[2] == LP_COLOR_BLUE);
 }
 
 static void picking_a_free_color_changes_one_seat(void)
 {
     lp_settings_t s;
     lp_settings_defaults(&s);
-    CHECK(lp_settings_set_seat_color(&s, 1, LP_COLOR_OCEAN));
-    CHECK(s.seat_color[1] == LP_COLOR_OCEAN);
-    CHECK(s.seat_color[0] == LP_COLOR_INDIGO);
-    CHECK(s.seat_color[2] == LP_COLOR_EMERALD);
-    CHECK(s.seat_color[3] == LP_COLOR_VIOLET);
+    CHECK(lp_settings_set_seat_color(&s, 1, LP_COLOR_TEAL));
+    CHECK(s.seat_color[1] == LP_COLOR_TEAL);
+    CHECK(s.seat_color[0] == LP_COLOR_BLUE);
+    CHECK(s.seat_color[2] == LP_COLOR_PINK);
+    CHECK(s.seat_color[3] == LP_COLOR_GREEN);
 }
 
 static void invalid_seat_or_color_is_rejected(void)
 {
     lp_settings_t s;
     lp_settings_defaults(&s);
-    CHECK(!lp_settings_set_seat_color(&s, LP_MAX_PLAYERS, LP_COLOR_OCEAN));
+    CHECK(!lp_settings_set_seat_color(&s, LP_MAX_PLAYERS, LP_COLOR_TEAL));
     CHECK(!lp_settings_set_seat_color(&s, 0, LP_COLOR_COUNT));
-    CHECK(!lp_settings_set_seat_color(NULL, 0, LP_COLOR_OCEAN));
-    CHECK(s.seat_color[0] == LP_COLOR_INDIGO);
+    CHECK(!lp_settings_set_seat_color(NULL, 0, LP_COLOR_TEAL));
+    CHECK(s.seat_color[0] == LP_COLOR_BLUE);
 }
 
 static void layout_depends_on_player_count(void)
@@ -191,11 +191,11 @@ static void own_color_changes_nothing(void)
 {
     lp_settings_t s;
     lp_settings_defaults(&s);
-    CHECK(lp_settings_set_seat_color(&s, 1, LP_COLOR_CRIMSON));
-    CHECK(s.seat_color[0] == LP_COLOR_INDIGO);
-    CHECK(s.seat_color[1] == LP_COLOR_CRIMSON);
-    CHECK(s.seat_color[2] == LP_COLOR_EMERALD);
-    CHECK(s.seat_color[3] == LP_COLOR_VIOLET);
+    CHECK(lp_settings_set_seat_color(&s, 1, LP_COLOR_AMBER));
+    CHECK(s.seat_color[0] == LP_COLOR_BLUE);
+    CHECK(s.seat_color[1] == LP_COLOR_AMBER);
+    CHECK(s.seat_color[2] == LP_COLOR_PINK);
+    CHECK(s.seat_color[3] == LP_COLOR_GREEN);
 }
 
 static void seats_stay_unique_after_many_swaps(void)

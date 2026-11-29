@@ -375,14 +375,14 @@
     X(LP_TEXT_FAN_CONTENT,                                                                                           \
       "Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. (c) Wizards of the Coast LLC.", \
       "Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. (c) Wizards of the Coast LLC.") \
-    X(LP_TEXT_COLOR_INDIGO, "indigo", "añil")                                                                        \
-    X(LP_TEXT_COLOR_CRIMSON, "crimson", "carmesí")                                                                   \
-    X(LP_TEXT_COLOR_EMERALD, "emerald", "esmeralda")                                                                 \
+    X(LP_TEXT_COLOR_BLUE, "blue", "azul")                                                                            \
+    X(LP_TEXT_COLOR_RED, "red", "rojo")                                                                              \
+    X(LP_TEXT_COLOR_GREEN, "green", "verde")                                                                         \
     X(LP_TEXT_COLOR_VIOLET, "violet", "violeta")                                                                     \
-    X(LP_TEXT_COLOR_COPPER, "copper", "cobre")                                                                       \
-    X(LP_TEXT_COLOR_OCEAN, "ocean", "océano")                                                                        \
-    X(LP_TEXT_COLOR_ROSE, "rose", "rosa")                                                                            \
-    X(LP_TEXT_COLOR_GRAPHITE, "graphite", "grafito")                                                                 \
+    X(LP_TEXT_COLOR_AMBER, "amber", "ámbar")                                                                         \
+    X(LP_TEXT_COLOR_TEAL, "teal", "turquesa")                                                                        \
+    X(LP_TEXT_COLOR_PINK, "pink", "rosa")                                                                            \
+    X(LP_TEXT_COLOR_SLATE, "slate", "pizarra")                                                                       \
     /* Dice and coin */                                                                                              \
     X(LP_TEXT_DICE_TOTAL, "Total %u", "Total %u")                                                                    \
     X(LP_TEXT_DICE_N_ONE, "%u die", "%u dado")                                                                       \

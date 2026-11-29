@@ -4,25 +4,25 @@
 #include "ui_internal.h"
 
 static const uint32_t k_palette[LP_COLOR_COUNT] = {
-    [LP_COLOR_INDIGO] = 0x3d4fb0,
-    [LP_COLOR_CRIMSON] = 0xb23a48,
-    [LP_COLOR_EMERALD] = 0x1d7a5f,
-    [LP_COLOR_VIOLET] = 0x7b45a6,
-    [LP_COLOR_COPPER] = 0xa4531f,
-    [LP_COLOR_OCEAN] = 0x0f6e8c,
-    [LP_COLOR_ROSE] = 0xa83d78,
-    [LP_COLOR_GRAPHITE] = 0x4a5260,
+    [LP_COLOR_BLUE] = 0x5065cb,
+    [LP_COLOR_RED] = 0xc5483a,
+    [LP_COLOR_GREEN] = 0x15803d,
+    [LP_COLOR_VIOLET] = 0x7e22ce,
+    [LP_COLOR_AMBER] = 0xa16207,
+    [LP_COLOR_TEAL] = 0x0e7490,
+    [LP_COLOR_PINK] = 0xcd3f77,
+    [LP_COLOR_SLATE] = 0x475569,
 };
 
 static const lp_text_t k_palette_names[LP_COLOR_COUNT] = {
-    [LP_COLOR_INDIGO] = LP_TEXT_COLOR_INDIGO,
-    [LP_COLOR_CRIMSON] = LP_TEXT_COLOR_CRIMSON,
-    [LP_COLOR_EMERALD] = LP_TEXT_COLOR_EMERALD,
+    [LP_COLOR_BLUE] = LP_TEXT_COLOR_BLUE,
+    [LP_COLOR_RED] = LP_TEXT_COLOR_RED,
+    [LP_COLOR_GREEN] = LP_TEXT_COLOR_GREEN,
     [LP_COLOR_VIOLET] = LP_TEXT_COLOR_VIOLET,
-    [LP_COLOR_COPPER] = LP_TEXT_COLOR_COPPER,
-    [LP_COLOR_OCEAN] = LP_TEXT_COLOR_OCEAN,
-    [LP_COLOR_ROSE] = LP_TEXT_COLOR_ROSE,
-    [LP_COLOR_GRAPHITE] = LP_TEXT_COLOR_GRAPHITE,
+    [LP_COLOR_AMBER] = LP_TEXT_COLOR_AMBER,
+    [LP_COLOR_TEAL] = LP_TEXT_COLOR_TEAL,
+    [LP_COLOR_PINK] = LP_TEXT_COLOR_PINK,
+    [LP_COLOR_SLATE] = LP_TEXT_COLOR_SLATE,
 };
 
 /* Shared by every button of a kind; LVGL keeps pointers to them, so they live for the whole program. */

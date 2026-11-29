@@ -42,7 +42,9 @@ void lp_settings_defaults(lp_settings_t *settings)
         return;
     }
     *settings = (lp_settings_t){
-        .seat_color = {LP_COLOR_INDIGO, LP_COLOR_CRIMSON, LP_COLOR_EMERALD, LP_COLOR_VIOLET},
+        /* A game of N players uses the first N seats, so these are ordered for the 2- and 3-player games to keep
+         * the most distinct colors, also under red-green color blindness. */
+        .seat_color = {LP_COLOR_BLUE, LP_COLOR_AMBER, LP_COLOR_PINK, LP_COLOR_GREEN},
         .layout_two = LP_LAYOUT_FACING,
         .layout_multi = LP_LAYOUT_FACING,
         .rules = {

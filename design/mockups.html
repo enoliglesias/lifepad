@@ -456,7 +456,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <section>
   <h2>Logo</h2>
-  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The four-player table seen from above: the rounded square of the screen in four quarters, each seat&rsquo;s default color in that seat&rsquo;s quarter, the hub in the middle in the gold accent, and crossed signs: a &minus; top left and bottom right, a + in the other two. At 16 px a simpler copy on whole pixels: the quarters and the hub, without the signs. It is what Lifepad looks like in use. Our own drawing: nothing of Wizards of the Coast, whose symbols would make the device look like an official product, which the Fan Content Policy does not allow. The name is <b>Lifepad</b>, one word, in Montserrat ExtraBold. The logo shows on the boot screen, beside LIFEPAD on the main menu and on the About screen; off the screen, on the case, the Wi-Fi page and as the Bluetooth name. Never on the table: there the life totals come first. On LVGL it is an ARGB image drawn by <code>tools/gen_icons.py</code> at each size used.</p>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The four-player table seen from above: the rounded square of the screen in four quarters with the four default seat colors (blue and green on top, amber and pink below), the hub in the middle in the gold accent, and crossed signs: a &minus; top left and bottom right, a + in the other two. At 16 px a simpler copy on whole pixels: the quarters and the hub, without the signs. It is what Lifepad looks like in use. Our own drawing: nothing of Wizards of the Coast, whose symbols would make the device look like an official product, which the Fan Content Policy does not allow. The name is <b>Lifepad</b>, one word, in Montserrat ExtraBold. The logo shows on the boot screen, beside LIFEPAD on the main menu and on the About screen; off the screen, on the case, the Wi-Fi page and as the Bluetooth name. Never on the table: there the life totals come first. On LVGL it is an ARGB image drawn by <code>tools/gen_icons.py</code> at each size used.</p>
   <div class="row" id="logo-row"></div>
 </section>
 
@@ -519,10 +519,10 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <section class="doc">
   <h2>5. Colors</h2>
-  <p>A dark neutral base, one warm accent for selection and the active player, and eight player colors that all keep white text above 5:1 contrast. Gains and losses use their own green and red on black, never a player color.</p>
+  <p>A dark neutral base, one warm accent for selection and the active player, and eight player colors that all keep white text at 4.5:1 contrast or more. Gains and losses use their own green and red on black, never a player color.</p>
   <h3>Interface</h3>
   <div class="tokens" id="ui-tokens"></div>
-  <h3>Players (defaults: indigo, crimson, emerald, violet)</h3>
+  <h3>Players (defaults: blue, amber, pink, green)</h3>
   <div class="tokens" id="player-tokens"></div>
 </section>
 
@@ -532,8 +532,8 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 </section>
 
 <script>
-const C = { indigo: '#3d4fb0', crimson: '#b23a48', emerald: '#1d7a5f', violet: '#7b45a6', copper: '#a4531f', ocean: '#0f6e8c', rose: '#a83d78', graphite: '#4a5260' };
-const SEAT_COLORS = [C.indigo, C.crimson, C.emerald, C.violet];
+const C = { blue: '#5065cb', red: '#c5483a', green: '#15803d', violet: '#7e22ce', amber: '#a16207', teal: '#0e7490', pink: '#cd3f77', slate: '#475569' };
+const SEAT_COLORS = [C.blue, C.amber, C.pink, C.green];
 const ICON = {
   poison: '<svg class="ico" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1C8 1 3 7 3 10a5 5 0 0 0 10 0C13 7 8 1 8 1Z"/></svg>',
   crown: '<svg class="ico" viewBox="0 0 16 16"><path fill="currentColor" d="M2 5l3 3 3-5 3 5 3-3-1 8H3z"/></svg>',
@@ -1491,7 +1491,7 @@ function wire(root) {
 }
 
 /* ================= Dice and coin ================= */
-/* Each die type keeps one color from the seat palette, so the dice row reads at a glance. */
+/* Each die type keeps one fixed color of its own, apart from the seat palette, so the dice row reads at a glance. */
 const DIE_COLOR = { 4: '#b23a48', 6: '#0f6e8c', 8: '#1d7a5f', 10: '#7b45a6', 12: '#a4531f', 20: '#3d4fb0' };
 const pt = (x, y) => [x, y];
 /* Facets per die in a 100x100 box: the first is the front face, which carries the number. */
@@ -1624,7 +1624,7 @@ function wireToys(root) {
   ], dicePage2(20, [20]));
   fig('Dice · three d6', [
     'Several dice shrink to fit (104 px for two, 96, 84 and 70 for three to five; numbers use Bold 18 below 100 px) and the total shows in the corner. A shadow under each die grounds it on the stage.',
-    'Colors per type, from the seat palette: d4 crimson, d6 ocean, d8 emerald, d10 violet, d12 copper, d20 indigo.',
+    'One fixed color per type, apart from the seat palette: d4 crimson, d6 ocean, d8 emerald, d10 violet, d12 copper, d20 indigo.',
   ], dicePage2(6, [3, 6, 2]));
   fig('Dice · every type', [
     'The six shapes with their facets. The d4 and d6 are seen from above a corner; the others face the viewer, as most dice apps draw them: the d8 a tall triangle with slivers on the sides and below, the d10 a kite with shoulders and a dark band, the d12 a pentagon in a ten-sided outline, the d20 an upright triangle in a hexagon. The number sits on the front face, white over a dark copy 2 px lower so it reads on every color.',
@@ -1901,7 +1901,7 @@ figure('settings-row', 'Players', [
 ], playersScreen, true);
 {
   const tabs = playersScreen.querySelectorAll('.ptab'), sws = playersScreen.querySelectorAll('.swatch');
-  const chosen = ['indigo', 'crimson', 'emerald', 'violet'], names = ['ANA', 'LUIS', '', 'MARTA']; let cur = 0;
+  const chosen = ['blue', 'amber', 'pink', 'green'], names = ['ANA', 'LUIS', '', 'MARTA']; let cur = 0;
   const paint = () => {
     tabs.forEach((t, i) => { t.classList.toggle('sel', i === cur); t.style.background = C[chosen[i]]; t.textContent = names[i] || `P${i + 1}`; });
     sws.forEach(s => { s.classList.toggle('sel', s.dataset.c === chosen[cur]); s.classList.toggle('taken', chosen.includes(s.dataset.c) && s.dataset.c !== chosen[cur]); });
@@ -2070,17 +2070,17 @@ figure('battery-row', 'States', [
 </div></div>`);
 
 /* ================= Logo ================= */
-/* The four-player table from above: each seat's color in its quarter, dark gaps, a gold hub, and crossed signs: − top
+/* The four-player table from above: the four default seat colors (blue and green on top, amber and pink below), dark gaps, a gold hub, and crossed signs: − top
    left and bottom right, + in the other two. At 16 px, the copy on whole pixels without the signs. */
 function logo(s) {
   const k = ++logoId;
   if (s <= 16) {
-    const q = [[0, 0, '#b23a48'], [8, 0, '#1d7a5f'], [0, 8, '#3d4fb0'], [8, 8, '#7b45a6']];
+    const q = [[0, 0, '#5065cb'], [8, 0, '#15803d'], [0, 8, '#a16207'], [8, 8, '#cd3f77']];
     return `<svg viewBox="0 0 16 16" width="${s}" height="${s}" shape-rendering="crispEdges"><defs><clipPath id="lq${k}"><rect x="0" y="0" width="15" height="15" rx="3"/></clipPath></defs>
       <g clip-path="url(#lq${k})">${q.map(([x, y, c]) => `<rect x="${x}" y="${y}" width="7" height="7" fill="${c}"/>`).join('')}</g>
       <circle cx="7.5" cy="7.5" r="2.8" fill="#f0b94d" stroke="#0c0d10" stroke-width="1" shape-rendering="auto"/></svg>`;
   }
-  const quarters = [[4, 4, '#b23a48', false], [52, 4, '#1d7a5f', true], [4, 52, '#3d4fb0', true], [52, 52, '#7b45a6', false]];
+  const quarters = [[4, 4, '#5065cb', false], [52, 4, '#15803d', true], [4, 52, '#a16207', true], [52, 52, '#cd3f77', false]];
   const sign = (cx, cy, plus) => `<rect x="${cx - 9}" y="${cy - 3}" width="18" height="6" rx="3"/>` + (plus ? `<rect x="${cx - 3}" y="${cy - 9}" width="6" height="18" rx="3"/>` : '');
   return `<svg viewBox="0 0 100 100" width="${s}" height="${s}"><defs><clipPath id="lq${k}"><rect x="4" y="4" width="92" height="92" rx="22"/></clipPath></defs>
     <g clip-path="url(#lq${k})">${quarters.map(([x, y, c, plus]) => `<rect x="${x}" y="${y}" width="44" height="44" fill="${c}"/>`
@@ -2230,8 +2230,8 @@ const ES = new Map(Object.entries({
   'Other': 'Otro', 'Life': 'Vida', 'Shows': 'Aparece', 'Cancel': 'Cancelar', 'Add': 'Añadir', 'UPKEEP': 'MANTENIMIENTO',
   'END STEP': 'PASO FINAL', 'Skip': 'Saltar', 'Another turn after this one.': 'Otro turno después de este.', 'turn': 'turno',
   'Extra turn after this one': 'Turno extra después de este', 'Next game': 'Siguiente partida', 'Make winner': 'Hacer ganador',
-  'Name': 'Nombre', 'Color': 'Color', 'indigo': 'añil', 'crimson': 'carmesí', 'emerald': 'esmeralda', 'violet': 'violeta',
-  'copper': 'cobre', 'ocean': 'océano', 'rose': 'rosa', 'graphite': 'grafito', 'Edit': 'Editar', 'Saved names': 'Nombres guardados',
+  'Name': 'Nombre', 'Color': 'Color', 'blue': 'azul', 'red': 'rojo', 'green': 'verde', 'violet': 'violeta',
+  'amber': 'ámbar', 'teal': 'turquesa', 'pink': 'rosa', 'slate': 'pizarra', 'Edit': 'Editar', 'Saved names': 'Nombres guardados',
   '+ Add name': '+ Añadir nombre', 'Add name': 'Añadir nombre', 'Edit name': 'Editar nombre', 'Clear': 'Borrar', 'space': 'espacio',
   'Save': 'Guardar', 'Hold a half to change life by': 'Al mantener una mitad, la vida cambia de',
   'Turn counter on the hub': 'Contador de turnos en el centro', 'Off: the hub shows a menu icon': 'Apagado: el centro muestra un icono de menú',
