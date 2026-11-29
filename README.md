@@ -4,7 +4,7 @@ A life counter for Magic: The Gathering (Commander, Standard, ...) that lies in 
 
 ![A four-player Commander game on Lifepad](web/img/shots/c4-en.webp)
 
-**Project page:** <https://enoliglesias.github.io/lifepad/>. It has a live demo, the full guide, every screen and a button that installs the firmware from the browser.
+**Project page:** <https://lifepad.enoliglesias.dev/>. It has a live demo, the full guide, every screen and a button that installs the firmware from the browser.
 
 ## Features
 
@@ -34,7 +34,7 @@ You need a **Waveshare ESP32-S3-Touch-LCD-4, revision 4.0** ([product page](http
 
 Install the firmware in one of three ways:
 
-1. **From the browser.** Open the [project page](https://enoliglesias.github.io/lifepad/#install) in Chrome or Edge on a desktop computer, connect the board and press Install.
+1. **From the browser.** Open the [project page](https://lifepad.enoliglesias.dev/#install) in Chrome or Edge on a desktop computer, connect the board and press Install.
 2. **With esptool.** Download `lifepad-esp32s3.bin` from the [latest release](https://github.com/enoliglesias/lifepad/releases/latest) and write it at address 0. The saved games are kept near the end of the flash, which the image does not reach, so an update keeps them.
 
    ```sh

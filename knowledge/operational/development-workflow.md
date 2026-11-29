@@ -42,6 +42,7 @@ After changing `sdkconfig.defaults`, delete `firmware/sdkconfig` (or run `idf.py
 ## Releases and the project page
 - A release is a tag `vX.Y.Z` pushed after `UI_VERSION` (`core/src/ui_internal.h`, shown on About) is set to the same number: `release.yml` builds the firmware and publishes `lifepad-esp32s3.bin` on a GitHub release.
 - The project page publishes from `main` through `pages.yml` once the repository's Pages source is "GitHub Actions". To preview it, run `python scripts/build_site.py` (after `idf.py build` for a working install button) and `python -m http.server -d build/site`.
+- The page is served at `https://lifepad.enoliglesias.dev/`: the custom domain is set in the repository's Pages settings (deployments through Actions need no `CNAME` file), and the DNS holds a `CNAME` from `lifepad` to `enoliglesias.github.io`, not proxied, so that GitHub can issue the HTTPS certificate. The old `enoliglesias.github.io/lifepad/` address redirects to it.
 - The page's screenshots (`web/img/shots/<scene>-<en|es>.webp`) are simulator captures at 480x480. Retake them when a screen they show changes.
 
 ## Regenerating fonts and icons
