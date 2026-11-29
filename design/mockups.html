@@ -2475,6 +2475,30 @@ function setScreenLang(lang) {
 }
 document.querySelectorAll('#lang button').forEach(b => b.addEventListener('click', () => setScreenLang(b.dataset.lang)));
 try { if (localStorage.getItem('lifepad-screen-lang') === 'es') setScreenLang('es'); } catch (e) { /* stays in English */ }
+
+/* ?demo=2, 3 or 4 (with &lang=es for Spanish): only one live table, scaled to the window, for the project's web
+ * page to embed. The language is not remembered, so it never changes what this guide opens in. */
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('demo')) return;
+  const n = q.get('demo');
+  const o = n === '2' ? { layout: 'face2', start: 20, active: 0, turn: 1 }
+    : n === '3' ? { layout: 'around3', commander: true, active: 0, turn: 1 }
+    : { layout: 'around4', commander: true, active: 0, turn: 1 };
+  const screen = document.createElement('div');
+  screen.className = 'screen demo';
+  screen.append(makeTable(o));
+  [...document.body.children].forEach(c => { if (c.tagName !== 'SCRIPT') c.style.display = 'none'; });
+  document.head.insertAdjacentHTML('beforeend', '<style>html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); } body { display: grid; place-items: center; } .screen.demo { flex: none; box-shadow: none; } .screen .overflow { outline: none; }</style>');
+  document.body.append(screen);
+  const fitScreen = () => { screen.style.transform = `scale(${Math.min(innerWidth, innerHeight) / 480})`; };
+  addEventListener('resize', fitScreen);
+  fitScreen();
+  if (q.get('lang') === 'es') {
+    screenLang = 'es';
+    translateScreens();
+  }
+})();
 </script>
 </body>
 </html>
