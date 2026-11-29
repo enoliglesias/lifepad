@@ -2489,9 +2489,10 @@ try { if (localStorage.getItem('lifepad-screen-lang') === 'es') setScreenLang('e
   screen.className = 'screen demo';
   screen.append(makeTable(o));
   [...document.body.children].forEach(c => { if (c.tagName !== 'SCRIPT') c.style.display = 'none'; });
-  document.head.insertAdjacentHTML('beforeend', '<style>html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); } body { display: grid; place-items: center; } .screen.demo { flex: none; box-shadow: none; } .screen .overflow { outline: none; }</style>');
+  document.head.insertAdjacentHTML('beforeend', '<style>html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); } .screen.demo { position: absolute; left: 50%; top: 50%; flex: none; box-shadow: none; } .screen .overflow { outline: none; }</style>');
   document.body.append(screen);
-  const fitScreen = () => { screen.style.transform = `scale(${Math.min(innerWidth, innerHeight) / 480})`; };
+  // Centered from its middle: grid centering puts a 480 px screen at the corner of a smaller frame (phones).
+  const fitScreen = () => { screen.style.transform = `translate(-50%, -50%) scale(${Math.min(innerWidth, innerHeight) / 480})`; };
   addEventListener('resize', fitScreen);
   fitScreen();
   if (q.get('lang') === 'es') {
