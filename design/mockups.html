@@ -1664,7 +1664,7 @@ function wireToys(root) {
   page.querySelector('.page').insertAdjacentHTML('beforeend', `<div class="dots">${pages.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>`);
   figure('menu-row', 'Go to any page', [
     'The <b>&#9638;</b> button at the right of the status line, beside the battery, opens this sheet on any page of the menu. A tap on a tile closes it and shows that page at once, with no scroll through the pages between; the current page has the accent outline. Close, or a tap outside, keeps the page.',
-    'The button is 40x36 px drawn, 60x56 to the touch. On the board it stays still while the pages scroll, like the logo and the battery (in this sketch they scroll with each page). Swiping and the hints still work as before.',
+    'The button is 40x36 px drawn, 80x76 to the touch (up to the screen&rsquo;s top edge). On the board it stays still while the pages scroll, like the logo and the battery (in this sketch they scroll with each page). Swiping and the hints still work as before.',
     'The menu keeps its page when you leave it: back from a sub-screen, a tool or a game, it shows the page you left. After a restart it opens on Play.',
   ], page);
 }

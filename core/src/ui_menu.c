@@ -155,8 +155,9 @@ static void build_goto(void)
     lv_obj_t *button = lpui_button(s_screen, UI_BTN_SECONDARY, 40, 36, on_goto_open, NULL);
     lv_obj_set_style_radius(button, 12, 0);
     lv_obj_align(button, LV_ALIGN_TOP_RIGHT, -32, 20);
-    /* 60x56 to the touch; only the battery, which takes no touches, is near. */
-    lv_obj_set_ext_click_area(button, 10);
+    /* 80x76 to the touch, up to the screen's top edge: a small target in a corner is easy to miss. Only the
+     * battery, which takes no touches, is near. */
+    lv_obj_set_ext_click_area(button, 20);
     lv_obj_center(lpui_image(button, &lp_icon_pages_22, UI_TEXT_2));
 
     /* An overlay of the menu screen: the scrim closes it, the sheet only stops taps from reaching the scrim. */
