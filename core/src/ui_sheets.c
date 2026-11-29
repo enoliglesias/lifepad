@@ -861,6 +861,7 @@ void lpui_sheets_end_game(uint8_t winner)
     if (lp_stats_end(lpui_state.stats, lpui_state.game, lpui_state.settings, winner)) {
         lp_match_record_win(lpui_state.match, winner);
         lpui_records_game_ended();
+        lpui_card_game_ended();
     }
     lpui_table_clear_reminders();
     lpui_table_reset_tallies();
@@ -886,6 +887,7 @@ static void make_winner(uint8_t seat)
         return;
     }
     lpui_records_winner_fixed(match_was_decided);
+    lpui_card_game_ended();
     lpui_table_refresh();
     lpui_sheet_open_summary();
 }

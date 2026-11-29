@@ -2,6 +2,7 @@
 
 #define PAGE_COUNT 6
 #define PAGE_W 400
+#define SETTINGS_PAIR_GAP 8
 /* The Go to sheet: one tile per page, three per row, under a header with Close; its size follows the page count. */
 #define GOTO_COLS 3
 #define GOTO_ROWS ((PAGE_COUNT + GOTO_COLS - 1) / GOTO_COLS)
@@ -82,7 +83,7 @@ static layout_choice_t s_layout_ctx[2][LP_LAYOUT_COUNT] = {
     {{4, LP_LAYOUT_FACING}, {4, LP_LAYOUT_SAME_SIDE}},
 };
 static lpui_settings_screen_t s_settings_ctx[UI_SETTINGS_COUNT] = {
-    UI_SETTINGS_PLAYERS, UI_SETTINGS_TABLE, UI_SETTINGS_RULES, UI_SETTINGS_DISPLAY, UI_SETTINGS_ABOUT,
+    UI_SETTINGS_PLAYERS, UI_SETTINGS_TABLE, UI_SETTINGS_RULES, UI_SETTINGS_DISPLAY, UI_SETTINGS_ABOUT, UI_SETTINGS_CARD,
 };
 
 static lp_format_t s_choice_format = LP_FORMAT_COMMANDER;
@@ -481,12 +482,12 @@ static void on_settings_row(lv_event_t *e)
     lpui_show_settings(*(const lpui_settings_screen_t *)lv_event_get_user_data(e));
 }
 
-/* A row of the Settings page: `sub` is a fixed text, or UI_NO_TEXT for one lpui_menu_refresh fills. */
-static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_screen_t *ctx, lp_text_t title,
-                                  lp_text_t sub)
+/* A row of the Settings page, `w` wide at x: `sub` is a fixed text, or UI_NO_TEXT for one filled later. */
+static lv_obj_t *add_settings_row_at(lv_obj_t *page, int32_t x, int32_t y, int32_t w, lpui_settings_screen_t *ctx,
+                                     lp_text_t title, lp_text_t sub)
 {
-    lv_obj_t *row = lpui_button(page, UI_BTN_ROW, PAGE_W, 60, on_settings_row, ctx);
-    lv_obj_set_pos(row, 40, y);
+    lv_obj_t *row = lpui_button(page, UI_BTN_ROW, w, 60, on_settings_row, ctx);
+    lv_obj_set_pos(row, x, y);
     lv_obj_t *name = lpui_label_text(row, &lp_font_bold_16, UI_TEXT, title);
     lv_obj_set_pos(name, 16, 10);
     lv_obj_t *detail = sub != UI_NO_TEXT ? lpui_label_text(row, &lp_font_caption_12, UI_TEXT_2, sub)
@@ -495,6 +496,12 @@ static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_scree
     lv_obj_t *chevron = lpui_label(row, &lv_font_montserrat_16, UI_TEXT_2, LV_SYMBOL_RIGHT);
     lv_obj_align(chevron, LV_ALIGN_RIGHT_MID, -16, 0);
     return detail;
+}
+
+static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_screen_t *ctx, lp_text_t title,
+                                  lp_text_t sub)
+{
+    return add_settings_row_at(page, 40, y, PAGE_W, ctx, title, sub);
 }
 
 static void build_settings(lv_obj_t *page)
@@ -513,7 +520,12 @@ static void build_settings(lv_obj_t *page)
     s_table_sub = add_settings_row(page, 182, &s_settings_ctx[UI_SETTINGS_TABLE], LP_TEXT_TABLE, UI_NO_TEXT);
     add_settings_row(page, 250, &s_settings_ctx[UI_SETTINGS_RULES], LP_TEXT_GAME_RULES, LP_TEXT_GAME_RULES_SUB);
     s_display_sub = add_settings_row(page, 318, &s_settings_ctx[UI_SETTINGS_DISPLAY], LP_TEXT_DISPLAY, UI_NO_TEXT);
-    add_settings_row(page, 386, &s_settings_ctx[UI_SETTINGS_ABOUT], LP_TEXT_ABOUT, LP_TEXT_ABOUT_SUB);
+    /* Two half rows on the last line: a sixth full row would not fit above the page hint. */
+    const int32_t half = (PAGE_W - SETTINGS_PAIR_GAP) / 2;
+    lpui_card_set_status_label(add_settings_row_at(page, 40, 386, half, &s_settings_ctx[UI_SETTINGS_CARD],
+                                                   LP_TEXT_MICROSD_CARD, UI_NO_TEXT));
+    add_settings_row_at(page, 40 + half + SETTINGS_PAIR_GAP, 386, half, &s_settings_ctx[UI_SETTINGS_ABOUT],
+                        LP_TEXT_ABOUT, LP_TEXT_ABOUT_SUB);
 }
 
 /* ---------- Public ---------- */

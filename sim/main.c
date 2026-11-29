@@ -8,9 +8,14 @@
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
+#include <direct.h>
 #include <windows.h>
+#else
+#include <sys/stat.h>
 #endif
+#include <errno.h>
 
+#include "lifepad/archive.h"
 #include "lifepad/ui.h"
 #include "lvgl.h"
 
@@ -20,6 +25,12 @@
 #define SAVE_TEMP "lifepad.sav.tmp"
 #define RECORDS_FILE "lifepad_records.sav"
 #define RECORDS_TEMP "lifepad_records.sav.tmp"
+/* A folder `sdcard` in the working directory stands for the board's microSD card, with the board's file names in
+ * it. Create it to try the game archive and the settings backup; without it the simulator has no card. */
+#define CARD_DIR "sdcard/lifepad"
+#define ARCHIVE_FILE CARD_DIR "/GAMES.CSV"
+#define BACKUP_FILE CARD_DIR "/SETTINGS.TXT"
+#define BACKUP_TEMP CARD_DIR "/SETTINGS.NEW"
 
 static lv_obj_t *s_backlight;
 
@@ -92,6 +103,54 @@ static bool load_records(lp_records_save_t *save)
 static bool save_records(const lp_records_save_t *save)
 {
     return write_blob(RECORDS_FILE, RECORDS_TEMP, save, sizeof *save);
+}
+
+/* Whether the card folder is there, creating its `lifepad` folder as the board does. */
+static bool card_present(void)
+{
+#ifdef _WIN32
+    const int made = _mkdir(CARD_DIR);
+#else
+    const int made = mkdir(CARD_DIR, 0775);
+#endif
+    return made == 0 || errno == EEXIST;
+}
+
+static bool archive_game(const char *line)
+{
+    SDL_RWops *file = SDL_RWFromFile(ARCHIVE_FILE, "ab");
+    if (file == NULL) {
+        SDL_Log("Could not open %s: %s", ARCHIVE_FILE, SDL_GetError());
+        return false;
+    }
+    const char *header = lp_archive_header();
+    bool ok = SDL_RWsize(file) > 0 || SDL_RWwrite(file, header, strlen(header), 1) == 1;
+    ok = ok && SDL_RWwrite(file, line, strlen(line), 1) == 1;
+    ok = SDL_RWclose(file) == 0 && ok;
+    if (!ok) {
+        SDL_Log("Could not write %s", ARCHIVE_FILE);
+    }
+    return ok;
+}
+
+static bool load_backup(char *text, size_t size)
+{
+    SDL_RWops *file = SDL_RWFromFile(BACKUP_FILE, "rb");
+    if (file == NULL || size == 0) {
+        if (file != NULL) {
+            SDL_RWclose(file);
+        }
+        return false;
+    }
+    const size_t read = SDL_RWread(file, text, 1, size - 1);
+    SDL_RWclose(file);
+    text[read] = '\0';
+    return read > 0;
+}
+
+static bool save_backup(const char *text)
+{
+    return write_blob(BACKUP_FILE, BACKUP_TEMP, text, strlen(text));
 }
 
 /* Days from 1970-01-01 to a date of the proleptic Gregorian calendar (Howard Hinnant's days_from_civil). */
@@ -182,7 +241,7 @@ int main(void)
 
     static lp_game_t game;
     static lp_settings_t settings;
-    static const lp_ui_platform_t platform = {
+    static lp_ui_platform_t platform = {
         .set_backlight = set_backlight,
         .load = load_state,
         .save = save_state,
@@ -192,6 +251,11 @@ int main(void)
         .read_time = read_time,
         .play_sound = play_sound,
     };
+    if (card_present()) {
+        platform.archive_game = archive_game;
+        platform.load_backup = load_backup;
+        platform.save_backup = save_backup;
+    }
     lp_settings_defaults(&settings);
     if (!lp_ui_create(&game, &settings, &platform, (uint32_t)time(NULL) ^ SDL_GetTicks())) {
         SDL_Log("Could not build the UI");

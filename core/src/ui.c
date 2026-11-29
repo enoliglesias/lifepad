@@ -96,17 +96,38 @@ void lpui_after_change(void)
     lpui_sheets_check_decided();
 }
 
-void lpui_set_language(lp_language_t language)
+uint32_t lpui_local_time(void)
 {
-    if (language == lpui_state.settings->language || !lp_settings_set_language(lpui_state.settings, language)) {
-        return;
+    const lp_ui_platform_t *platform = lpui_state.platform;
+    uint32_t seconds = 0;
+    if (platform == NULL || platform->read_time == NULL || !platform->read_time(&seconds)) {
+        return 0;
     }
+    return seconds;
+}
+
+static void retext_all(void)
+{
     lpui_retext_labels();
     /* What the labels cannot follow on their own: texts built from numbers or names, and the keyboard's keys. The
      * menu's refresh includes the records page. */
     lpui_menu_retext();
     lpui_tools_retext();
     lpui_settings_retext();
+}
+
+void lpui_set_language(lp_language_t language)
+{
+    if (language == lpui_state.settings->language || !lp_settings_set_language(lpui_state.settings, language)) {
+        return;
+    }
+    retext_all();
+}
+
+void lpui_apply_settings(void)
+{
+    retext_all();
+    lpui_apply_brightness();
 }
 
 void lpui_show_menu(void)
@@ -229,14 +250,16 @@ static void on_save_check(lv_timer_t *timer)
     (void)timer;
     save_game_check();
     lpui_records_save_check();
+    lpui_card_save_check();
 }
 
-/* Restores the stored state, if any. Unpacks into copies first so a rejected blob changes nothing. */
-static void load_saved_state(void)
+/* Restores the stored state, if any, and returns whether it did. Unpacks into copies first so a rejected blob
+ * changes nothing. */
+static bool load_saved_state(void)
 {
     const lp_ui_platform_t *platform = lpui_state.platform;
     if (platform == NULL || platform->load == NULL || !platform->load(&s_saved)) {
-        return;
+        return false;
     }
     static lp_settings_t s_settings;
     static lp_game_t s_game;
@@ -247,7 +270,7 @@ static void load_saved_state(void)
     bool in_game;
     if (!lp_save_unpack(&s_saved, &s_settings, &s_game, &s_loaded_stats, &s_loaded_history, &match, &format,
                         &in_game)) {
-        return;
+        return false;
     }
     *lpui_state.settings = s_settings;
     *lpui_state.game = s_game;
@@ -261,6 +284,7 @@ static void load_saved_state(void)
     lp_save_pack(&s_saved, lpui_state.settings, lpui_state.game, lpui_state.stats, lpui_state.history,
                  lpui_state.match, lpui_state.format, lpui_state.in_game);
     s_saved_at = lv_tick_get();
+    return true;
 }
 
 /* Shows the logo and the name, drawn at once, while the other screens are built. Returns when it showed. */
@@ -284,10 +308,17 @@ static uint32_t show_boot(void)
     return lv_tick_get();
 }
 
+/* The menu, and over it the card's offer to restore the settings when it applies. */
+static void show_first_screen(void)
+{
+    lpui_show_menu();
+    lpui_card_offer_show();
+}
+
 static void on_boot_done(lv_timer_t *timer)
 {
     (void)timer;
-    lpui_show_menu();
+    show_first_screen();
 }
 
 /* Shows the menu once the boot screen has had BOOT_MIN_MS. */
@@ -296,7 +327,7 @@ static void end_boot(uint32_t shown_at)
     const uint32_t elapsed = lv_tick_elaps(shown_at);
     lv_timer_t *timer = elapsed < BOOT_MIN_MS ? lv_timer_create(on_boot_done, BOOT_MIN_MS - elapsed, NULL) : NULL;
     if (timer == NULL) {
-        lpui_show_menu();
+        show_first_screen();
         return;
     }
     lv_timer_set_repeat_count(timer, 1);
@@ -319,11 +350,12 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
         .format = LP_FORMAT_COMMANDER,
         .in_game = false,
     };
-    load_saved_state();
+    const bool loaded = load_saved_state();
     /* Settings may come from the host's own storage; out-of-range values would index past the UI's tables. */
     if (!lp_settings_is_valid(settings)) {
         lp_settings_defaults(settings);
     }
+    lpui_card_load(loaded);
     lp_rng_seed(&lpui_state.rng, seed);
 
     /* Holding a life zone starts repeating after half a second, as the user guide says. */
@@ -342,6 +374,7 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
     lpui_settings_create();
     lpui_records_create();
     lpui_sheets_create();
+    lpui_card_offer_create();
     lpui_battery_start();
 
     s_sleep_overlay = lpui_box(lv_layer_sys(), LP_SCREEN_W, LP_SCREEN_H);
@@ -349,7 +382,7 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
     lv_obj_add_flag(s_sleep_overlay, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(s_sleep_overlay, on_wake, LV_EVENT_CLICKED, NULL);
     lv_timer_create(on_idle_check, IDLE_CHECK_MS, NULL);
-    if (platform != NULL && (platform->save != NULL || platform->save_records != NULL)) {
+    if (platform != NULL && (platform->save != NULL || platform->save_records != NULL || platform->save_backup != NULL)) {
         lv_timer_create(on_save_check, SAVE_CHECK_MS, NULL);
     }
 

@@ -69,6 +69,7 @@ typedef enum {
     UI_SETTINGS_RULES,
     UI_SETTINGS_DISPLAY,
     UI_SETTINGS_ABOUT,
+    UI_SETTINGS_CARD,
     UI_SETTINGS_NAMES,    /* saved names, opened from Players */
     UI_SETTINGS_KEYBOARD, /* name keyboard, opened from the saved names */
     UI_SETTINGS_COUNT
@@ -155,6 +156,11 @@ void lpui_resume_game(void);
 void lpui_open_tool(lpui_tool_t tool);
 void lpui_show_settings(lpui_settings_screen_t screen);
 void lpui_apply_brightness(void);
+/* After the settings were replaced as a whole: every text in their language, the brightness. The menu and the
+ * table read the rest when they show. */
+void lpui_apply_settings(void);
+/* The local wall-clock time from the host (platform->read_time), or 0 when it has none. */
+uint32_t lpui_local_time(void);
 bool lpui_is_sleeping(void);
 /* Asks the host for `sound` when lp_sound_plays allows it at the Sound setting, the hook is set and the screen
  * is awake. */
@@ -270,6 +276,22 @@ void lpui_records_game_ended(void);
 void lpui_records_winner_fixed(bool match_was_decided);
 /* From the save timer: stores the records when they changed since the last successful save. */
 void lpui_records_save_check(void);
+
+/* lpui_card.c: the microSD card. */
+/* Reads the settings backup once; `settings_loaded` tells whether the game save loaded, for the offer at boot. */
+void lpui_card_load(bool settings_loaded);
+/* From the save timer: hands the settings' text to the host when it changed. */
+void lpui_card_save_check(void);
+/* Appends the game that just ended, or whose winner was fixed, to the archive. */
+void lpui_card_game_ended(void);
+/* Builds the microSD card sub-screen on `screen`; refresh it before showing it. */
+void lpui_card_build(lv_obj_t *screen, lv_event_cb_t on_back);
+void lpui_card_refresh(void);
+/* The Settings page's subtitle for the card row, kept up to date by the card. */
+void lpui_card_set_status_label(lv_obj_t *label);
+/* The restore offer at boot: build it, then show it once the menu shows (only when it applies). */
+void lpui_card_offer_create(void);
+void lpui_card_offer_show(void);
 
 /* lpui_battery.c: indicators only, refreshed together from one reading. Build them first, then call
  * lpui_battery_start. */

@@ -71,7 +71,11 @@ void app_main(void)
         ESP_LOGE(TAG, "Storage did not start (%s); nothing will be saved", esp_err_to_name(err));
     }
     /* Optional too, and after the panel: the card shares its init lines. lp_sdcard_mount logs why a card is not used. */
-    lp_sdcard_mount();
+    if (lp_sdcard_mount(board.panel) == ESP_OK) {
+        platform.archive_game = lp_sdcard_archive;
+        platform.load_backup = lp_sdcard_load_backup;
+        platform.save_backup = lp_sdcard_save_backup;
+    }
     lp_settings_defaults(&settings);
     const uint32_t seed = hardware_seed();
 

@@ -24,6 +24,7 @@ Built with C and [LVGL](https://lvgl.io/). The UI is developed on a PC with a de
 - Layouts facing each other around the table or all on the same side.
 - Dice (d4 to d20, up to five at once) and a coin.
 - Player colors, hold step, brightness, dim and sleep settings.
+- With a microSD card: a CSV archive of every finished game, and a text copy of the settings and saved names that survives firmware updates (Settings → microSD card → Restore).
 - Optional sound on the board's buzzer: Off (the default), Alerts (reminders, players out, a fanfare for the winner) or All (also End turn, First player, holds, dice and coin).
 - The game and the settings are saved a few seconds after each change, so a game survives a power loss, and the records apart from them (the simulator keeps them in `lifepad.sav` and `lifepad_records.sav` in its working directory).
 
@@ -33,7 +34,7 @@ Built with C and [LVGL](https://lvgl.io/). The UI is developed on a PC with a de
 
 - `core/`: hardware-independent game logic and LVGL screens, plus unit tests. `core/assets/` holds generated fonts, icons and the dice and coin images.
 - `sim/`: desktop simulator (SDL2 window, mouse acts as touch).
-- `firmware/`: ESP-IDF project for the board (Rev 4.0): display, touch, backlight and the LVGL port; saving, the clock and the battery are still to come. See [firmware/README.md](firmware/README.md).
+- `firmware/`: ESP-IDF project for the board (Rev 4.0): display, touch, backlight, buzzer, saving in NVS, the microSD card and the LVGL port; the clock and the battery are still to come. See [firmware/README.md](firmware/README.md).
 - `tools/`: Python scripts that regenerate `core/assets/`.
 - `design/`: screen sketches and user guide.
 

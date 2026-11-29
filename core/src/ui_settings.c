@@ -740,6 +740,9 @@ void lpui_settings_refresh(lpui_settings_screen_t screen)
     case UI_SETTINGS_KEYBOARD:
         open_keyboard();
         break;
+    case UI_SETTINGS_CARD:
+        lpui_card_refresh();
+        break;
     case UI_SETTINGS_TABLE:
         for (uint8_t i = 0; i < LP_HOLD_STEP_OPTION_COUNT; i++) {
             lv_obj_set_state(s_hold_options[i], LV_STATE_CHECKED, lp_settings_hold_step_option(i) == s->hold_step);
@@ -775,6 +778,7 @@ void lpui_settings_retext(void)
     refresh_players();
     refresh_names();
     refresh_keyboard();
+    lpui_card_refresh();
 }
 
 lv_obj_t *lpui_settings_screen(lpui_settings_screen_t screen)
@@ -795,6 +799,7 @@ void lpui_settings_create(void)
     build_rules(s_screens[UI_SETTINGS_RULES]);
     build_display(s_screens[UI_SETTINGS_DISPLAY]);
     build_about(s_screens[UI_SETTINGS_ABOUT]);
+    lpui_card_build(s_screens[UI_SETTINGS_CARD], on_back);
     build_names(s_screens[UI_SETTINGS_NAMES]);
     build_keyboard(s_screens[UI_SETTINGS_KEYBOARD]);
     lv_label_set_text_fmt(s_version, lpui_text(LP_TEXT_VERSION), UI_VERSION);

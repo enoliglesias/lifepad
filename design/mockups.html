@@ -172,6 +172,9 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .rows { display: flex; flex-direction: column; gap: 8px; }
 .rowi { min-height: 60px; border-radius: 14px; background: var(--surface); display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 16px; font-weight: 700; cursor: pointer; }
 .rowi.compact { min-height: 58px; }
+/* Two rows side by side, for the last line of the Settings page. */
+.rowpair { display: flex; gap: 8px; } .rowpair .rowi { flex: 1; min-width: 0; padding: 0 12px 0 16px; }
+.card-note { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--text-2); }
 .rowi .sub { font-size: 12px; font-weight: 600; color: var(--text-2); display: block; }
 .rowi .grow { flex: 1; }
 .rowi.lang-row .seg { width: 220px; }
@@ -425,6 +428,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Time turns</td><td>On by default: a gold clock under the turn number on the hub (switch it off in Settings &rarr; Table &rarr; <b>Turn timer</b>). It restarts at every End turn, First player, restart, rematch or new game (taking an End turn back gives the turn its time back), and counts while the table is shown and the screen is awake.</td></tr>
     <tr><td>Name the players</td><td>Settings &rarr; <b>Players</b> &rarr; pick a seat &rarr; <b>Name</b>. Choose one of up to 8 saved names (your playgroup) or keep "Player N". Add or change a saved name with the on-screen keyboard (up to 8 letters). Names replace "Player N" on the panels and in the sheets.</td></tr>
     <tr><td>Turn it off</td><td>Just switch it off. The game and the settings are saved a few seconds after every change, so after power returns <b>Resume game</b> is still on the Play page. The turn timer, the summary statistics and the history (so Undo still works) are kept too (the times to within about 30 s).</td></tr>
+    <tr><td>Keep every game on a card</td><td>Put a microSD card (FAT16 or FAT32) in the slot before switching on. Every finished game adds a line to <code>lifepad/GAMES.CSV</code>, which opens in a spreadsheet: format, players, winner, length and how each player went out. The settings and saved names are copied to <code>lifepad/SETTINGS.TXT</code> after each change. If an update resets them, the board offers to restore them when it starts; Settings &rarr; <b>microSD card</b> &rarr; <b>Restore settings</b> does it too (two taps).</td></tr>
     <tr><td>Track poison</td><td>Off by default. Settings &rarr; Game rules &rarr; <b>Poison counters</b> adds a poison chip to each panel and a Poison row to the counters sheet.</td></tr>
     <tr><td>Leave the game</td><td>Game menu &rarr; <b>Main menu</b>. One tap is enough because the game is kept: the Play page shows <b>Resume game</b> until you start a new one.</td></tr>
     <tr><td>See how the game is going</td><td>Game menu &rarr; <b>Summary</b>: game time, rounds, and per player the turns played, time spent in their turns (with the average), life lost and gained, commander damage dealt, and who is out since which round. The player with the longest single turn shows their time in gold. Tap a player for the detail: longest turn, lowest life, commander damage dealt and taken, time as Monarch and how they went out.</td></tr>
@@ -450,7 +454,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <section>
   <h2>Playgroup records</h2>
-  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">A small league for the players with a saved name. A game counts only when it ends with a winner; Restart and games left unfinished never count. Seats still called &ldquo;Player N&rdquo; are left out (the game still counts for the named players in it). Records follow the name&rsquo;s text, not its slot: renaming a slot starts a new record. A best of three counts once, as one match won by the match winner; its single games do not count. Saved apart from the game, so a new save format never loses them: running totals per name, plus the records as they were before the last game so it can be deleted (about 3 KB); keeping every game in full waits for a microSD card (idea 29). Dates show when the board&rsquo;s clock is set (its PCF85063 real-time clock, with a rechargeable backup cell), otherwise games are numbered.</p>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">A small league for the players with a saved name. A game counts only when it ends with a winner; Restart and games left unfinished never count. Seats still called &ldquo;Player N&rdquo; are left out (the game still counts for the named players in it). Records follow the name&rsquo;s text, not its slot: renaming a slot starts a new record. A best of three counts once, as one match won by the match winner; its single games do not count. Saved apart from the game, so a new save format never loses them: running totals per name, plus the records as they were before the last game so it can be deleted (about 3 KB); every game in full goes to the microSD card's archive (see microSD card). Dates show when the board&rsquo;s clock is set (its PCF85063 real-time clock, with a rechargeable backup cell), otherwise games are numbered.</p>
   <div class="row" id="records-row"></div>
 </section>
 
@@ -515,6 +519,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 <section>
   <h2>4. Settings sub-screens</h2>
   <div class="row" id="settings-row"></div>
+</section>
+
+<section>
+  <h2>microSD card</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">With a FAT16 or FAT32 card in the slot when the board starts, every finished game is added to <code>lifepad/GAMES.CSV</code> (one line per game, separated by semicolons so a spreadsheet opens it as it is) and the settings and saved names are copied to <code>lifepad/SETTINGS.TXT</code> after each change. That copy is plain text that later firmware still reads, so an update that resets the settings can bring them back. Without a card everything works as before. The BOOT key saves a screenshot to the card (a development tool, not shown on screen).</p>
+  <div class="row" id="card-row"></div>
 </section>
 
 <section class="doc">
@@ -1467,7 +1477,10 @@ const pages = [
       <div class="rowi"><span class="grow">Table<span class="sub">Hold step 5, turn counter on, timer off</span></span><span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">Game rules<span class="sub">Poison, commander damage, Monarch</span></span><span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">Display<span class="sub">Brightness 70 %, sleep after 15 min</span></span><span class="chev">&rsaquo;</span></div>
-      <div class="rowi"><span class="grow">About<span class="sub">Version, license, credits</span></span><span class="chev">&rsaquo;</span></div>
+      <div class="rowpair">
+        <div class="rowi"><span class="grow">microSD card<span class="sub">Backup up to date</span></span><span class="chev">&rsaquo;</span></div>
+        <div class="rowi"><span class="grow">About<span class="sub">Version, credits</span></span><span class="chev">&rsaquo;</span></div>
+      </div>
     </div>${hints(5)}</div>`,
 ];
 
@@ -2027,6 +2040,58 @@ const rulesScreen = el(sub('Game rules', `
 rulesScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
 figure('settings-row', 'Game rules', ['Tap a row to toggle it. Hidden counters keep their values; turning them back on shows them again.'], rulesScreen, true);
 
+/* ================= microSD card ================= */
+/* `state`: 'differs' (the card's copy is not this pad's settings), 'same' or 'none' (no card). */
+function cardScreen(state) {
+  const rows = state === 'none'
+    ? [['Card', 'Not found']]
+    : [['Card', 'Ready'], ['Games', 'lifepad/GAMES.CSV'],
+       ['Settings copy', state === 'differs' ? 'Differs from this pad' : 'Up to date'],
+       ['Names on the card', 'ANA, LUIS, MARTA +2']];
+  const note = state === 'none'
+    ? 'Insert a FAT16 or FAT32 card and restart the board: it looks for one only when it starts. Without a card, games are not archived and the settings are not copied.'
+    : state === 'differs'
+      ? "Restore replaces every setting and saved name on this pad with the card's copy."
+      : 'Every finished game adds a line to the archive. The settings and saved names are copied after each change.';
+  const button = state === 'none' ? ''
+    : `<div class="btnrow" style="margin-bottom:24px"><div class="danger" data-restore style="${state === 'same' ? 'opacity:.4;cursor:default' : ''}">Restore settings</div></div>`;
+  const screen = el(sub('microSD card', `<div class="kv">${rows.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join('')}</div>
+    <p class="card-note">${note}</p>${button}`));
+  const restore = screen.querySelector('[data-restore]');
+  if (restore && state === 'differs') {
+    restore.onclick = () => {
+      if (restore.classList.toggle('armed')) {
+        restore.textContent = 'Tap again';
+        setTimeout(() => { restore.classList.remove('armed'); restore.textContent = 'Restore settings'; }, 3000);
+      } else restore.textContent = 'Restore settings';
+    };
+  }
+  return screen;
+}
+figure('card-row', 'microSD card: a different copy', [
+  'Settings &rarr; <b>microSD card</b> (beside About on the Settings page, whose subtitle reads "Backup up to date", "Backup differs", "No backup yet", "Backup unreadable" or "No card"). The copy differs when the card came from another pad, or the board lost its settings in an update.',
+  '<b>Restore settings</b> takes two taps within 3 s, like Reset records. It replaces every setting and saved name at once: the language, brightness, sound and a game in progress (its colors and names) follow straight away. The playgroup records are not part of the copy.',
+], cardScreen('differs'), true);
+figure('card-row', 'microSD card: up to date', [
+  'The usual state: the board wrote its settings to the card after the last change, so Restore has nothing to bring back and stays dimmed. Nothing is written at startup, only after a change made on this pad, so a card from another pad is not overwritten before you can restore it.',
+], cardScreen('same'));
+figure('card-row', 'microSD card: no card', [
+  'There is no card-detect switch: the board looks for a card only when it starts.',
+], cardScreen('none'));
+{
+  const page = el(`<div style="position:absolute;inset:0">${pages[0]()}<div class="scrim"></div><div class="sheet" style="left:20px;right:20px;top:96px">
+    <h4>Settings on the card</h4>
+    <p class="card-note" style="font-size:14px;color:var(--text)">This pad started with its default settings. The microSD card has a copy of the settings and saved names (ANA, LUIS, MARTA +2). Restore it?</p>
+    <div class="btnrow" style="margin-top:8px"><div class="secondary" data-keep>Keep defaults</div><div class="primary" data-restore-boot>Restore</div></div></div></div>`);
+  const close = () => page.querySelectorAll('.scrim, .sheet').forEach(n => n.remove());
+  page.querySelector('[data-keep]').onclick = close;
+  page.querySelector('[data-restore-boot]').onclick = close;
+  figure('card-row', 'At startup, after the settings were lost', [
+    'Only when the board could not load its own settings (a firmware update that changed how they are saved, or a new board) and the card has a copy that differs from the defaults. One tap is enough: this sheet is the question.',
+    '<b>Keep defaults</b> leaves the defaults; the first setting changed afterwards replaces the card&rsquo;s copy. <b>Restore</b> works as in Settings &rarr; microSD card. Either answer closes the sheet on the Play page.',
+  ], page, true);
+}
+
 /* ================= Battery ================= */
 /* A 26x14 battery: outline, nub and a fill as wide as the level. */
 function battIcon(level, scale = 1) {
@@ -2089,7 +2154,7 @@ function logo(s) {
 }
 const wordmark = () => '<div class="wordmark">Lifepad</div>';
 figure('logo-row', 'Boot screen', [
-  'The logo at 150 px, the name and the version, on <code>bg</code>, while the other screens are built and for at least 1 s, so it does not flash; then the main menu. It takes no touches.',
+  'The logo at 150 px, the name and the version, on <code>bg</code>, while the other screens are built and for at least 2.5 s, so it does not flash; then the main menu. It takes no touches.',
   'The name is text in the wordmark font, which holds only its letters.',
 ], `<div class="boot">${logo(150)}${wordmark()}</div><div class="boot-ver">LIFE COUNTER &middot; v0.1.0</div>`);
 {
@@ -2188,7 +2253,16 @@ const ES = new Map(Object.entries({
   'Hold step 5, turn counter on, timer off': 'Paso al mantener 5, turnos sí, reloj no', 'Game rules': 'Reglas',
   'Poison, commander damage, Monarch': 'Veneno, daño de comandante, Monarca', 'Display': 'Pantalla',
   'Brightness 70 %, sleep after 15 min': 'Brillo 70 %, apagar a los 15 min', 'About': 'Acerca de',
-  'Version, license, credits': 'Versión, licencia, créditos', 'Resume game': 'Continuar partida', 'Resume': 'Continuar',
+  'microSD card': 'Tarjeta microSD', 'Backup up to date': 'Copia al día', 'Version, credits': 'Versión, créditos',
+  'Card': 'Tarjeta', 'Ready': 'Lista', 'Not found': 'No encontrada', 'Settings copy': 'Copia de ajustes',
+  'Differs from this pad': 'Distinta de este pad', 'Up to date': 'Al día', 'Names on the card': 'Nombres en la tarjeta',
+  'Restore settings': 'Restaurar ajustes', 'Settings on the card': 'Ajustes en la tarjeta', 'Keep defaults': 'Mantener',
+  'Restore': 'Restaurar',
+  "Restore replaces every setting and saved name on this pad with the card's copy.": 'Restaurar cambia todos los ajustes y nombres guardados de este pad por los de la copia.',
+  'Every finished game adds a line to the archive. The settings and saved names are copied after each change.': 'Cada partida terminada añade una línea al archivo. Los ajustes y los nombres se copian tras cada cambio.',
+  'Insert a FAT16 or FAT32 card and restart the board: it looks for one only when it starts. Without a card, games are not archived and the settings are not copied.': 'Mete una tarjeta FAT16 o FAT32 y reinicia: solo la busca al arrancar. Sin tarjeta, ni se archivan las partidas ni se copian los ajustes.',
+  'This pad started with its default settings. The microSD card has a copy of the settings and saved names (ANA, LUIS, MARTA +2). Restore it?': 'Este pad ha arrancado con los ajustes por defecto. La tarjeta tiene una copia de los ajustes y los nombres (ANA, LUIS, MARTA +2). ¿Restaurarla?',
+  'Resume game': 'Continuar partida', 'Resume': 'Continuar',
   'Start new game': 'Empezar otra partida', 'Last game': 'Última partida', 'Summary': 'Resumen',
   'No records yet. A game counts here when it ends with a winner, for each player with a saved name (Settings, Players, Name).':
     'Aún no hay récords. Una partida cuenta aquí cuando acaba con un ganador, para cada jugador con nombre guardado (Ajustes, Jugadores, Nombre).',

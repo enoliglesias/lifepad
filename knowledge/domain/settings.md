@@ -5,7 +5,7 @@ status: active
 
 # Settings
 
-`lp_settings_t` (`core/include/lifepad/settings.h`) holds the user's preferences. It is plain data; the UI saves it together with the game ([persistence](persistence.md)). `lp_settings_defaults` fills it; setters validate and change nothing when they return false. `lp_settings_is_valid` checks a whole struct (colors in range and unique per seat, layouts, crown placement, language, brightness range, sleep and hold-step options, saved names and seat names, and `sound` within `lp_sound_level_t`) so data loaded from storage can be rejected (it also requires every bool to be stored as 0 or 1, since reading any other byte as `bool` is undefined); `lp_settings_layout` also falls back to `LP_LAYOUT_FACING` if the stored layout is out of range.
+`lp_settings_t` (`core/include/lifepad/settings.h`) holds the user's preferences. It is plain data; the UI saves it together with the game ([persistence](persistence.md)). `lp_settings_defaults` fills it; setters validate and change nothing when they return false. `lp_settings_is_valid` checks a whole struct (colors in range and unique per seat, layouts, crown placement, language, brightness range, sleep and hold-step options, saved names and seat names, and `sound` within `lp_sound_level_t`) so data loaded from storage can be rejected (it also requires every bool to be stored as 0 or 1, since reading any other byte as `bool` is undefined); `lp_settings_layout` also falls back to `LP_LAYOUT_FACING` if the stored layout is out of range. The text backup on the microSD card ([backup](backup.md)) is read through the setters instead.
 
 | Field | Default | Rules |
 |---|---|---|

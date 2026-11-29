@@ -82,7 +82,7 @@
     X(LP_TEXT_GAME_RULES_SUB, "Poison, commander damage, Monarch", "Veneno, daño de comandante, Monarca")            \
     X(LP_TEXT_DISPLAY, "Display", "Pantalla")                                                                        \
     X(LP_TEXT_ABOUT, "About", "Acerca de")                                                                           \
-    X(LP_TEXT_ABOUT_SUB, "Version, license, credits", "Versión, licencia, créditos")                                 \
+    X(LP_TEXT_ABOUT_SUB, "Version, credits", "Versión, créditos")                                                    \
     X(LP_TEXT_TABLE_SUB, "Hold step %u, turn counter %s, timer %s", "Paso al mantener %u, turnos %s, reloj %s")      \
     X(LP_TEXT_ON, "on", "sí")                                                                                        \
     X(LP_TEXT_OFF, "off", "no")                                                                                      \
@@ -349,6 +349,37 @@
     X(LP_TEXT_SOUND_OFF, "Off", "No")                                                                                \
     X(LP_TEXT_SOUND_ALERTS, "Alerts", "Avisos")                                                                      \
     X(LP_TEXT_SOUND_ALL, "All", "Todo")                                                                              \
+    X(LP_TEXT_MICROSD_CARD, "microSD card", "Tarjeta microSD")                                                       \
+    X(LP_TEXT_CARD_SUB_SAME, "Backup up to date", "Copia al día")                                                    \
+    X(LP_TEXT_CARD_SUB_DIFFERS, "Backup differs", "Copia distinta")                                                  \
+    X(LP_TEXT_CARD_SUB_NO_COPY, "No backup yet", "Sin copia aún")                                                    \
+    X(LP_TEXT_CARD_SUB_NO_CARD, "No card", "Sin tarjeta")                                                            \
+    X(LP_TEXT_CARD_SUB_UNREADABLE, "Backup unreadable", "Copia ilegible")                                            \
+    X(LP_TEXT_CARD, "Card", "Tarjeta")                                                                               \
+    X(LP_TEXT_CARD_READY, "Ready", "Lista")                                                                          \
+    X(LP_TEXT_CARD_NOT_FOUND, "Not found", "No encontrada")                                                          \
+    X(LP_TEXT_CARD_COPY, "Settings copy", "Copia de ajustes")                                                        \
+    X(LP_TEXT_CARD_COPY_SAME, "Up to date", "Al día")                                                                \
+    X(LP_TEXT_CARD_COPY_DIFFERS, "Differs from this pad", "Distinta de este pad")                                    \
+    X(LP_TEXT_CARD_COPY_NONE, "Not saved yet", "Aún no guardada")                                                    \
+    X(LP_TEXT_CARD_COPY_UNREADABLE, "Can't be read", "No se puede leer")                                             \
+    X(LP_TEXT_CARD_NAMES, "Names on the card", "Nombres en la tarjeta")                                              \
+    X(LP_TEXT_CARD_NOTE,                                                                                             \
+      "Every finished game adds a line to the archive. The settings and saved names are copied after each change.", \
+      "Cada partida terminada añade una línea al archivo. Los ajustes y los nombres se copian tras cada cambio.") \
+    X(LP_TEXT_CARD_NOTE_DIFFERS,                                                                                     \
+      "Restore replaces every setting and saved name on this pad with the card's copy.", \
+      "Restaurar cambia todos los ajustes y nombres guardados de este pad por los de la copia.") \
+    X(LP_TEXT_CARD_NOTE_NO_CARD,                                                                                     \
+      "Insert a FAT16 or FAT32 card and restart the board: it looks for one only when it starts. Without a card, games are not archived and the settings are not copied.", \
+      "Mete una tarjeta FAT16 o FAT32 y reinicia: solo la busca al arrancar. Sin tarjeta, ni se archivan las partidas ni se copian los ajustes.") \
+    X(LP_TEXT_RESTORE_SETTINGS, "Restore settings", "Restaurar ajustes")                                             \
+    X(LP_TEXT_CARD_OFFER_TITLE, "Settings on the card", "Ajustes en la tarjeta")                                     \
+    X(LP_TEXT_CARD_OFFER,                                                                                            \
+      "This pad started with its default settings. The microSD card has a copy of the settings and saved names (%s). Restore it?", \
+      "Este pad ha arrancado con los ajustes por defecto. La tarjeta tiene una copia de los ajustes y los nombres (%s). ¿Restaurarla?") \
+    X(LP_TEXT_KEEP_DEFAULTS, "Keep defaults", "Mantener")                                                            \
+    X(LP_TEXT_RESTORE, "Restore", "Restaurar")                                                                       \
     X(LP_TEXT_BRIGHTNESS, "Brightness", "Brillo")                                                                    \
     X(LP_TEXT_SLEEP_AFTER, "Sleep after", "Apagar tras")                                                             \
     X(LP_TEXT_DIM_WHEN_IDLE, "Dim when idle", "Atenuar en reposo")                                                   \

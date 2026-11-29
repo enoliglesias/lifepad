@@ -5,6 +5,8 @@ build/
 # Simulator save file (scripts/sim.ps1 runs it from the repository root).
 lifepad.sav*
 lifepad_records.sav*
+# The simulator's stand-in for the microSD card.
+sdcard/
 # ESP-IDF: downloaded components and the config generated from firmware/sdkconfig.defaults (build/ is covered above).
 firmware/managed_components/
 firmware/sdkconfig

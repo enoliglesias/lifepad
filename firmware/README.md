@@ -51,7 +51,7 @@ Take them before relying on the numbers from the simulator:
   - Bands only inside the redrawn area, which move when `DRAW_LINES` changes: one frame buffer is written while the panel reads it. The fix is direct mode with two frame buffers and `avoid_tearing` (+450 KB PSRAM), and a pool of about 2-2.5 MB, since layers are no longer bounded by a strip (a full-screen rotated sheet takes about 900 KB contiguous). The simulator would switch to direct mode with the same pool.
   - Glitches in static areas too: PSRAM bandwidth (the bounce buffers refill late). Try 40-line bounce buffers, and LVGL's hot paths in IRAM (`CONFIG_LV_ATTRIBUTE_FAST_MEM_USE_IRAM`).
 - **Touch.** Checked on the board: single taps count once, holds repeat smoothly, and four players can tap and hold at once.
-- **Stacks.** Log `uxTaskGetStackHighWaterMark()` for `taskLVGL` (12 KB) after the dice, the coin and the rotated sheets, for `lp_board` (3 KB), and for `lp_storage` (6 KB, after a records save that changes page) to size it.
+- **Stacks.** Log `uxTaskGetStackHighWaterMark()` for `taskLVGL` (12 KB) after the dice, the coin and the rotated sheets, for `lp_board` (3 KB), for `lp_storage` (6 KB, after a records save that changes page), and for `lp_sdcard` (6 KB; the log shows it after each screenshot) to size them.
 - **Boot time.** Once the hardware is trusted, `CONFIG_SPIRAM_MEMTEST=n` skips the 8 MB PSRAM test at boot.
 - **Flash writes.** While a game is saved every 3 s, tap and hold life zones, animate the dice and open the flipped sheets, and watch for drift or tearing at the moment of a write (the log prints the writes slower than 20 ms). Code and read-only data run from PSRAM, and the panel's interrupt is IRAM-safe.
 
@@ -61,7 +61,10 @@ Format the card as FAT32 or FAT16 (a card of 32 GB or less: Windows' own format 
 
 - **Mount and check.** The boot log shows the card's size and `Probe file written and read back`. If the log says `No usable card (ESP_ERR_TIMEOUT)` with a card in, unplug the board and plug it back: a card that once switched to SPI mode stays there until it loses power, and a reset does not cut it.
 - **The panel.** With a card in, the boot screen and the game look the same as without one (no shifted colors or noise). GPIO1 and GPIO2 are also the panel's init lines, and its chip select must keep it deaf to the card's traffic.
-- **Without a card.** The board starts and plays as before; the log shows ESP-IDF's own errors (`sdmmc_card_init failed (0x107)`) and the warning `No usable card (ESP_ERR_TIMEOUT)`.
+- **Without a card.** The board starts and plays as before; the log shows ESP-IDF's own errors (`sdmmc_card_init failed (0x107)`) and the warning `No usable card (ESP_ERR_TIMEOUT)`. Settings → microSD card says No card.
+- **Game archive.** Each finished game adds a line to `lifepad/GAMES.CSV`, which opens in Excel with `Ñ` shown right; a Make winner adds the game again with the same `id`.
+- **Settings backup.** `lifepad/SETTINGS.TXT` appears about 3 s after a change of a setting or a name, ends with `# end`, and is not rewritten at boot when it already holds a copy. After erasing the board's saves (or an update that bumps `LP_SAVE_VERSION`), the boot offers to restore it.
+- **Screenshots.** A press of BOOT writes `lifepad/SHOTS/SHOTnnnn.BMP` and logs the time; the UI only pauses for the copy of the frame, not for the write.
 
 ### Buzzer
 
@@ -79,7 +82,7 @@ Built: see `knowledge/domain/sound.md` and the buzzer notes in `knowledge/archit
 Built: see `knowledge/domain/persistence.md` and the storage notes in `knowledge/architecture/firmware.md`. Still open:
 
 - **Timing.** Optionally delay saves until `lv_display_get_inactive_time()` is at least 2 s (at most about 10 s), so writes fall between taps, if the flash-writes check above shows glitches.
-- **Versions.** A firmware update that bumps `LP_SAVE_VERSION` discards the saved names and settings along with the game, unless `save.c` migrates the old version. Before the first release, store settings and game under separate keys and migrate the settings.
+- **Versions.** A firmware update that bumps `LP_SAVE_VERSION` discards the saved names and settings along with the game, unless `save.c` migrates the old version (with a microSD card, the boot then offers the card's copy). Before the first release, store settings and game under separate keys and migrate the settings.
 
 ### Clock
 

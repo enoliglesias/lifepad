@@ -3,6 +3,7 @@
 #define LIFEPAD_UI_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "lifepad/battery.h"
@@ -56,6 +57,21 @@ typedef struct {
      * is awake: it must not
      * block (on the board, a task switches the buzzer). May be NULL: nothing sounds. */
     void (*play_sound)(lp_sound_t sound);
+    /* Appends `line` (from lp_archive_line: one finished game, ending in "\r\n") to the game archive, writing
+     * lp_archive_header() first when the archive is new, and returns whether it took the line. Called from LVGL
+     * context when a game ends and after its winner is fixed: it must not block (on the board, a task writes the
+     * card), and `line` is valid only during the call, so copy it. On false the line is lost. May be NULL: games
+     * are not archived. */
+    bool (*archive_game)(const char *line);
+    /* Reads the settings backup (a text lp_backup_write wrote) into `text`, at most `size` - 1 bytes and a NUL,
+     * and returns true; false when there is none or it cannot be read. Called once, from lp_ui_create. May be
+     * NULL. */
+    bool (*load_backup)(char *text, size_t size);
+    /* Stores `text` (from lp_backup_write, NUL-terminated) as the settings backup in place of the last one, and
+     * returns whether it did, or queued it for a task that will. Called from LVGL context at most every 3 s and
+     * only after the settings changed: it must not block, and `text` is valid only during the call. On false the
+     * UI tries again 3 s later. May be NULL: no backup, and the screens show no card. */
+    bool (*save_backup)(const char *text);
 } lp_ui_platform_t;
 
 /* Builds every screen once on the active LVGL display and shows the main menu. Call it once, after

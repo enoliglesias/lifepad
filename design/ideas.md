@@ -73,7 +73,7 @@ Tournament rounds: 50 minutes, then 5 extra turns.
 
 ### 19. Playgroup records (M) — done
 The saved names make a small league possible:
-- Built as running totals per saved name, plus the records before the last game so it can be deleted (about 3 KB, a blob of its own); every game in full would wait for a microSD card (29).
+- Built as running totals per saved name, plus the records before the last game so it can be deleted (about 3 KB, a blob of its own); every game in full goes to the microSD card's archive (29).
 - Per-name records: games, wins, win rate, average turn time, longest game, most common way out.
 - A "Records" page in the main menu.
 
@@ -127,12 +127,12 @@ How:
 ### 28. Hidden roles (Treachery-style formats) (M)
 Deal secret roles (Leader, Guardian, Assassin, Traitor) and let each player peek at theirs by holding their panel while the others look away. Fun at casual tables, niche elsewhere.
 
-### 29. microSD card (M)
-The board has a microSD slot. Everything that uses it is optional: with no card the app works as today and hides those features.
+### 29. microSD card (M) — partly done
+The board has a microSD slot. Everything that uses it is optional: with no card the app works as today and hides those features. Built: the game archive (`lifepad/GAMES.CSV`, one line per finished game), the backup of settings and saved names (`lifepad/SETTINGS.TXT`, copied after each change, with Restore in Settings → microSD card and an offer at boot after the settings were lost) and screenshots with the BOOT key (see `knowledge/domain/archive.md`, `backup.md` and `knowledge/architecture/firmware.md`). Still open: the firmware update from the card and the development logs.
 - **Game archive**: every finished game appended as one CSV or JSON line (date, format, players, winner, length, turns, how each player went out). It lifts the size limit of the playgroup records (19) and doubles as an export: open the file on a computer.
 - **Backup of settings and saved names**: export and import them to a file, so a firmware update that changes `LP_SAVE_VERSION` does not lose them.
 - **Firmware update from the card**: drop the `.bin` on it and the device offers to update at boot.
-- **Development**: device screenshots with `lv_snapshot` (to compare the board with `design/mockups.html`) and logs of LVGL memory and frame times over long games.
+- **Development**: device screenshots (built: the BOOT key copies the frame buffer to a BMP, to compare the board with `design/mockups.html`) and logs of LVGL memory and frame times over long games.
 - Own pictures per player (avatars) at most; never card art (see the non-goals).
 - Board notes: the slot is wired for 1-bit SDMMC (CLK GPIO2, CMD GPIO1, D0 GPIO4), sharing GPIO1/2 with the panel's init lines; the card's DAT3 is EXIO4, held high, and there is no card-detect switch. The firmware mounts the card at boot (see `knowledge/architecture/firmware.md`). Card writes can take hundreds of ms, so they go to a single task that owns the card, fed by a queue like NVS saves: never from LVGL context, and with no `LV_USE_FS_*` driver.
 

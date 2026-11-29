@@ -84,16 +84,6 @@ static bool s_reset_armed;
 
 /* ---------- Records ---------- */
 
-static uint32_t now(void)
-{
-    const lp_ui_platform_t *platform = lpui_state.platform;
-    uint32_t seconds = 0;
-    if (platform == NULL || platform->read_time == NULL || !platform->read_time(&seconds)) {
-        return 0;
-    }
-    return seconds;
-}
-
 void lpui_records_load(void)
 {
     const lp_ui_platform_t *platform = lpui_state.platform;
@@ -122,7 +112,8 @@ void lpui_records_save_check(void)
 /* The game on the table as the records count it, or NULL when it does not count. */
 static const lp_record_game_t *ended_game(lp_record_game_t *game)
 {
-    return lp_records_game(game, lpui_state.stats, lpui_state.game, lpui_state.format, lpui_state.match, now())
+    return lp_records_game(game, lpui_state.stats, lpui_state.game, lpui_state.format, lpui_state.match,
+                           lpui_local_time())
                ? game
                : NULL;
 }
