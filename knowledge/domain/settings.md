@@ -14,7 +14,7 @@ status: active
 | `layout_multi` | `LP_LAYOUT_FACING` | Layout for 3-4 players: facing (top row flipped) or same side (all upright). `lp_settings_layout(s, players)` / `lp_settings_set_layout(s, players, layout)` pick the right one from the player count. |
 | `rules[LP_RULE_COUNT]` | poison off; commander damage, damage lowers life, turn counter, Monarch, commander tax, turn timer on | `lp_settings_set_rule` / `lp_settings_rule`. `LP_RULE_TURN_TIMER` shows a per-turn clock on the hub; `LP_RULE_MONARCH` the Monarch, with its end-of-turn draw reminder; `LP_RULE_COMMANDER_TAX` the tax chip on Commander panels. |
 | `crown` | `LP_CROWN_NAME` | Where the Monarch's crown shows on a panel (`lp_crown_t`): a chip in the counters row, next to commander damage (`LP_CROWN_CHIP`), inside the name pill (`LP_CROWN_NAME`) or in the outer top corner (`LP_CROWN_CORNER`). `lp_settings_set_crown` accepts only those. |
-| `language` | `LP_LANGUAGE_SPANISH` | The language of every screen (`lp_language_t`): English or Spanish. `lp_settings_set_language` accepts only those. Spanish by default, for the playgroup the board was made for. |
+| `language` | `LP_LANGUAGE_ENGLISH` | The language of every screen (`lp_language_t`): English or Spanish. `lp_settings_set_language` accepts only those. English by default; Spanish is one tap away in Settings → Display. |
 | `hold_step` | 5 | Life change per repeat while a life zone is held: one of 1, 5, 10 (`lp_settings_hold_step_option(index)` lists them, `lp_settings_set_hold_step` accepts only those). |
 | `brightness` | 70 | Percent, `LP_BRIGHTNESS_MIN` (10) .. `LP_BRIGHTNESS_MAX` (100). |
 | `sleep_minutes` | 15 | One of 0 (never), 5, 15, 30 (`lp_settings_sleep_option(index)` lists them). |

@@ -94,7 +94,7 @@ typedef struct {
     uint8_t sound;
 } lp_settings_t;
 
-/* Fills `settings` with the defaults (Spanish, the crown in the name pill). Does nothing if `settings` is NULL. */
+/* Fills `settings` with the defaults (English, the crown in the name pill). Does nothing if `settings` is NULL. */
 void lp_settings_defaults(lp_settings_t *settings);
 
 /* Whether every field holds an allowed value: colors in range and different per seat, layouts,

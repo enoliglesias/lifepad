@@ -57,8 +57,7 @@ void lp_settings_defaults(lp_settings_t *settings)
             [LP_RULE_COMMANDER_TAX] = true,
         },
         .crown = LP_CROWN_NAME,
-        /* The playgroup the board was made for speaks Spanish; English is one tap away in Display. */
-        .language = LP_LANGUAGE_SPANISH,
+        .language = LP_LANGUAGE_ENGLISH,
         .hold_step = 5,
         .brightness = 70,
         .sleep_minutes = 15,

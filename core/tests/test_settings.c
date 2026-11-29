@@ -470,18 +470,18 @@ static void bytes_after_a_name_are_ignored(void)
     CHECK(lp_settings_is_valid(&s));
 }
 
-static void language_defaults_to_spanish_and_accepts_only_languages(void)
+static void language_defaults_to_english_and_accepts_only_languages(void)
 {
     lp_settings_t s;
     lp_settings_defaults(&s);
-    CHECK(s.language == LP_LANGUAGE_SPANISH);
-    CHECK(lp_settings_set_language(&s, LP_LANGUAGE_ENGLISH));
     CHECK(s.language == LP_LANGUAGE_ENGLISH);
+    CHECK(lp_settings_set_language(&s, LP_LANGUAGE_SPANISH));
+    CHECK(s.language == LP_LANGUAGE_SPANISH);
     CHECK(lp_settings_is_valid(&s));
     CHECK(!lp_settings_set_language(&s, LP_LANGUAGE_COUNT));
     CHECK(!lp_settings_set_language(&s, (lp_language_t)-1));
-    CHECK(!lp_settings_set_language(NULL, LP_LANGUAGE_SPANISH));
-    CHECK(s.language == LP_LANGUAGE_ENGLISH);
+    CHECK(!lp_settings_set_language(NULL, LP_LANGUAGE_ENGLISH));
+    CHECK(s.language == LP_LANGUAGE_SPANISH);
 }
 
 static void corrupted_language_is_invalid(void)
@@ -546,7 +546,7 @@ int main(void)
     corrupted_sound_is_invalid();
     overlong_name_input_is_rejected();
     bytes_after_a_name_are_ignored();
-    language_defaults_to_spanish_and_accepts_only_languages();
+    language_defaults_to_english_and_accepts_only_languages();
     corrupted_language_is_invalid();
     puts("settings tests passed");
     return 0;

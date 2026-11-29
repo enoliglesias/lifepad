@@ -2031,7 +2031,7 @@ displayScreen.style.gap = '10px';
 const syncLangRow = () => displayScreen.querySelectorAll('.lang-row [data-lang]').forEach(d => d.classList.toggle('sel', d.dataset.lang === screenLang));
 displayScreen.querySelectorAll('.lang-row [data-lang]').forEach(d => d.onclick = () => setScreenLang(d.dataset.lang));
 figure('settings-row', 'Display', ['The whole row toggles. Sleep turns the backlight off; the first touch after it only wakes the screen.',
-  'Language: every screen changes at once, and the choice is saved with the other settings. A new board, or settings back to their defaults, starts in Spanish. Each language is named in itself, so it can be found whichever one is showing.'], displayScreen, true);
+  'Language: every screen changes at once, and the choice is saved with the other settings. A new board, or settings back to their defaults, starts in English. Each language is named in itself, so it can be found whichever one is showing.'], displayScreen, true);
 const rulesScreen = el(sub('Game rules', `
   <div class="rows">
     <div class="rowi compact"><span class="grow">Poison counters<span class="sub">Off by default</span></span><span class="toggle"></span></div>

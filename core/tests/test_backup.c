@@ -77,7 +77,7 @@ static void the_defaults_read_back(void)
     const size_t len = lp_backup_write(text, sizeof text, &defaults);
     CHECK(len > 0 && len == strlen(text));
     CHECK(strncmp(text, "# Lifepad settings\nversion=1\n", 29) == 0);
-    CHECK(strstr(text, "\nlanguage=es\n") != NULL);
+    CHECK(strstr(text, "\nlanguage=en\n") != NULL);
     CHECK(strstr(text, "\nseat1.color=red\n") != NULL);
     CHECK(strstr(text, "\nseat1.name=\n") != NULL);
     CHECK(strstr(text, "\nrule.poison=off\n") != NULL);
@@ -225,9 +225,9 @@ static void a_byte_order_mark_is_skipped(void)
 static void lines_after_the_end_are_ignored(void)
 {
     lp_settings_t read;
-    CHECK(lp_backup_read("# Lifepad settings\nsound=all\n# end\nlanguage=en\n", &read));
+    CHECK(lp_backup_read("# Lifepad settings\nsound=all\n# end\nlanguage=es\n", &read));
     CHECK(read.sound == LP_SOUND_ALL);
-    CHECK(read.language == LP_LANGUAGE_SPANISH);
+    CHECK(read.language == LP_LANGUAGE_ENGLISH);
 }
 
 static void odd_lines_keep_their_defaults(void)
