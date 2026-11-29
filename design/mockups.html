@@ -78,20 +78,21 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .quad .life { top: 70px; font-size: 84px; }
 
 .quad .sym { top: 96px; font-size: 36px; } .quad .sym.s-minus { left: 16px; } .quad .sym.s-plus { right: 16px; }
-/* The pill sits in the half matching the burst's net sign: losses on the minus half, gains on the plus half. */
-.quad .delta { top: 160px; transform: translateX(-50%); } .quad .delta.down { left: 25%; } .quad .delta.up { left: 75%; }
+/* The pill sits in the half matching the burst's net sign (losses on the minus half, gains on the plus half), at
+   the top, under the name: the hand tapping the half comes from the player's edge and would cover it lower down. */
+.quad .delta { top: 54px; transform: translateX(-50%); } .quad .delta.down { left: 25%; } .quad .delta.up { left: 75%; }
 /* Centered names in wide panels would sit under the hub, so they go to the outer corner. */
 .wide .name { left: 16px; transform: none; }
 .wide .life { top: 62px; font-size: 120px; }
 
 .wide .sym { top: 96px; font-size: 48px; } .wide .sym.s-minus { left: 34px; } .wide .sym.s-plus { right: 34px; }
-.wide .delta { top: 108px; transform: translateX(-50%); } .wide .delta.down { left: 25%; } .wide .delta.up { left: 75%; }
+.wide .delta { top: 54px; transform: translateX(-50%); } .wide .delta.down { left: 25%; } .wide .delta.up { left: 75%; }
 .tall .half { width: auto; left: 0; right: 0; height: 50%; }
 .tall .half.plus { top: 0; bottom: auto; } .tall .half.minus { top: auto; bottom: 0; }
 .tall .life { top: 188px; font-size: 104px; }
 
 .tall .sym { left: 0; right: 0; text-align: center; font-size: 48px; } .tall .sym.s-plus { top: 92px; } .tall .sym.s-minus { top: 342px; }
-.tall .delta { left: 50%; transform: translateX(-50%); } .tall .delta.up { top: 146px; } .tall .delta.down { top: 308px; }
+.tall .delta { left: 50%; transform: translateX(-50%); } .tall .delta.up { top: 54px; } .tall .delta.down { top: 308px; }
 
 .hub { position: absolute; left: 204px; top: 204px; width: 72px; height: 72px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); display: grid; place-items: center; text-align: center; z-index: 5; cursor: pointer; }
 .hub:active { background: var(--surface-2); }

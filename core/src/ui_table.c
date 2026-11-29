@@ -6,6 +6,8 @@
 #define TABLE_SIZES (LP_MAX_PLAYERS - 1) /* 2, 3 and 4 players */
 #define PANEL_RADIUS 18
 #define DELTA_SHOW_MS 1500
+/* 6 px under the 36 px name pill, which sits 10 px from the panel's top. */
+#define DELTA_TOP 52
 #define REPEAT_MS 400
 #define HUB_SIZE 72
 #define HUB_SIZE_TIMED 84
@@ -268,15 +270,15 @@ static void refresh_out(uint8_t seat)
 
 /* ---------- Life changes ---------- */
 
-/* The pill sits in the half matching the burst's net sign: centered on that half beside or below
- * the total, or, in columns, between the total and the half's glyph. */
+/* The pill sits in the half matching the burst's net sign, as high as that half allows, since the hand tapping the
+ * half comes from the player's edge: under the name pill, or, for losses in columns, between the total and the
+ * minus glyph (the top of the minus half that the total leaves free). */
 static void place_delta(panel_t *p, bool gain)
 {
     if (p->kind == KIND_TALL) {
-        lv_obj_align(p->delta, LV_ALIGN_TOP_MID, 0, gain ? 146 : 308);
+        lv_obj_align(p->delta, LV_ALIGN_TOP_MID, 0, gain ? DELTA_TOP : 308);
     } else {
-        const int32_t y = p->kind == KIND_QUAD ? 160 : 108;
-        lv_obj_align(p->delta, LV_ALIGN_TOP_MID, gain ? p->w / 4 : -p->w / 4, y);
+        lv_obj_align(p->delta, LV_ALIGN_TOP_MID, gain ? p->w / 4 : -p->w / 4, DELTA_TOP);
     }
 }
 
