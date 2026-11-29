@@ -42,9 +42,9 @@ void lp_settings_defaults(lp_settings_t *settings)
         return;
     }
     *settings = (lp_settings_t){
-        /* A game of N players uses the first N seats, so these are ordered for the 2- and 3-player games to keep
-         * the most distinct colors, also under red-green color blindness. */
-        .seat_color = {LP_COLOR_BLUE, LP_COLOR_AMBER, LP_COLOR_PINK, LP_COLOR_GREEN},
+        /* A game of N players uses the first N seats. With four, the table matches the logo, and the two pairs
+         * that red-green color blindness confuses (red/green, blue/violet) sit diagonally. */
+        .seat_color = {LP_COLOR_RED, LP_COLOR_BLUE, LP_COLOR_GREEN, LP_COLOR_VIOLET},
         .layout_two = LP_LAYOUT_FACING,
         .layout_multi = LP_LAYOUT_FACING,
         .rules = {

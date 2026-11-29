@@ -460,7 +460,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <section>
   <h2>Logo</h2>
-  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The four-player table seen from above: the rounded square of the screen in four quarters with four of the seat colors (blue and green on top, red and violet below), the hub in the middle in the gold accent, and crossed signs: a &minus; top left and bottom right, a + in the other two. At 16 px a simpler copy on whole pixels: the quarters and the hub, without the signs. It is what Lifepad looks like in use. Our own drawing: nothing of Wizards of the Coast, whose symbols would make the device look like an official product, which the Fan Content Policy does not allow. The name is <b>Lifepad</b>, one word, in Montserrat ExtraBold. The logo shows on the boot screen, beside LIFEPAD on the main menu and on the About screen; off the screen, on the case, the Wi-Fi page and as the Bluetooth name. Never on the table: there the life totals come first. On LVGL it is an ARGB image drawn by <code>tools/gen_icons.py</code> at each size used.</p>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The four-player table seen from above: the rounded square of the screen in four quarters with the four default seat colors where a four-player game puts them (blue and green on top, red and violet below), the hub in the middle in the gold accent, and crossed signs: a &minus; top left and bottom right, a + in the other two. At 16 px a simpler copy on whole pixels: the quarters and the hub, without the signs. It is what Lifepad looks like in use. Our own drawing: nothing of Wizards of the Coast, whose symbols would make the device look like an official product, which the Fan Content Policy does not allow. The name is <b>Lifepad</b>, one word, in Montserrat ExtraBold. The logo shows on the boot screen, beside LIFEPAD on the main menu and on the About screen; off the screen, on the case, the Wi-Fi page and as the Bluetooth name. Never on the table: there the life totals come first. On LVGL it is an ARGB image drawn by <code>tools/gen_icons.py</code> at each size used.</p>
   <div class="row" id="logo-row"></div>
 </section>
 
@@ -532,7 +532,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
   <p>A dark neutral base, one warm accent for selection and the active player, and eight player colors that all keep white text at 4.5:1 contrast or more. Gains and losses use their own green and red on black, never a player color.</p>
   <h3>Interface</h3>
   <div class="tokens" id="ui-tokens"></div>
-  <h3>Players (defaults: blue, amber, pink, green)</h3>
+  <h3>Players (defaults: red, blue, green, violet)</h3>
   <div class="tokens" id="player-tokens"></div>
 </section>
 
@@ -543,7 +543,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <script>
 const C = { blue: '#1a6dcc', red: '#c5483a', green: '#15803d', violet: '#7e22ce', amber: '#a16207', teal: '#0e7490', pink: '#cd3f77', slate: '#475569' };
-const SEAT_COLORS = [C.blue, C.amber, C.pink, C.green];
+const SEAT_COLORS = [C.red, C.blue, C.green, C.violet];
 const ICON = {
   poison: '<svg class="ico" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1C8 1 3 7 3 10a5 5 0 0 0 10 0C13 7 8 1 8 1Z"/></svg>',
   crown: '<svg class="ico" viewBox="0 0 16 16"><path fill="currentColor" d="M2 5l3 3 3-5 3 5 3-3-1 8H3z"/></svg>',
@@ -2135,7 +2135,7 @@ figure('battery-row', 'States', [
 </div></div>`);
 
 /* ================= Logo ================= */
-/* The four-player table from above: four of the seat colors (blue and green on top, red and violet below), dark gaps, a gold hub, and crossed signs: − top
+/* The four-player table from above: the four default seat colors in their seats (blue and green on top, red and violet below), dark gaps, a gold hub, and crossed signs: − top
    left and bottom right, + in the other two. At 16 px, the copy on whole pixels without the signs. */
 function logo(s) {
   const k = ++logoId;

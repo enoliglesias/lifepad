@@ -15,7 +15,7 @@ One `key=value` per line, between a first line `# Lifepad settings` and a last l
 # Lifepad settings
 version=1
 language=es
-seat1.color=blue
+seat1.color=red
 seat1.name=1
 layout.two=facing
 layout.multi=same-side

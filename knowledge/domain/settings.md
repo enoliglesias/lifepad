@@ -9,7 +9,7 @@ status: active
 
 | Field | Default | Rules |
 |---|---|---|
-| `seat_color[4]` | blue, amber, pink, green | `lp_settings_set_seat_color(s, seat, color)`: if another seat has `color`, the two seats swap, so seats never share a color. |
+| `seat_color[4]` | red, blue, green, violet | `lp_settings_set_seat_color(s, seat, color)`: if another seat has `color`, the two seats swap, so seats never share a color. |
 | `layout_two` | `LP_LAYOUT_FACING` | Layout for 2 players: facing (far half flipped) or same side (two upright columns). |
 | `layout_multi` | `LP_LAYOUT_FACING` | Layout for 3-4 players: facing (top row flipped) or same side (all upright). `lp_settings_layout(s, players)` / `lp_settings_set_layout(s, players, layout)` pick the right one from the player count. |
 | `rules[LP_RULE_COUNT]` | poison off; commander damage, damage lowers life, turn counter, Monarch, commander tax, turn timer on | `lp_settings_set_rule` / `lp_settings_rule`. `LP_RULE_TURN_TIMER` shows a per-turn clock on the hub; `LP_RULE_MONARCH` the Monarch, with its end-of-turn draw reminder; `LP_RULE_COMMANDER_TAX` the tax chip on Commander panels. |
@@ -27,7 +27,7 @@ status: active
 
 The eight colors (`lp_color_t`: blue, red, green, violet, amber, teal, pink, slate) are names only; their RGB values belong to the UI theme ([screens](../architecture/screens.md)). Each value keeps the enum index of the nearest color of the previous palette (indigo, crimson, emerald, violet, copper, ocean, rose, graphite), so a save that stores those indexes loads with similar colors under the same `LP_SAVE_VERSION`.
 
-A game of N players uses seats 1 to N, so it takes the first N default colors: the 2- and 3-player colors are a subset of the 4-player ones. Minimum color difference (CIEDE2000) between the defaults in play, normal / deuteranopia / protanopia vision (Machado 2009, full severity): 2 players 50 / 57 / 54, 3 players 39 / 20 / 17, 4 players 39 / 11 / 7; over the whole palette 15.1 / 5.1 / 5.1. Red and pink have chroma 60 (lightness and hue kept), so they do not glare on the dark screen. Blue is a plain mid blue, turned away from violet so the two do not look alike. Amber is a muted dark yellow, kept apart from red. Blue and violet, a close pair under deuteranopia, are never both defaults.
+A game of N players uses seats 1 to N, so it takes the first N default colors: red and blue for two players, plus green for three, plus violet for four. The four-player table then looks like the logo (red bottom left, blue top left, green top right, violet bottom right). Red and green, and blue and violet, are close under red-green color blindness; with four players each pair sits diagonally, meeting only at the hub, but in a three-player game every seat touches the other two, so red and green are neighbors. Minimum color difference (CIEDE2000) between the defaults in play, normal / deuteranopia / protanopia vision (Machado 2009, full severity): 2 players 44 / 53 / 45, 3 players 44 / 9 / 9, 4 players 26 / 5 / 9 (between seats that share an edge: 40 / 46 / 45); over the whole palette 15.1 / 5.1 / 5.1. Red and pink have chroma 60 (lightness and hue kept), so they do not glare on the dark screen. Blue is a plain mid blue, turned away from violet so the two do not look alike in normal vision. Amber is a muted dark yellow, kept apart from red.
 
 ## Names
 

@@ -78,7 +78,7 @@ static void the_defaults_read_back(void)
     CHECK(len > 0 && len == strlen(text));
     CHECK(strncmp(text, "# Lifepad settings\nversion=1\n", 29) == 0);
     CHECK(strstr(text, "\nlanguage=es\n") != NULL);
-    CHECK(strstr(text, "\nseat1.color=blue\n") != NULL);
+    CHECK(strstr(text, "\nseat1.color=red\n") != NULL);
     CHECK(strstr(text, "\nseat1.name=\n") != NULL);
     CHECK(strstr(text, "\nrule.poison=off\n") != NULL);
     CHECK(strstr(text, "\nsound=off\n") != NULL);
@@ -156,7 +156,7 @@ static void a_hand_edited_text_is_read_as_far_as_it_makes_sense(void)
                        "brightness=5\r\n"          /* out of range: default */
                        "hold-step=7\r\n"           /* not an option: default */
                        "sleep-minutes=abc\r\n"
-                       "seat1.color=amber\r\n"     /* seat 2 had it: they swap */
+                       "seat1.color=blue\r\n"      /* seat 2 had it: they swap */
                        "language=fr\r\n"
                        "sound=all\r\n"
                        "favourite=blue\r\n"        /* unknown key */
@@ -170,11 +170,11 @@ static void a_hand_edited_text_is_read_as_far_as_it_makes_sense(void)
     lp_settings_defaults(&expected);
     CHECK(lp_settings_set_name(&expected, 0, "ANA"));
     CHECK(lp_settings_set_seat_name(&expected, 1, 0));
-    CHECK(lp_settings_set_seat_color(&expected, 0, LP_COLOR_AMBER));
+    CHECK(lp_settings_set_seat_color(&expected, 0, LP_COLOR_BLUE));
     CHECK(lp_settings_set_sound(&expected, LP_SOUND_ALL));
     CHECK(lp_settings_set_rule(&expected, LP_RULE_POISON, true));
     CHECK(same(&read, &expected));
-    CHECK(read.seat_color[1] == LP_COLOR_BLUE);
+    CHECK(read.seat_color[1] == LP_COLOR_RED);
 }
 
 static void only_the_header_and_the_end_are_required(void)
