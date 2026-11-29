@@ -460,7 +460,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <section>
   <h2>Logo</h2>
-  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The four-player table seen from above: the rounded square of the screen in four quarters with the four default seat colors (blue and green on top, amber and pink below), the hub in the middle in the gold accent, and crossed signs: a &minus; top left and bottom right, a + in the other two. At 16 px a simpler copy on whole pixels: the quarters and the hub, without the signs. It is what Lifepad looks like in use. Our own drawing: nothing of Wizards of the Coast, whose symbols would make the device look like an official product, which the Fan Content Policy does not allow. The name is <b>Lifepad</b>, one word, in Montserrat ExtraBold. The logo shows on the boot screen, beside LIFEPAD on the main menu and on the About screen; off the screen, on the case, the Wi-Fi page and as the Bluetooth name. Never on the table: there the life totals come first. On LVGL it is an ARGB image drawn by <code>tools/gen_icons.py</code> at each size used.</p>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The four-player table seen from above: the rounded square of the screen in four quarters with four of the seat colors (blue and green on top, red and violet below), the hub in the middle in the gold accent, and crossed signs: a &minus; top left and bottom right, a + in the other two. At 16 px a simpler copy on whole pixels: the quarters and the hub, without the signs. It is what Lifepad looks like in use. Our own drawing: nothing of Wizards of the Coast, whose symbols would make the device look like an official product, which the Fan Content Policy does not allow. The name is <b>Lifepad</b>, one word, in Montserrat ExtraBold. The logo shows on the boot screen, beside LIFEPAD on the main menu and on the About screen; off the screen, on the case, the Wi-Fi page and as the Bluetooth name. Never on the table: there the life totals come first. On LVGL it is an ARGB image drawn by <code>tools/gen_icons.py</code> at each size used.</p>
   <div class="row" id="logo-row"></div>
 </section>
 
@@ -2135,17 +2135,17 @@ figure('battery-row', 'States', [
 </div></div>`);
 
 /* ================= Logo ================= */
-/* The four-player table from above: the four default seat colors (blue and green on top, amber and pink below), dark gaps, a gold hub, and crossed signs: − top
+/* The four-player table from above: four of the seat colors (blue and green on top, red and violet below), dark gaps, a gold hub, and crossed signs: − top
    left and bottom right, + in the other two. At 16 px, the copy on whole pixels without the signs. */
 function logo(s) {
   const k = ++logoId;
   if (s <= 16) {
-    const q = [[0, 0, '#5065cb'], [8, 0, '#15803d'], [0, 8, '#a16207'], [8, 8, '#cd3f77']];
+    const q = [[0, 0, '#1a6dcc'], [8, 0, '#15803d'], [0, 8, '#c5483a'], [8, 8, '#7e22ce']];
     return `<svg viewBox="0 0 16 16" width="${s}" height="${s}" shape-rendering="crispEdges"><defs><clipPath id="lq${k}"><rect x="0" y="0" width="15" height="15" rx="3"/></clipPath></defs>
       <g clip-path="url(#lq${k})">${q.map(([x, y, c]) => `<rect x="${x}" y="${y}" width="7" height="7" fill="${c}"/>`).join('')}</g>
       <circle cx="7.5" cy="7.5" r="2.8" fill="#f0b94d" stroke="#0c0d10" stroke-width="1" shape-rendering="auto"/></svg>`;
   }
-  const quarters = [[4, 4, '#5065cb', false], [52, 4, '#15803d', true], [4, 52, '#a16207', true], [52, 52, '#cd3f77', false]];
+  const quarters = [[4, 4, '#1a6dcc', false], [52, 4, '#15803d', true], [4, 52, '#c5483a', true], [52, 52, '#7e22ce', false]];
   const sign = (cx, cy, plus) => `<rect x="${cx - 9}" y="${cy - 3}" width="18" height="6" rx="3"/>` + (plus ? `<rect x="${cx - 3}" y="${cy - 9}" width="6" height="18" rx="3"/>` : '');
   return `<svg viewBox="0 0 100 100" width="${s}" height="${s}"><defs><clipPath id="lq${k}"><rect x="4" y="4" width="92" height="92" rx="22"/></clipPath></defs>
     <g clip-path="url(#lq${k})">${quarters.map(([x, y, c, plus]) => `<rect x="${x}" y="${y}" width="44" height="44" fill="${c}"/>`

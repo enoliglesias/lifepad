@@ -209,10 +209,10 @@ def pages_icon(c):
 
 # ---------- Logo ----------
 
-# The four default seat colors, blue and green on top, amber and pink below, listed top left, top right, bottom
+# Four of the seat colors, blue and green on top, red and violet below, listed top left, top right, bottom
 # left, bottom right, with the quarter's corner and its sign, crossed: minus top left and bottom right, plus in the
 # other two. Then the bg and accent tokens.
-LOGO_SEATS = ((0x5065cb, 4, 4, False), (0x15803d, 52, 4, True), (0xa16207, 4, 52, True), (0xcd3f77, 52, 52, False))
+LOGO_SEATS = ((0x1a6dcc, 4, 4, False), (0x15803d, 52, 4, True), (0xc5483a, 4, 52, True), (0x7e22ce, 52, 52, False))
 LOGO_DARK = 0x0c0d10
 LOGO_HUB = 0xf0b94d
 
