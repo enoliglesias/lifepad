@@ -63,6 +63,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .chip { height: 30px; border-radius: 15px; background: rgba(0,0,0,.25); display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: auto; cursor: pointer; }
 .chip .sep { width: 4px; }
 .chip .lethal { color: var(--loss); }
+.chip .zero { opacity: .4; }
 .dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255,255,255,.85); display: inline-block; flex: none; }
 .ico { width: 14px; height: 14px; flex: none; }
 .pick { position: absolute; inset: 0; background: rgba(0,0,0,.78); display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; z-index: 4; cursor: pointer; font-size: 16px; font-weight: 800; }
@@ -418,7 +419,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Pick who starts</td><td>Game menu &rarr; <b>First player</b>. A random player flashes, becomes active, and the turn count restarts at 1; queued extra turns and the End turn rows in the History are dropped.</td></tr>
     <tr><td>Become the Monarch</td><td>Game menu &rarr; <b>Monarch</b>, then tap the new Monarch's panel. A gold crown appears on their panel: in the name pill by default, or as a chip next to the counters or in the outer top corner (Settings &rarr; Table &rarr; <b>Crown</b>). Only one player holds it; tapping the current holder removes it. Tap the hub (&#10005;) to cancel. Shortcut: tap the crown (the chip, the corner crown, or the Monarch's name pill when it is not their turn). When the Monarch ends their turn, their panel reminds them to draw a card.</td></tr>
     <tr><td>Pay commander tax</td><td>Tap the <b>TAX</b> chip at the bottom of your panel each time you cast your commander from the command zone: the tax to pay goes up by 2. A mistake? Hold the chip for the counters sheet (&minus;2 / +2 and Reset) or use History &rarr; Undo. Settings &rarr; Game rules &rarr; <b>Commander tax</b> hides it.</td></tr>
-    <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
+    <tr><td>Track commander damage</td><td>Tap the damage chip at the bottom of your panel (one colored dot per opponent, in seat order; an opponent who has dealt no damage shows dimmed). A sheet facing you has &minus; / + per opponent. 21 or more from one commander turns red. With "Commander damage lowers life" on, it also changes your life.</td></tr>
     <tr><td>Set an exact life total</td><td>Hold your name pill &rarr; <b>Change life</b>. Type the amount, then <b>Lose</b>, <b>Gain</b> or <b>Set to</b>. One step for "lose 17" or "your life total becomes 20"; History &rarr; Undo takes it back.</td></tr>
     <tr><td>Swap life totals</td><td>Hold your name pill &rarr; <b>Swap life</b> &rarr; tap the other player. Both totals change at once; Undo swaps them back.</td></tr>
     <tr><td>Remember a trigger</td><td>Hold your name pill &rarr; <b>Reminders</b> &rarr; <b>Add reminder</b>: at your upkeep or end step, lose or gain life, draw cards, or another trigger. It shows on your panel when your turn begins (upkeep) or when you end it (end step); a life one has <b>Apply</b>. Up to 3 per player; Restart, Rematch and a new game start without them.</td></tr>
@@ -689,7 +690,8 @@ function makeTable(o) {
   function cmdChip(p) {
     if (!o.commander) return '';
     const parts = [];
-    for (let j = 0; j < n; j++) if (j !== p) parts.push(`<span class="dot" style="background:${SEAT_COLORS[j]}"></span><span class="${st.cmd[p][j] >= 21 ? 'lethal' : ''}">${st.cmd[p][j]}</span>`);
+    /* A count at 0 stays dim, so the chip only stands out once a commander has dealt damage. */
+    for (let j = 0; j < n; j++) if (j !== p) { const z = st.cmd[p][j] === 0 ? ' zero' : ''; parts.push(`<span class="dot${z}" style="background:${SEAT_COLORS[j]}"></span><span class="${st.cmd[p][j] >= 21 ? 'lethal' : z.trim()}">${st.cmd[p][j]}</span>`); }
     return `<span class="chip" data-counters="${p}">${parts.join('<span class="sep"></span>')}</span>`;
   }
   /* The previous player can take the turn back while the pass is the newest change. Not after an extra turn:

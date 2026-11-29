@@ -22,6 +22,8 @@
 #define TAX_PULSE_MS 250
 /* The ring of a game not won yet, white at 60 % on the chip. */
 #define MATCH_RING_OPA 153
+/* A commander damage pair at 0, so the chip only stands out once a commander has dealt damage. */
+#define DAMAGE_ZERO_OPA LV_OPA_40
 /* A chip answers this far above and below its 30 px, a 56 px band in all, so a fingertip that lands a little off
  * it does not change life instead (see chip_hit_test). */
 #define CHIP_TOUCH_EXT 13
@@ -1231,6 +1233,8 @@ static void refresh_panel(table_t *t, uint8_t seat)
         lv_label_set_text_fmt(p->damage_label[pair], "%u", (unsigned)taken);
         lv_obj_set_style_text_color(p->damage_label[pair],
                                     lv_color_hex(taken >= LP_COMMANDER_DAMAGE_LETHAL ? UI_LOSS : UI_TEXT), 0);
+        /* opa, unlike opa_layered, scales the dot and the number as they draw, with no layer. */
+        lv_obj_set_style_opa(p->damage_pair[pair], taken == 0 ? DAMAGE_ZERO_OPA : LV_OPA_COVER, 0);
         lv_obj_remove_flag(p->damage_pair[pair], LV_OBJ_FLAG_HIDDEN);
         pair++;
     }
