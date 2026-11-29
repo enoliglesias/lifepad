@@ -1167,15 +1167,15 @@ static void refresh_panel(table_t *t, uint8_t seat)
     const lp_game_t *g = game();
     const bool active = lp_game_active(g) == seat;
 
-    /* Minus half: the seat color with 20 % black (6 % while pressed); plus half: 12 % white while pressed. */
+    /* Minus half: the seat color with 10 % black (3 % while pressed); plus half: 12 % white while pressed. */
     const lv_color_t base = lpui_seat_color(seat);
     lv_obj_set_style_bg_color(p->panel, base, 0);
     for (int i = 0; i < 2; i++) {
         lv_obj_t *parts[2] = {p->zones[i], p->seams[i]};
         for (int k = 0; k < 2; k++) {
             if (i == 0) {
-                lv_obj_set_style_bg_color(parts[k], lv_color_mix(lv_color_black(), base, 51), 0);
-                lv_obj_set_style_bg_color(parts[k], lv_color_mix(lv_color_black(), base, 15), LV_STATE_PRESSED);
+                lv_obj_set_style_bg_color(parts[k], lv_color_mix(lv_color_black(), base, 26), 0);
+                lv_obj_set_style_bg_color(parts[k], lv_color_mix(lv_color_black(), base, 8), LV_STATE_PRESSED);
             } else {
                 lv_obj_set_style_bg_color(parts[k], lv_color_mix(lv_color_white(), base, 31), LV_STATE_PRESSED);
             }

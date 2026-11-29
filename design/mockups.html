@@ -47,8 +47,8 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 @keyframes flash { 0% { background: rgba(255,255,255,.35); } 100% { background: rgba(255,255,255,0); } }
 .half { position: absolute; top: 0; bottom: 0; width: 50%; cursor: pointer; z-index: 1; }
 /* The minus half is a muted tone of the player's color so the two zones read apart at a glance. */
-.half.minus { left: 0; background: rgba(0,0,0,.2); } .half.plus { right: 0; }
-.half.minus:active { background: rgba(0,0,0,.06); } .half.plus:active { background: rgba(255,255,255,.12); }
+.half.minus { left: 0; background: rgba(0,0,0,.1); } .half.plus { right: 0; }
+.half.minus:active { background: rgba(0,0,0,.03); } .half.plus:active { background: rgba(255,255,255,.12); }
 .sym { position: absolute; font-weight: 500; color: rgba(255,255,255,.72); pointer-events: none; line-height: 1; z-index: 1; }
 .life { position: absolute; left: 0; right: 0; text-align: center; font-weight: 800; line-height: 1; letter-spacing: -2px; pointer-events: none; z-index: 1; }
 .name { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); height: 36px; padding: 0 14px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; background: rgba(0,0,0,.2); white-space: nowrap; z-index: 2; }
