@@ -38,6 +38,9 @@ h1, h2, h3 { line-height: 1.15; margin: 0; letter-spacing: -0.01em; }
 h2 { font-size: clamp(28px, 4vw, 40px); font-weight: 800; }
 h3 { font-size: 19px; font-weight: 700; }
 p { margin: 0 0 12px; }
+/* Grid columns shrink below their content (code blocks, long words) instead of widening the page on a phone. */
+.hero .wrap > *, .feature > *, .demo > *, .guide > *, .cards > *, .dev > *, .step > *, .faq > *, footer .wrap > * { min-width: 0; }
+p code, li code, summary code { overflow-wrap: anywhere; }
 
 /* The page's language: each text exists twice, one per language. */
 html[data-ui='en'] [lang='es'], html[data-ui='es'] [lang='en'] { display: none !important; }
@@ -67,7 +70,7 @@ html[data-ui='en'] [lang='es'], html[data-ui='es'] [lang='en'] { display: none !
 .gh:hover { border-color: var(--text-2); text-decoration: none; }
 .gh svg { width: 18px; height: 18px; fill: currentColor; }
 @media (max-width: 980px) { .nav { display: none; } .tools { margin-left: auto; } }
-@media (max-width: 480px) { .gh span { display: none; } }
+@media (max-width: 480px) { .gh span { display: none; } .top .wrap { gap: 12px; } }
 
 /* ---------- Buttons ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 24px; border-radius: 14px; font: 700 16px/1 inherit; font-family: inherit; cursor: pointer; border: 1px solid transparent; }
@@ -97,6 +100,7 @@ html[data-ui='en'] [lang='es'], html[data-ui='es'] [lang='en'] { display: none !
 .facts { display: flex; flex-wrap: wrap; gap: 10px 26px; color: var(--text-2); font-size: 14px; font-weight: 600; }
 .facts b { color: var(--text); }
 @media (max-width: 900px) { .hero .wrap { grid-template-columns: 1fr; gap: 48px; } .hero { padding: 48px 0 72px; } }
+@media (max-width: 480px) { .hero { padding: 36px 0 56px; } .hero::before { width: 520px; height: 520px; } .lead { font-size: 17px; } .cta .btn { flex: 1 1 100%; } .facts { gap: 8px 18px; } .device { border-radius: 26px; padding: 14px; } }
 
 /* A screenshot in a dark bezel, like the board. */
 .device { position: relative; background: linear-gradient(145deg, #23262d, #121418); border-radius: 34px; padding: 22px; box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.8), 0 0 0 1px #2c3038 inset; max-width: 520px; margin: 0 auto; }
@@ -109,7 +113,7 @@ section { padding: 96px 0; }
 section.alt { background: var(--bg-2); border-top: 1px solid #1a1d23; border-bottom: 1px solid #1a1d23; }
 .head { max-width: 760px; margin-bottom: 52px; }
 .head p { color: var(--text-2); font-size: 18px; margin-top: 16px; }
-@media (max-width: 600px) { section { padding: 64px 0; } .head { margin-bottom: 36px; } }
+@media (max-width: 600px) { section { padding: 64px 0; } .head { margin-bottom: 36px; } .head p { font-size: 16.5px; } }
 
 /* Key ideas */
 .pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
@@ -139,6 +143,7 @@ section.alt { background: var(--bg-2); border-top: 1px solid #1a1d23; border-bot
 .shot { cursor: zoom-in; }
 .caption { color: var(--text-2); font-size: 13px; font-weight: 600; text-align: center; margin-top: 10px; }
 @media (max-width: 900px) { .feature { grid-template-columns: 1fr; gap: 32px; } .feature.flip .text { order: 0; } }
+@media (max-width: 480px) { .feature .text > p { font-size: 16px; } .screens { gap: 12px; } }
 
 /* Live demo */
 .demo { display: grid; grid-template-columns: minmax(0, 560px) 1fr; gap: 56px; align-items: center; }
@@ -152,7 +157,15 @@ section.alt { background: var(--bg-2); border-top: 1px solid #1a1d23; border-bot
 .try .k { width: 40px; height: 40px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; font-weight: 800; color: var(--accent); }
 .try b { display: block; }
 .try span.d { color: var(--text-2); font-size: 15px; }
-@media (max-width: 900px) { .demo { grid-template-columns: 1fr; } }
+/* On one column the pad comes after the player buttons, not above the title. */
+@media (max-width: 900px) {
+  .demo { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .demo > div:not(.demo-frame) { display: contents; }
+  .demo .eyebrow, .demo .seg { align-self: flex-start; }
+  .demo-frame { order: 1; width: 100%; max-width: 520px; align-self: center; margin-bottom: 32px; }
+  .demo .try, .demo > div > :last-child { order: 2; }
+}
+@media (max-width: 480px) { .demo-frame { border-radius: 26px; padding: 14px; } .seg { width: 100%; } .seg button { flex: 1; padding: 11px 8px; } }
 
 /* Gallery */
 .gallery { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
@@ -193,6 +206,7 @@ details > div b { color: var(--text); }
 .specs dt { color: var(--text-2); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .specs dd { margin: 4px 0 0; font-weight: 700; }
 @media (max-width: 980px) { .cards { grid-template-columns: 1fr; } .specs { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 480px) { .card { padding: 22px 20px; } .specs { grid-template-columns: 1fr; } }
 
 .steps { counter-reset: step; display: grid; gap: 18px; }
 .step { background: var(--surface); border: 1px solid #252830; border-radius: var(--radius); padding: 28px; display: grid; grid-template-columns: 52px 1fr; gap: 20px; }
@@ -203,7 +217,7 @@ details > div b { color: var(--text); }
 .install-box { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .note { color: var(--text-2); font-size: 14px; }
 .warn { color: #f0c27a; }
-@media (max-width: 600px) { .step { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .step { grid-template-columns: 1fr; gap: 14px; padding: 22px 20px; } .step::before { width: 44px; height: 44px; border-radius: 13px; font-size: 18px; } pre code { font-size: 12.5px; } }
 
 /* Developers */
 .dev { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
