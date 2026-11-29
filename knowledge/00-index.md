@@ -10,7 +10,7 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
 ## Structure
 
 - **`architecture/`**
-  - [`system-context.md`](architecture/system-context.md): C4 context and containers, repository layout, dependencies, build targets, tests.
+  - [`system-context.md`](architecture/system-context.md): C4 context and containers, repository layout (including the project page and the GitHub workflows), dependencies, build targets, tests.
   - [`firmware.md`](architecture/firmware.md): the ESP-IDF project for the Rev 4.0 board: components, board connections, modules, boot sequence, tasks, storage in NVS, the microSD card (its task, archive, backup and screenshots), memory, touch filtering, LVGL configuration, flash layout and wear, building and flashing.
   - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager and its Go to sheet, the six tables, player panels (out overlay, names, the Monarch's crown and draw reminder, the players' reminder cards), hub and turn timer, sheets (game menu, counters, summary, player detail, player sheet with its keypad, swap and reminders, leave, match, history, drain, winner card), tools, settings (saved names and keyboard), records, battery indicators, dim and sleep, sounds (`lpui_play_sound`), the microSD card (its sub-screen, Restore and the offer at boot), the language switch, loading and saving.
 - **`domain/`**
@@ -34,4 +34,4 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
   - [`0004-own-board-layer.md`](adr/0004-own-board-layer.md)
   - [`0005-text-table-and-instant-language.md`](adr/0005-text-table-and-instant-language.md)
 - **`operational/`**
-  - [`development-workflow.md`](operational/development-workflow.md): TDD, quality gates, building and running the simulator, building and flashing the firmware.
+  - [`development-workflow.md`](operational/development-workflow.md): TDD, quality gates and CI, building and running the simulator (Windows, Linux, macOS), building and flashing the firmware, releases and the project page.

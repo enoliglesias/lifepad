@@ -1,12 +1,10 @@
 # Lifepad
 
-A life counter for Magic: The Gathering (Commander, Standard, ...) running on a Waveshare ESP32-S3-Touch-LCD-4 (480x480 capacitive touch).
+A life counter for Magic: The Gathering (Commander, Standard, ...) that lies in the middle of the table: a 4-inch, 480x480 touch screen that every player reads and taps from their own side. It runs on the Waveshare ESP32-S3-Touch-LCD-4, a ready-made board with no soldering needed.
 
-- Product page: https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?sku=28154
-- Wiki (pinout, schematics per board version, demos, FAQ): https://www.waveshare.com/wiki/ESP32-S3-Touch-LCD-4
-- Rev 4.0 schematic, examples and board support package: https://github.com/waveshareteam/ESP32-S3-Touch-LCD-4
+![A four-player Commander game on Lifepad](web/img/shots/c4-en.webp)
 
-Built with C and [LVGL](https://lvgl.io/). The UI is developed on a PC with a desktop simulator and runs unchanged on the board.
+**Project page:** <https://enoliglesias.github.io/lifepad/>. It has a live demo, the full guide, every screen and a button that installs the firmware from the browser.
 
 ## Features
 
@@ -23,41 +21,75 @@ Built with C and [LVGL](https://lvgl.io/). The UI is developed on a PC with a de
 - Playgroup records per saved name: games, wins and win rate, wins per format, average turn, how each player goes out, who beats them most and their streak, plus the group's totals; a best of three counts once.
 - Layouts facing each other around the table or all on the same side.
 - Dice (d4 to d20, up to five at once) and a coin.
-- Player colors, hold step, brightness, dim and sleep settings.
+- Player colors, hold step, brightness, dim and sleep settings; English and Spanish, switched instantly.
 - With a microSD card: a CSV archive of every finished game, and a text copy of the settings and saved names that survives firmware updates (Settings → microSD card → Restore).
 - Optional sound on the board's buzzer: Off (the default), Alerts (reminders, players out, a fanfare for the winner) or All (also End turn, First player, holds, dice and coin).
-- The game and the settings are saved a few seconds after each change, so a game survives a power loss, and the records apart from them (the simulator keeps them in `lifepad.sav` and `lifepad_records.sav` in its working directory).
+- The game and the settings are saved a few seconds after each change, so a game survives a power loss, and the records apart from them.
 
 [`design/mockups.html`](design/mockups.html) has interactive sketches of every screen and the full guide to the gestures.
 
-## Layout
+## Get one running
 
-- `core/`: hardware-independent game logic and LVGL screens, plus unit tests. `core/assets/` holds generated fonts, icons and the dice and coin images.
-- `sim/`: desktop simulator (SDL2 window, mouse acts as touch).
-- `firmware/`: ESP-IDF project for the board (Rev 4.0): display, touch, backlight, buzzer, saving in NVS, the microSD card and the LVGL port; the clock and the battery are still to come. See [firmware/README.md](firmware/README.md).
-- `tools/`: Python scripts that regenerate `core/assets/`.
-- `design/`: screen sketches and user guide.
+You need a **Waveshare ESP32-S3-Touch-LCD-4, revision 4.0** ([product page](https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?sku=28154)) and a USB-C cable. A microSD card (FAT16 or FAT32) is optional. Older revisions of the board use different chips and are not supported.
 
-## Build and run the simulator (Windows)
+Install the firmware in one of three ways:
 
-Requires Visual Studio Build Tools 2022 (MSVC and CMake). LVGL and SDL2 are downloaded by CMake on the first configure.
+1. **From the browser.** Open the [project page](https://enoliglesias.github.io/lifepad/#install) in Chrome or Edge on a desktop computer, connect the board and press Install.
+2. **With esptool.** Download `lifepad-esp32s3.bin` from the [latest release](https://github.com/enoliglesias/lifepad/releases/latest) and write it at address 0. The saved games are kept near the end of the flash, which the image does not reach, so an update keeps them.
 
-From any PowerShell, this configures, builds, tests and launches the simulator:
+   ```sh
+   pip install esptool
+   python -m esptool --chip esp32s3 write_flash 0x0 lifepad-esp32s3.bin
+   ```
+
+3. **From source**, with ESP-IDF v5.5.6: see [firmware/README.md](firmware/README.md).
+
+If the board is not found, hold BOOT, press RESET, release BOOT and try again.
+
+## Build and run the simulator
+
+The simulator opens the same screens in a window on your computer (the mouse acts as touch). CMake downloads LVGL and SDL2 on the first configure. Each script configures (first run only), builds, runs the tests and launches the simulator.
+
+**Windows.** Requires Visual Studio Build Tools 2022 (MSVC and CMake). From any PowerShell:
 
 ```powershell
 .\scripts\sim.ps1
 ```
 
-Or manually, from a "Developer PowerShell for VS 2022":
+**Linux.** Requires a C compiler, CMake 3.20 or later, Ninja and the X11 headers (on Debian or Ubuntu: `sudo apt install build-essential cmake ninja-build libx11-dev libxext-dev`).
 
-```powershell
-cmake -S sim -B build -G Ninja
-cmake --build build
-ctest --test-dir build
-build\bin\lifepad_sim.exe
+**macOS.** Requires the Xcode command line tools, CMake and Ninja (`brew install cmake ninja`).
+
+On Linux and macOS:
+
+```sh
+./scripts/sim.sh
 ```
 
-LVGL is built as a DLL (`lvgl.dll`, placed next to the executable) because its CMake requires it for MSVC.
+Or step by step (on Windows, from a "Developer PowerShell for VS 2022"):
+
+```sh
+cmake -S sim -B build -G Ninja
+cmake --build build
+ctest --test-dir build --output-on-failure
+build/bin/lifepad_sim
+```
+
+The simulator keeps its game in `lifepad.sav` and `lifepad_records.sav`, and a folder `sdcard/` stands in for the microSD card, all in the folder it runs from. On Windows, LVGL is built as a DLL (`lvgl.dll`, placed next to the executable) because its CMake requires it for MSVC.
+
+## Repository layout
+
+- `core/`: hardware-independent game logic and LVGL screens, plus unit tests. `core/assets/` holds generated fonts, icons and the dice and coin images.
+- `sim/`: desktop simulator (SDL2 window, mouse acts as touch).
+- `firmware/`: ESP-IDF project for the board (Rev 4.0): display, touch, backlight, buzzer, saving in NVS, the microSD card and the LVGL port; the clock and the battery are still to come. See [firmware/README.md](firmware/README.md).
+- `web/`: the project page. `python scripts/build_site.py` assembles it with the design guide (and the firmware, once built) into `build/site`.
+- `tools/`: Python scripts that regenerate `core/assets/`.
+- `design/`: screen sketches and user guide (`mockups.html`), the design rules (`design-rules.md`), brand files and the ideas for what comes next (`ideas.md`).
+- `knowledge/`: how the code is built: architecture, the data each module owns, and decisions.
+
+## Contributing
+
+Issues and pull requests are welcome. Every change keeps the build free of warnings and the tests passing: GitHub Actions builds and tests the simulator on Windows, Linux and macOS and builds the firmware. A change to a screen starts as a sketch in `design/mockups.html` that follows [design/design-rules.md](design/design-rules.md). Logic changes come with unit tests in `core/tests/`. Where a change alters how the code works, it also updates the matching page in `knowledge/`.
 
 ## Authors
 

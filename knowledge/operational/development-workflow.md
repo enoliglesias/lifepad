@@ -13,27 +13,36 @@ Every feature or fix follows Red -> Green -> Refactor:
 
 Logic that touches the display, touch or the OS stays out of `core/` so it remains testable on the host.
 
-## Quality gates (`c-check`)
+## Quality gates
 All must pass with zero warnings in the project's own code:
 - Build (`cmake --build build`): `lifepad_core`, `lifepad_ui`, `lifepad_sim` and the `test_*` executables use `/W4 /WX` on MSVC (`-Wall -Wextra -Werror` elsewhere).
 - `ctest --test-dir build --output-on-failure`.
 - Firmware: `idf.py build` from `firmware/`, with no warnings from `main` or the `lifepad` component (both build with `-Wall -Wextra -Werror`).
+- GitHub Actions (`.github/workflows/ci.yml`) runs the same build and tests on Windows (MSVC), Linux (GCC) and macOS (Clang), and the firmware build, on every push and pull request.
 
-## Building and running the simulator (Windows)
+## Building and running the simulator
 `.\scripts\sim.ps1` from any PowerShell loads the MSVC environment (through a temporary batch file, because nested quotes break `cmd /c` on paths with spaces), configures on first run, builds, runs the tests and launches `build\bin\lifepad_sim.exe`. First configure downloads LVGL and SDL2.
 
 Ninja tracks header dependencies through the compiler's `/showIncludes` prefix, which CMake detects when it first configures. A localized MSVC prints it in the console's code page ("Nota: inclusión del archivo:" in Spanish), so configure and build from the same kind of console, as the script does in one batch file. When they differ the prefix never matches, a header change does not rebuild the files that include it, old struct layouts get linked and MSVC's run-time checks stop the tests (`rules.ninja` shows the detected `msvc_deps_prefix`, and `ninja -C build -t deps <object>` lists no headers). Fix it by deleting `build\CMakeFiles\<cmake version>` and configuring again from the console that builds.
 
 By hand, from a Developer PowerShell: `cmake -S sim -B build -G Ninja`, `cmake --build build`, `ctest --test-dir build`.
 
-## Building and flashing the firmware (Windows)
-Install ESP-IDF v5.5.6 with Espressif's offline installer, open its "ESP-IDF 5.5 PowerShell" (or CMD) and, from `firmware/`:
+On Linux and macOS, `./scripts/sim.sh` does the same with the system compiler (a Debug build). Linux needs `build-essential cmake ninja-build libx11-dev libxext-dev` (Debian, Ubuntu) for SDL2's window; macOS the Xcode command line tools, CMake and Ninja.
+
+## Building and flashing the firmware
+Install ESP-IDF v5.5.6 (Espressif's offline installer on Windows, opening its "ESP-IDF 5.5 PowerShell"; `export.sh` on Linux and macOS) and, from `firmware/`:
 
 - `idf.py build`. The first build downloads the managed components into `firmware/managed_components/` (pinned in `main/idf_component.yml`, locked in `dependencies.lock`) and generates `sdkconfig` from `sdkconfig.defaults`.
-- `idf.py -p COM3 flash monitor` flashes over the board's USB-C (the ESP32-S3's own USB; the COM number may differ) and opens the log. `Ctrl+]` leaves the monitor.
+- `idf.py -p PORT flash monitor` flashes over the board's USB-C (the ESP32-S3's own USB: `COM3` or similar on Windows, `/dev/ttyACM0` on Linux) and opens the log. `Ctrl+]` leaves the monitor.
+- `idf.py merge-bin -o lifepad-esp32s3.bin` joins bootloader, partition table and app into one image for address 0 (`build/lifepad-esp32s3.bin`), which ends before the `lp_state` partition and so keeps the saves.
 - If the port disappears (a crash loop on the USB pins), hold BOOT, press RESET and release BOOT: the board waits in download mode.
 
 After changing `sdkconfig.defaults`, delete `firmware/sdkconfig` (or run `idf.py fullclean`) so the new defaults apply; `idf.py menuconfig` changes only the local `sdkconfig`.
+
+## Releases and the project page
+- A release is a tag `vX.Y.Z` pushed after `UI_VERSION` (`core/src/ui_internal.h`, shown on About) is set to the same number: `release.yml` builds the firmware and publishes `lifepad-esp32s3.bin` on a GitHub release.
+- The project page publishes from `main` through `pages.yml` once the repository's Pages source is "GitHub Actions". To preview it, run `python scripts/build_site.py` (after `idf.py build` for a working install button) and `python -m http.server -d build/site`.
+- The page's screenshots (`web/img/shots/<scene>-<en|es>.webp`) are simulator captures at 480x480. Retake them when a screen they show changes.
 
 ## Regenerating fonts and icons
 `python tools/gen_fonts.py <dir with Montserrat-Medium.ttf, Montserrat-Bold.ttf and Montserrat-ExtraBold.ttf>` and `python tools/gen_icons.py` rewrite `core/assets/`. They need Python 3 with Pillow; the TTFs come from Montserrat release v7.222. Commit the regenerated C files.
@@ -46,7 +55,7 @@ After changing `sdkconfig.defaults`, delete `firmware/sdkconfig` (or run `idf.py
 - The simulator restores `lifepad.sav` (game and settings) and `lifepad_records.sav` (the playgroup records) from its working directory (the repository root with `scripts/sim.ps1`; git ignores both). Delete them to start from the defaults. A folder `sdcard/` there gives the simulator a microSD card (`sdcard/lifepad/GAMES.CSV` and `SETTINGS.TXT`; git ignores it). With a `SETTINGS.TXT` that differs from the defaults, deleting `lifepad.sav` brings up the restore offer at boot.
 - When `lp_settings_t`, `lp_game_t`, `lp_stats_t`, `lp_history_t`, `lp_match_t` or `lp_save_t` change layout, `core/src/save.c` stops building: bump `LP_SAVE_VERSION` and update the expected size there. Older saves are then discarded, settings included, unless `save.c` migrates them (version 12 loads with Sound off; see [persistence](../domain/persistence.md)). Likewise `core/src/records.c` stops building when `lp_records_save_t` changes layout (also through `LP_NAME_SIZE`, `LP_OUT_COUNT` or `LP_MAX_PLAYERS`): bump `LP_RECORDS_VERSION` and update its size; older records are then discarded, never the game.
 
-## Knowledge sync (`sync-knowledge`)
+## Knowledge sync
 Update `knowledge/` to the target state before implementing code that changes architecture, data structures or behavior.
 
 ## Constraints

@@ -21,7 +21,7 @@
 /* The table screens built at startup: one per player count (2-4) and layout. */
 #define LPUI_TABLE_COUNT ((LP_MAX_PLAYERS - 1) * LP_LAYOUT_COUNT)
 
-/* Color tokens from the ui-design skill. */
+/* Color tokens from design/design-rules.md. */
 #define UI_BG 0x0c0d10
 #define UI_SURFACE 0x17191e
 #define UI_SURFACE_2 0x22252c

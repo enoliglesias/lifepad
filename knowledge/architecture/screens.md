@@ -5,7 +5,7 @@ status: active
 
 # Screens
 
-The visual and interaction specification is `design/mockups.html` (1:1 sketches plus the user guide); this page describes how the LVGL code implements it. Design rules and tokens come from the `ui-design` skill.
+The visual and interaction specification is `design/mockups.html` (1:1 sketches plus the user guide); this page describes how the LVGL code implements it. Design rules and tokens are in `design/design-rules.md`.
 
 ## Entry point and ownership
 
@@ -171,7 +171,7 @@ Indicators only, never controls; the rule is in [battery](../domain/battery.md).
 
 ## Theme
 
-Tokens and the player palette are the ones in the `ui-design` skill. Fonts: generated Montserrat ExtraBold (life 84/104/120, titles 34, values 28, and the boot wordmark 46 with only its letters) and Bold (14/16/18), and Medium 12 for captions (`lp_font_caption_12`); every text font holds the Spanish letters and `Ñ` for names, and the built-in Montserrat draws only `LV_SYMBOL_*`; `core/lv_conf_common.h` (shared by the simulator and the firmware) enables the built-ins 12, 14, 16, 18 and 28. `lpui_theme_init` sets the fallback of the generated label and caption fonts to the built-in of the same size (28, 14, 16, 18, 12) at startup, because under MSVC LVGL is a DLL and its fonts' addresses are not constant initializers. The circle cache (`LV_DRAW_SW_CIRCLE_CACHE_SIZE`) holds 12 radii, sized for what one screen draws (about ten); the UI as a whole uses more, and a screen with more than 12 would only redraw its corners more slowly.
+Tokens and the player palette are the ones in `design/design-rules.md`. Fonts: generated Montserrat ExtraBold (life 84/104/120, titles 34, values 28, and the boot wordmark 46 with only its letters) and Bold (14/16/18), and Medium 12 for captions (`lp_font_caption_12`); every text font holds the Spanish letters and `Ñ` for names, and the built-in Montserrat draws only `LV_SYMBOL_*`; `core/lv_conf_common.h` (shared by the simulator and the firmware) enables the built-ins 12, 14, 16, 18 and 28. `lpui_theme_init` sets the fallback of the generated label and caption fonts to the built-in of the same size (28, 14, 16, 18, 12) at startup, because under MSVC LVGL is a DLL and its fonts' addresses are not constant initializers. The circle cache (`LV_DRAW_SW_CIRCLE_CACHE_SIZE`) holds 12 radii, sized for what one screen draws (about ten); the UI as a whole uses more, and a screen with more than 12 would only redraw its corners more slowly.
 
 ## Language
 

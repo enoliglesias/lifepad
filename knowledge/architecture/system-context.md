@@ -29,12 +29,15 @@ The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a 
 - `core/lv_conf_common.h`: the LVGL options shared by the simulator and the firmware.
 - `core/assets/`: generated fonts and icons (`lp_assets.h`; the coin's mana symbols come from the Mana font, see [ADR 0003](../adr/0003-generated-fonts-and-icons.md)) and the license `OFL.txt` with the copyright lines of Montserrat and the Mana font.
 - `tools/`: `gen_fonts.py` and `gen_icons.py`, which regenerate `core/assets/` ([ADR 0003](../adr/0003-generated-fonts-and-icons.md)).
-- `design/mockups.html`: screen sketches and the user guide.
+- `design/mockups.html`: screen sketches and the user guide. With `?demo=2`, `3` or `4` (and `&lang=es`) it shows only one live table scaled to the window, which the project page embeds.
+- `design/design-rules.md`: the design rules, tokens and player palette every screen follows.
 - `design/brand/`: the logo and wordmark as one-color and color SVGs (paths only), for use outside the app.
 - `core/tests/`: `test_game.c`, `test_format.c`, `test_settings.c`, `test_dice.c`, `test_stats.c`, `test_history.c`, `test_match.c`, `test_save.c`, `test_battery.c`, `test_records.c`, `test_text.c`, `test_sound.c`, `test_archive.c`, `test_backup.c`, CTest tests named `game`, `format`, `settings`, `dice`, `stats`, `history`, `match`, `save`, `battery`, `records`, `text`, `sound`, `archive`, `backup`.
 - `sim/`: `main.c`, `lv_conf.h`, `CMakeLists.txt` (the top-level CMake project of the simulator build).
 - `firmware/`: the ESP-IDF project (`CMakeLists.txt`, `sdkconfig.defaults`, `partitions.csv`, `dependencies.lock`, `main/`, `components/lifepad/`); see [firmware](firmware.md).
-- `scripts/sim.ps1`: configure, build, test and launch the simulator from any PowerShell.
+- `scripts/sim.ps1` (Windows) and `scripts/sim.sh` (Linux, macOS): configure, build, test and launch the simulator.
+- `web/`: the project page (`index.html`, `site.css`, `site.js`, the logo and simulator screenshots in English and Spanish under `img/`, and `firmware/manifest.json` for the ESP Web Tools install button). `scripts/build_site.py` assembles it into `build/site` with `design/mockups.html` as `guide.html` and, when `firmware/build` holds a build, the bootloader, partition table and app for the install button.
+- `.github/workflows/`: `ci.yml` (on every push and pull request: the simulator and tests on Windows, Linux and macOS, and the firmware with ESP-IDF v5.5.6 and its single image as an artifact), `pages.yml` (on `main`: builds the firmware and the site and deploys them to GitHub Pages) and `release.yml` (on a `v*` tag: a GitHub release with `lifepad-esp32s3.bin`).
 
 ## Dependencies
 
@@ -42,8 +45,9 @@ The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a 
 - ESP-IDF v5.5.6 and the managed components listed in [firmware](firmware.md), pinned in `firmware/main/idf_component.yml` (firmware).
 - Montserrat v7.222 (SIL OFL 1.1), only as the source of the generated fonts in `core/assets/`.
 - Mana font v1.18.0 (github.com/andrewgioia/mana, SIL OFL 1.1), only as the source of the coin's two symbols, whose SVG path data is embedded in `tools/gen_icons.py`; the symbols are (c) Wizards of the Coast.
-- LVGL is built as a DLL (`lvgl.dll`, next to the simulator executable) because its CMake marks global data `dllimport` for MSVC consumers. SDL2 is linked statically.
-- Toolchain on Windows: Visual Studio Build Tools 2022 (MSVC, CMake, Ninja) for the simulator; the ESP-IDF v5.5.6 installer for the firmware.
+- Under MSVC, LVGL is built as a DLL (`lvgl.dll`, next to the simulator executable) because its CMake marks global data `dllimport` for MSVC consumers; elsewhere it is a static library. SDL2 is linked statically and needs the X11 or Wayland headers on Linux.
+- Toolchains: Visual Studio Build Tools 2022 (MSVC, CMake, Ninja) on Windows, GCC or Clang with CMake and Ninja on Linux and macOS, for the simulator; ESP-IDF v5.5.6 for the firmware.
+- The project page loads Montserrat from Google Fonts and ESP Web Tools 10.4.0 from unpkg; neither is part of the device.
 
 ## Build targets and tests
 

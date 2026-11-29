@@ -9,17 +9,25 @@ ESP-IDF project for the Waveshare ESP32-S3-Touch-LCD-4 **Rev 4.0**. It runs the 
 
 ## Build and flash
 
-From this folder, in the "ESP-IDF 5.5 PowerShell" (or CMD):
+From this folder, in an ESP-IDF shell (the "ESP-IDF 5.5 PowerShell" on Windows, or after `. $IDF_PATH/export.sh` on Linux and macOS):
 
-```powershell
+```sh
 idf.py build
-idf.py -p COM3 flash monitor
+idf.py -p PORT flash monitor
 ```
+
+`PORT` is the board's serial port: `COM3` or similar on Windows, `/dev/ttyACM0` on Linux, `/dev/cu.usbmodem…` on macOS.
 
 - **First build.** It downloads the managed components (`main/idf_component.yml`, locked in `dependencies.lock`) and creates `sdkconfig` from `sdkconfig.defaults`.
 - **Defaults.** Delete `sdkconfig` after changing `sdkconfig.defaults`.
 - **Monitor.** `Ctrl+]` leaves it.
 - **Lost port.** If the port disappears, hold BOOT, press RESET and release BOOT, then flash again.
+
+## Prebuilt images
+
+- **One image.** `idf.py merge-bin -o lifepad-esp32s3.bin` (after a build) joins the bootloader, the partition table and the app into `build/lifepad-esp32s3.bin`, written at address 0 with `python -m esptool --chip esp32s3 write_flash 0x0 lifepad-esp32s3.bin`. It ends before the `lp_state` partition (0xF00000), so writing it keeps the saved game and records.
+- **Releases.** Pushing a tag such as `v0.2.0` runs `.github/workflows/release.yml`, which builds the firmware and publishes a GitHub release with that image. Bump `UI_VERSION` in `core/src/ui_internal.h` (shown on the About screen) to the same number first.
+- **The project page.** `.github/workflows/pages.yml` builds the firmware of `main` and publishes it with `web/` to GitHub Pages, where an install button (ESP Web Tools) writes the three parts at their offsets from Chrome or Edge. It offers to erase the board first on a new install; without erasing, the saves stay.
 
 ## Board references
 

@@ -153,7 +153,7 @@ A cheap BLE button or presentation clicker on the table acts as **End turn** for
 ## Deliberate non-goals
 
 - **Tracking the board** (creatures, tokens, the mana pool): too much input for a shared screen; the cards on the table already do it.
-- **Card text, card art or set symbols**: licensing (see the Wizards of the Coast fan content policy note in `CLAUDE.md`), and storage.
+- **Card text, card art or set symbols**: licensing (see the Wizards of the Coast Fan Content Policy note in `README.md`), and storage.
 - **Card scanning**: needs a camera and a card database.
 - **Partner commanders**: commander damage and tax stay one per player.
 - **Teams and Two-Headed Giant**, and **five or six players**: the screen is laid out for two to four separate players.
