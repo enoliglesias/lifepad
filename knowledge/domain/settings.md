@@ -27,7 +27,7 @@ status: active
 
 The eight colors (`lp_color_t`: blue, red, green, violet, amber, teal, pink, slate) are names only; their RGB values belong to the UI theme ([screens](../architecture/screens.md)). Each value keeps the enum index of the nearest color of the previous palette (indigo, crimson, emerald, violet, copper, ocean, rose, graphite), so a save that stores those indexes loads with similar colors under the same `LP_SAVE_VERSION`.
 
-A game of N players uses seats 1 to N, so it takes the first N default colors: the 2- and 3-player colors are a subset of the 4-player ones. Minimum color difference (CIEDE2000) between the defaults in play, normal / deuteranopia / protanopia vision (Machado 2009, full severity): 2 players 51 / 57 / 55, 3 players 32 / 20 / 17, 4 players 32 / 11 / 7; over the whole palette 14.8 / 5.1 / 5.1. Blue, red and pink have chroma 60 (lightness and hue kept), so they do not glare on the dark screen. Amber is a muted dark yellow, kept apart from red. Blue and violet, a close pair under deuteranopia, are never both defaults.
+A game of N players uses seats 1 to N, so it takes the first N default colors: the 2- and 3-player colors are a subset of the 4-player ones. Minimum color difference (CIEDE2000) between the defaults in play, normal / deuteranopia / protanopia vision (Machado 2009, full severity): 2 players 50 / 57 / 54, 3 players 39 / 20 / 17, 4 players 39 / 11 / 7; over the whole palette 15.1 / 5.1 / 5.1. Red and pink have chroma 60 (lightness and hue kept), so they do not glare on the dark screen. Blue is a plain mid blue, turned away from violet so the two do not look alike. Amber is a muted dark yellow, kept apart from red. Blue and violet, a close pair under deuteranopia, are never both defaults.
 
 ## Names
 

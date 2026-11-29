@@ -4,7 +4,7 @@
 #include "ui_internal.h"
 
 static const uint32_t k_palette[LP_COLOR_COUNT] = {
-    [LP_COLOR_BLUE] = 0x5065cb,
+    [LP_COLOR_BLUE] = 0x1a6dcc,
     [LP_COLOR_RED] = 0xc5483a,
     [LP_COLOR_GREEN] = 0x15803d,
     [LP_COLOR_VIOLET] = 0x7e22ce,
