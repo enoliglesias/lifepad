@@ -82,7 +82,6 @@
     X(LP_TEXT_GAME_RULES_SUB, "Poison, commander damage, Monarch", "Veneno, daño de comandante, Monarca")            \
     X(LP_TEXT_DISPLAY, "Display", "Pantalla")                                                                        \
     X(LP_TEXT_ABOUT, "About", "Acerca de")                                                                           \
-    X(LP_TEXT_ABOUT_SUB, "Version, credits", "Versión, créditos")                                                    \
     X(LP_TEXT_TABLE_SUB, "Hold step %u, turn counter %s, timer %s", "Paso al mantener %u, turnos %s, reloj %s")      \
     X(LP_TEXT_ON, "on", "sí")                                                                                        \
     X(LP_TEXT_OFF, "off", "no")                                                                                      \
@@ -350,11 +349,11 @@
     X(LP_TEXT_SOUND_ALERTS, "Alerts", "Avisos")                                                                      \
     X(LP_TEXT_SOUND_ALL, "All", "Todo")                                                                              \
     X(LP_TEXT_MICROSD_CARD, "microSD card", "Tarjeta microSD")                                                       \
-    X(LP_TEXT_CARD_SUB_SAME, "Backup up to date", "Copia al día")                                                    \
-    X(LP_TEXT_CARD_SUB_DIFFERS, "Backup differs", "Copia distinta")                                                  \
-    X(LP_TEXT_CARD_SUB_NO_COPY, "No backup yet", "Sin copia aún")                                                    \
+    X(LP_TEXT_CARD_SUB_SAME, "Up to date", "Al día")                                                                 \
+    X(LP_TEXT_CARD_SUB_DIFFERS, "Differs", "Distinta")                                                               \
+    X(LP_TEXT_CARD_SUB_NO_COPY, "No copy yet", "Sin copia")                                                          \
     X(LP_TEXT_CARD_SUB_NO_CARD, "No card", "Sin tarjeta")                                                            \
-    X(LP_TEXT_CARD_SUB_UNREADABLE, "Backup unreadable", "Copia ilegible")                                            \
+    X(LP_TEXT_CARD_SUB_UNREADABLE, "Unreadable", "Ilegible")                                                         \
     X(LP_TEXT_CARD, "Card", "Tarjeta")                                                                               \
     X(LP_TEXT_CARD_READY, "Ready", "Lista")                                                                          \
     X(LP_TEXT_CARD_NOT_FOUND, "Not found", "No encontrada")                                                          \
@@ -373,6 +372,33 @@
     X(LP_TEXT_CARD_NOTE_NO_CARD,                                                                                     \
       "Insert a FAT16 or FAT32 card and restart the board: it looks for one only when it starts. Without a card, games are not archived and the settings are not copied.", \
       "Mete una tarjeta FAT16 o FAT32 y reinicia: solo la busca al arrancar. Sin tarjeta, ni se archivan las partidas ni se copian los ajustes.") \
+    X(LP_TEXT_MICROSD_TILE, "microSD", "microSD")                                                                    \
+    X(LP_TEXT_VERSION_SHORT, "v%s", "v%s")                                                                           \
+    X(LP_TEXT_WIFI, "Wi-Fi", "Wi-Fi")                                                                                \
+    X(LP_TEXT_WIFI_SUB_OFF, "Turned off", "Apagado")                                                                 \
+    X(LP_TEXT_WIFI_SUB_NONE, "Not available", "No disponible")                                                       \
+    X(LP_TEXT_WIFI_TEXT,                                                                                             \
+      "Use your phone to edit names and settings, read the records, download the game archive and check the system.", \
+      "Desde el móvil puedes editar los nombres y los ajustes, ver los récords, descargar el archivo de partidas y consultar el estado del sistema.") \
+    X(LP_TEXT_WIFI_NOTE,                                                                                             \
+      "Lifepad makes its own network: nothing goes to the internet. It stays on only while this screen is open.", \
+      "Lifepad crea su propia red: nada sale a internet. Solo está encendida mientras esta pantalla esté abierta.") \
+    X(LP_TEXT_WIFI_NOTE_NONE, "This build has no Wi-Fi.", "Esta versión no tiene Wi-Fi.")                            \
+    X(LP_TEXT_WIFI_TIMEOUT, "Turned off after 10 minutes without use.", "Se ha apagado tras 10 minutos sin uso.")    \
+    X(LP_TEXT_WIFI_FAILED, "Wi-Fi could not start.", "No se ha podido encender el Wi-Fi.")                           \
+    X(LP_TEXT_WIFI_TURN_ON, "Turn on Wi-Fi", "Encender el Wi-Fi")                                                    \
+    X(LP_TEXT_WIFI_STARTING, "Turning on...", "Encendiendo...")                                                      \
+    X(LP_TEXT_WIFI_TRY_AGAIN, "Try again", "Reintentar")                                                             \
+    X(LP_TEXT_WIFI_JOIN, "· Join", "· Conéctate")                                                                    \
+    X(LP_TEXT_WIFI_OPEN, "· Open", "· Abre")                                                                         \
+    X(LP_TEXT_WIFI_PASSWORD, "Password", "Contraseña")                                                               \
+    X(LP_TEXT_WIFI_OFF_NOTE,                                                                                         \
+      "Turns off when you leave or after 10 min idle.", \
+      "Se apaga al salir o tras 10 min sin uso.") \
+    X(LP_TEXT_WIFI_TURN_OFF, "Turn off", "Apagar")                                                                   \
+    X(LP_TEXT_WIFI_NO_PHONES, "No phones yet", "Ningún móvil aún")                                                   \
+    X(LP_TEXT_WIFI_PHONE_ONE, "%u phone", "%u móvil")                                                                \
+    X(LP_TEXT_WIFI_PHONE_MANY, "%u phones", "%u móviles")                                                            \
     X(LP_TEXT_RESTORE_SETTINGS, "Restore settings", "Restaurar ajustes")                                             \
     X(LP_TEXT_CARD_OFFER_TITLE, "Settings on the card", "Ajustes en la tarjeta")                                     \
     X(LP_TEXT_CARD_OFFER,                                                                                            \

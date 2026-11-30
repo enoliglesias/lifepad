@@ -70,6 +70,7 @@ typedef enum {
     UI_SETTINGS_DISPLAY,
     UI_SETTINGS_ABOUT,
     UI_SETTINGS_CARD,
+    UI_SETTINGS_WIFI,
     UI_SETTINGS_NAMES,    /* saved names, opened from Players */
     UI_SETTINGS_KEYBOARD, /* name keyboard, opened from the saved names */
     UI_SETTINGS_COUNT
@@ -269,6 +270,8 @@ void lpui_records_load(void);
 void lpui_records_page_create(lv_obj_t *page);
 void lpui_records_create(void);
 void lpui_records_refresh(void);
+/* The records as they stand, for the companion page. */
+const lp_records_t *lpui_records_current(void);
 /* Counts the game that just ended (lp_stats_end done), when it counts. */
 void lpui_records_game_ended(void);
 /* After a winner fix on the ended game: counts it again in place of the count it had; `match_was_decided`
@@ -286,6 +289,15 @@ void lpui_card_save_check(void);
 void lpui_card_game_ended(void);
 /* Builds the microSD card sub-screen on `screen`; refresh it before showing it. */
 void lpui_card_build(lv_obj_t *screen, lv_event_cb_t on_back);
+
+/* ui_wifi.c */
+void lpui_wifi_build(lv_obj_t *screen, lv_event_cb_t on_back);
+/* Shows the screen's state as it is on opening: off, or the timeout or failure that ended the last session. */
+void lpui_wifi_refresh(void);
+/* The Settings page's Wi-Fi tile caption ("Turned off", or "Not available" without Wi-Fi). */
+void lpui_wifi_set_status_label(lv_obj_t *label);
+/* Whether Wi-Fi is starting or on: the screen then neither dims nor sleeps. */
+bool lpui_wifi_is_on(void);
 void lpui_card_refresh(void);
 /* The Settings page's subtitle for the card row, kept up to date by the card. */
 void lpui_card_set_status_label(lv_obj_t *label);

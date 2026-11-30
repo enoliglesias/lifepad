@@ -50,5 +50,8 @@
 #define LV_USE_SLIDER 1
 #define LV_USE_SWITCH 1
 #define LV_USE_BUTTONMATRIX 1
+/* The Wi-Fi screen's QR codes, drawn on a canvas. */
+#define LV_USE_CANVAS 1
+#define LV_USE_QRCODE 1
 
 #endif

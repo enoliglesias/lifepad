@@ -179,6 +179,18 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .rowi.compact { min-height: 58px; }
 /* Two rows side by side, for the last line of the Settings page. */
 .rowpair { display: flex; gap: 8px; } .rowpair .rowi { flex: 1; min-width: 0; padding: 0 12px 0 16px; }
+/* The Settings page's last line: three tiles with a one-word caption and no chevron. */
+.rowpair.tri .rowi { padding: 0 14px; } .rowpair.tri .rowi .sub { font-size: 13px; }
+.wifi-cols { display: flex; gap: 8px; margin-top: 10px; }
+.wifi-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.wifi-col .step { align-self: stretch; font-size: 14px; font-weight: 700; color: var(--text-2); }
+.wifi-col .step b { color: var(--accent); }
+.qr { width: 140px; height: 140px; border-radius: 14px; background: #fff; display: grid; place-items: center; }
+.wifi-col .val { font-size: 18px; font-weight: 800; letter-spacing: .5px; text-align: center; line-height: 1.25; }
+.wifi-col .val small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--text-2); letter-spacing: 0; }
+.wifi-chip { margin-left: auto; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--surface-2); display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+.wifi-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--gain); }
+.wifi-text { margin: 18px 0 0; font-size: 16px; font-weight: 700; line-height: 1.45; }
 .card-note { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--text-2); }
 .rowi .sub { font-size: 12px; font-weight: 600; color: var(--text-2); display: block; }
 .rowi .grow { flex: 1; }
@@ -434,6 +446,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Name the players</td><td>Settings &rarr; <b>Players</b> &rarr; pick a seat &rarr; <b>Name</b>. Choose one of up to 8 saved names (your playgroup) or keep "Player N". Add or change a saved name with the on-screen keyboard (up to 8 letters). Names replace "Player N" on the panels and in the sheets.</td></tr>
     <tr><td>Turn it off</td><td>Just switch it off. The game and the settings are saved a few seconds after every change, so after power returns <b>Resume game</b> is still on the Play page. The turn timer, the summary statistics and the history (so Undo still works) are kept too (the times to within about 30 s).</td></tr>
     <tr><td>Keep every game on a card</td><td>Put a microSD card (FAT16 or FAT32) in the slot before switching on. Every finished game adds a line to <code>lifepad/GAMES.CSV</code>, which opens in a spreadsheet: format, players, winner, length and how each player went out. The settings and saved names are copied to <code>lifepad/SETTINGS.TXT</code> after each change. If an update resets them, the board offers to restore them when it starts; Settings &rarr; <b>microSD card</b> &rarr; <b>Restore settings</b> does it too (two taps).</td></tr>
+    <tr><td>Use your phone</td><td>Settings &rarr; <b>Wi-Fi</b> &rarr; <b>Turn on Wi-Fi</b>. Scan the first QR code to join the pad&rsquo;s own network (a new password each time) and the second to open its page: the saved names and every setting on the phone&rsquo;s keyboard, the playgroup records, the game archive and settings copy from the microSD card, and the system&rsquo;s status and log. Phones warn that the network has no internet: stay connected. Leaving the screen, or 10 minutes without use, turns Wi-Fi off; nothing goes to the internet.</td></tr>
     <tr><td>Track poison</td><td>Off by default. Settings &rarr; Game rules &rarr; <b>Poison counters</b> adds a poison chip to each panel and a Poison row to the counters sheet.</td></tr>
     <tr><td>Leave the game</td><td>Game menu &rarr; <b>Main menu</b>. One tap is enough because the game is kept: the Play page shows <b>Resume game</b> until you start a new one.</td></tr>
     <tr><td>See how the game is going</td><td>Game menu &rarr; <b>Summary</b>: game time, rounds, and per player the turns played, time spent in their turns (with the average), life lost and gained, commander damage dealt, and who is out since which round. The player with the longest single turn shows their time in gold. Tap a player for the detail: longest turn, lowest life, commander damage dealt and taken, time as Monarch and how they went out.</td></tr>
@@ -530,6 +543,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
   <h2>microSD card</h2>
   <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">With a FAT16 or FAT32 card in the slot when the board starts, every finished game is added to <code>lifepad/GAMES.CSV</code> (one line per game, separated by semicolons so a spreadsheet opens it as it is) and the settings and saved names are copied to <code>lifepad/SETTINGS.TXT</code> after each change. That copy is plain text that later firmware still reads, so an update that resets the settings can bring them back. Without a card everything works as before. The BOOT key saves a screenshot to the card (a development tool, not shown on screen).</p>
   <div class="row" id="card-row"></div>
+</section>
+
+<section>
+  <h2>Wi-Fi and the companion page</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Settings &rarr; <b>Wi-Fi</b> opens a network of the pad&rsquo;s own and serves a page to phones: the saved names and every setting, typed on the phone&rsquo;s keyboard, the playgroup records, the game archive and settings copy from the microSD card, and a status page with everything the board knows about itself. The network is up only while this screen is shown, has a new password every time, and turns off after 10 minutes without use. Nothing goes to the internet. The QR codes below are placeholders: the board draws real ones.</p>
+  <div class="row" id="wifi-row"></div>
 </section>
 
 <section class="doc">
@@ -1483,9 +1502,10 @@ const pages = [
       <div class="rowi"><span class="grow">Table<span class="sub">Hold step 5, turn counter on, timer off</span></span><span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">Game rules<span class="sub">Poison, commander damage, Monarch</span></span><span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">Display<span class="sub">Brightness 70 %, sleep after 15 min</span></span><span class="chev">&rsaquo;</span></div>
-      <div class="rowpair">
-        <div class="rowi"><span class="grow">microSD card<span class="sub">Backup up to date</span></span><span class="chev">&rsaquo;</span></div>
-        <div class="rowi"><span class="grow">About<span class="sub">Version, credits</span></span><span class="chev">&rsaquo;</span></div>
+      <div class="rowpair tri">
+        <div class="rowi"><span class="grow">microSD<span class="sub">Up to date</span></span></div>
+        <div class="rowi"><span class="grow">Wi-Fi<span class="sub">Turned off</span></span></div>
+        <div class="rowi"><span class="grow">About<span class="sub">v0.1.0</span></span></div>
       </div>
     </div>${hints(5)}</div>`,
 ];
@@ -2046,6 +2066,71 @@ const rulesScreen = el(sub('Game rules', `
 rulesScreen.querySelectorAll('.rowi').forEach(r => r.onclick = () => r.querySelector('.toggle').classList.toggle('on'));
 figure('settings-row', 'Game rules', ['Tap a row to toggle it. Hidden counters keep their values; turning them back on shows them again.'], rulesScreen, true);
 
+/* ================= Wi-Fi ================= */
+/* A placeholder QR code: the three finder squares and modules from a seeded generator, so the sketch reads as one
+ * without a QR library. The board draws real codes with LVGL's QR widget. */
+function fakeQR(seed, px) {
+  const n = 29, cell = px / (n + 2);
+  let r = seed >>> 0;
+  const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) >>> 24) & 1;
+  const finder = (x, y) => (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
+  const inFinder = (x, y, ox, oy) => { const dx = x - ox, dy = y - oy; return Math.max(Math.abs(dx - 3), Math.abs(dy - 3)) !== 2 && Math.max(Math.abs(dx - 3), Math.abs(dy - 3)) <= 3; };
+  let rects = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let on;
+    if (finder(x, y)) on = inFinder(x, y, x < 7 ? 0 : n - 7, y < 7 ? 0 : n - 7);
+    else if ((x === 7 || x === n - 8) && y < 8 || (y === 7 || y === n - 8) && x < 8 || x === 7 && y >= n - 8 || y === 7 && x >= n - 8) on = false;
+    else on = rnd();
+    if (on) rects += `<rect x="${(x + 1) * cell}" y="${(y + 1) * cell}" width="${cell + .3}" height="${cell + .3}"/>`;
+  }
+  return `<svg width="${px}" height="${px}" viewBox="0 0 ${px} ${px}" fill="#0c0d10">${rects}</svg>`;
+}
+/* `state`: 'off', 'starting', 'on', 'failed' or 'timeout'. */
+function wifiScreen(state, phones) {
+  const on = state === 'on';
+  const chip = on ? `<div class="wifi-chip"><i></i>${phones === 0 ? 'No phones yet' : phones === 1 ? '1 phone' : `${phones} phones`}</div>` : '';
+  const head = `<div class="page sub"><div style="display:flex;align-items:center;gap:14px"><div class="back">&lsaquo;</div><div class="title" style="margin:0">Wi-Fi</div>${chip}</div>`;
+  if (on) {
+    return head + `<div class="wifi-cols">
+        <div class="wifi-col"><div class="step"><b>1</b> &middot; Join</div><div class="qr">${fakeQR(7, 128)}</div>
+          <div class="val">Lifepad-7F3A<small>Password</small>k7m2p9qa3x</div></div>
+        <div class="wifi-col"><div class="step"><b>2</b> &middot; Open</div><div class="qr">${fakeQR(42, 128)}</div>
+          <div class="val">192.168.4.1</div></div>
+      </div>
+      <p class="card-note" style="margin-top:auto;margin-bottom:12px">Turns off when you leave or after 10 min idle.</p>
+      <div class="btnrow" style="margin-top:0;margin-bottom:24px"><div class="secondary" data-wifi-off>Turn off</div></div></div>`;
+  }
+  const note = state === 'timeout' ? 'Turned off after 10 minutes without use.'
+    : state === 'failed' ? 'Wi-Fi could not start.'
+    : 'Lifepad makes its own network: nothing goes to the internet. It stays on only while this screen is open.';
+  const label = state === 'starting' ? 'Turning on&hellip;' : state === 'failed' ? 'Try again' : 'Turn on Wi-Fi';
+  return head + `<p class="wifi-text">Use your phone to edit names and settings, read the records, download the game archive and check the system.</p>
+      <p class="card-note" style="margin-top:14px${state === 'failed' ? ';color:var(--loss)' : state === 'timeout' ? ';color:var(--accent)' : ''}">${note}</p>
+      <div class="btnrow" style="margin-bottom:24px"><div class="primary${state === 'starting' ? ' off' : ''}" data-wifi-on>${label}</div></div></div>`;
+}
+{
+  const live = el('<div style="position:absolute;inset:0"></div>');
+  const show = (state, phones) => {
+    live.innerHTML = wifiScreen(state, phones);
+    const onBtn = live.querySelector('[data-wifi-on]'), offBtn = live.querySelector('[data-wifi-off]');
+    if (onBtn && state !== 'starting') onBtn.onclick = () => { show('starting'); setTimeout(() => show('on', 0), 700); setTimeout(() => { if (live.querySelector('[data-wifi-off]')) show('on', 1); }, 3200); };
+    if (offBtn) offBtn.onclick = () => show('off');
+  };
+  show('off');
+  figure('wifi-row', 'Wi-Fi: off', [
+    'Settings &rarr; <b>Wi-Fi</b>, the middle tile on the Settings page&rsquo;s last line (its caption: "Turned off"; Wi-Fi is never on outside this screen, and it is off at every boot).',
+    '<b>Turn on Wi-Fi</b> starts the network; the button reads "Turning on&hellip;" for the fraction of a second that takes. Try it: a phone joins a moment later.',
+  ], live, true);
+}
+figure('wifi-row', 'Wi-Fi: on', [
+  '<b>1 &middot; Join</b>: phone cameras recognise the code and offer to join the network; the name and password are also in text. The network is <b>Lifepad-</b> and the end of the board&rsquo;s address, so two pads have different names. The password is new every time Wi-Fi is turned on.',
+  '<b>2 &middot; Open</b>: the page&rsquo;s address. Phones warn that the network has no internet: that is expected, stay connected.',
+  'The chip counts the phones connected. The screen does not dim or sleep while Wi-Fi is on. Back, or any other way out of this screen, turns it off, and so do 10 minutes without a request from a phone.',
+], wifiScreen('on', 1));
+figure('wifi-row', 'Wi-Fi: turned off by the timeout', [
+  'After 10 minutes without a request from a phone the network goes down and the screen says so. If it cannot start (for instance, not enough memory), it reads "Wi-Fi could not start." in red, with <b>Try again</b>; the pad keeps playing either way.',
+], wifiScreen('timeout'));
+
 /* ================= microSD card ================= */
 /* `state`: 'differs' (the card's copy is not this pad's settings), 'same' or 'none' (no card). */
 function cardScreen(state) {
@@ -2075,7 +2160,7 @@ function cardScreen(state) {
   return screen;
 }
 figure('card-row', 'microSD card: a different copy', [
-  'Settings &rarr; <b>microSD card</b> (beside About on the Settings page, whose subtitle reads "Backup up to date", "Backup differs", "No backup yet", "Backup unreadable" or "No card"). The copy differs when the card came from another pad, or the board lost its settings in an update.',
+  'Settings &rarr; <b>microSD</b> (the first of the three tiles on the Settings page\'s last line, whose caption reads "Up to date", "Differs", "No copy yet", "Unreadable" or "No card"). The copy differs when the card came from another pad, or the board lost its settings in an update.',
   '<b>Restore settings</b> takes two taps within 3 s, like Reset records. It replaces every setting and saved name at once: the language, brightness, sound and a game in progress (its colors and names) follow straight away. The playgroup records are not part of the copy.',
 ], cardScreen('differs'), true);
 figure('card-row', 'microSD card: up to date', [
@@ -2261,7 +2346,14 @@ const ES = new Map(Object.entries({
   'Brightness 70 %, sleep after 15 min': 'Brillo 70 %, apagar a los 15 min', 'About': 'Acerca de',
   'microSD card': 'Tarjeta microSD', 'Backup up to date': 'Copia al día', 'Version, credits': 'Versión, créditos',
   'Card': 'Tarjeta', 'Ready': 'Lista', 'Not found': 'No encontrada', 'Settings copy': 'Copia de ajustes',
-  'Differs from this pad': 'Distinta de este pad', 'Up to date': 'Al día', 'Names on the card': 'Nombres en la tarjeta',
+  'Up to date': 'Al día', 'Turned off': 'Apagado', 'v0.1.0': 'v0.1.0', 'microSD': 'microSD', 'Wi-Fi': 'Wi-Fi',
+  'Use your phone to edit names and settings, read the records, download the game archive and check the system.': 'Desde el móvil puedes editar los nombres y los ajustes, ver los récords, descargar el archivo de partidas y consultar el estado del sistema.',
+  'Lifepad makes its own network: nothing goes to the internet. It stays on only while this screen is open.': 'Lifepad crea su propia red: nada sale a internet. Solo está encendida mientras esta pantalla esté abierta.',
+  'Turn on Wi-Fi': 'Encender el Wi-Fi', 'Turning on…': 'Encendiendo…', 'Try again': 'Reintentar', 'Turn off': 'Apagar',
+  'Wi-Fi could not start.': 'No se ha podido encender el Wi-Fi.', 'Turned off after 10 minutes without use.': 'Se ha apagado tras 10 minutos sin uso.',
+  'Password': 'Contraseña', 'No phones yet': 'Ningún móvil aún', '1 phone': '1 móvil',
+  'Turns off when you leave or after 10 min idle.': 'Se apaga al salir o tras 10 min sin uso.', '· Join': '· Conéctate', '· Open': '· Abre',
+  'Differs from this pad': 'Distinta de este pad', 'Names on the card': 'Nombres en la tarjeta',
   'Restore settings': 'Restaurar ajustes', 'Settings on the card': 'Ajustes en la tarjeta', 'Keep defaults': 'Mantener',
   'Restore': 'Restaurar',
   "Restore replaces every setting and saved name on this pad with the card's copy.": 'Restaurar cambia todos los ajustes y nombres guardados de este pad por los de la copia.',

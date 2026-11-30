@@ -221,6 +221,45 @@ static void play_sound(lp_sound_t sound)
     SDL_Log("Sound: %s", (unsigned)sound < LP_SOUND_COUNT ? k_names[sound] : "unknown");
 }
 
+/* The simulator has no network: Wi-Fi "comes on" half a second after it is started, with a fixed network and no
+ * server, so the Wi-Fi screen can be designed. LIFEPAD_WIFI_PHONES sets the phones it reports. */
+static uint32_t s_wifi_since;
+static lp_wifi_state_t s_wifi_state = LP_WIFI_OFF;
+
+static bool wifi_start(void)
+{
+    s_wifi_state = LP_WIFI_STARTING;
+    s_wifi_since = SDL_GetTicks();
+    return true;
+}
+
+static void wifi_stop(void)
+{
+    s_wifi_state = LP_WIFI_OFF;
+}
+
+static bool read_wifi(lp_wifi_status_t *status)
+{
+    const uint32_t now = SDL_GetTicks();
+    if (s_wifi_state == LP_WIFI_STARTING && now - s_wifi_since >= 500) {
+        s_wifi_state = LP_WIFI_ON;
+        s_wifi_since = now;
+    }
+    memset(status, 0, sizeof *status);
+    status->state = s_wifi_state;
+    if (s_wifi_state == LP_WIFI_ON) {
+        static const uint8_t mac[6] = {0x02, 0x00, 0x00, 0x00, 0x7f, 0x3a};
+        static const uint8_t random[LP_WIFI_PASSWORD_LEN] = {9, 17, 10, 23, 12, 30, 13, 0, 24, 20};
+        lp_wifi_network_name(mac, status->name);
+        lp_wifi_make_password(random, status->password);
+        snprintf(status->url, sizeof status->url, "http://192.168.4.1/");
+        const char *phones = SDL_getenv("LIFEPAD_WIFI_PHONES");
+        status->phones = phones != NULL ? (uint8_t)atoi(phones) : 0;
+        status->idle_s = (now - s_wifi_since) / 1000u;
+    }
+    return true;
+}
+
 int main(void)
 {
     lv_init();
@@ -250,6 +289,9 @@ int main(void)
         .save_records = save_records,
         .read_time = read_time,
         .play_sound = play_sound,
+        .wifi_start = wifi_start,
+        .wifi_stop = wifi_stop,
+        .read_wifi = read_wifi,
     };
     if (card_present()) {
         platform.archive_game = archive_game;

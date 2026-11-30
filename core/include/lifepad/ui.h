@@ -12,6 +12,7 @@
 #include "lifepad/save.h"
 #include "lifepad/settings.h"
 #include "lifepad/sound.h"
+#include "lifepad/wifi.h"
 
 /* Native resolution of the Waveshare ESP32-S3-Touch-LCD-4. */
 #define LP_SCREEN_W 480
@@ -72,6 +73,16 @@ typedef struct {
      * only after the settings changed: it must not block, and `text` is valid only during the call. On false the
      * UI tries again 3 s later. May be NULL: no backup, and the screens show no card. */
     bool (*save_backup)(const char *text);
+    /* Starts the board's own Wi-Fi network and the companion page's server (knowledge/architecture/companion.md) and
+     * returns at once: `read_wifi` then reports starting, then on or failed. Returns false when it cannot even try.
+     * Called from LVGL context: it must not block (on the board, a task starts the network). May be NULL: the build
+     * has no Wi-Fi, and so must `wifi_stop` and `read_wifi` be. */
+    bool (*wifi_start)(void);
+    /* Stops the network and the server, and returns at once. Called from LVGL context; harmless when already off. */
+    void (*wifi_stop)(void);
+    /* Copies the last Wi-Fi status into `status` and returns true. Called from LVGL context every second while the
+     * Wi-Fi screen is shown: it must not block or take the LVGL lock, only copy. */
+    bool (*read_wifi)(lp_wifi_status_t *status);
 } lp_ui_platform_t;
 
 /* Builds every screen once on the active LVGL display and shows the main menu. Call it once, after
@@ -84,5 +95,23 @@ typedef struct {
  * and the first-player pick. Returns false (building nothing) if `game` or `settings` is NULL or the
  * UI was already created. */
 bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform_t *platform, uint32_t seed);
+
+/* For the companion page's server. Each must be called holding the LVGL lock, after lp_ui_create, and none blocks. */
+
+/* Writes the current settings and saved names as the backup text (lp_backup_write) and returns its length; 0 when
+ * it does not fit in `size` (LP_BACKUP_TEXT_MAX always does). */
+size_t lp_ui_settings_text(char *out, size_t size);
+
+/* Reads a backup text (lp_backup_read) and, when it is valid, applies it as Restore does, without leaving the
+ * screen shown; returns whether it applied. A game in progress keeps going with the new names and colors. */
+bool lp_ui_apply_settings_text(const char *text);
+
+/* The playgroup records (lp_export_records) and the current game (lp_export_game) as JSON; returns the length, or 0
+ * when there is no game or the text does not fit in `size` (LP_EXPORT_RECORDS_MAX, LP_EXPORT_GAME_MAX). */
+size_t lp_ui_records_json(char *out, size_t size);
+size_t lp_ui_game_json(char *out, size_t size);
+
+/* The language the screens show. */
+lp_language_t lp_ui_language(void);
 
 #endif

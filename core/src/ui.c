@@ -194,6 +194,13 @@ static void on_idle_check(lv_timer_t *timer)
     }
     const lp_settings_t *settings = lpui_state.settings;
     const uint32_t inactive = lv_display_get_inactive_time(NULL);
+    /* While Wi-Fi is on, the screen showing its codes stays as it is. */
+    if (lpui_wifi_is_on()) {
+        if (s_dimmed) {
+            lpui_apply_brightness();
+        }
+        return;
+    }
     const bool keep_awake = settings->stay_awake_in_game && lpui_table_is_screen(lv_screen_active());
     const uint32_t sleep_ms = (uint32_t)settings->sleep_minutes * MS_PER_MINUTE;
 

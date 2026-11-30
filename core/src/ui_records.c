@@ -96,6 +96,11 @@ void lpui_records_load(void)
     lp_records_pack(&s_stored, &s_book);
 }
 
+const lp_records_t *lpui_records_current(void)
+{
+    return &s_book.records;
+}
+
 void lpui_records_save_check(void)
 {
     const lp_ui_platform_t *platform = lpui_state.platform;

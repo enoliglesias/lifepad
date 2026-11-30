@@ -84,6 +84,7 @@ static layout_choice_t s_layout_ctx[2][LP_LAYOUT_COUNT] = {
 };
 static lpui_settings_screen_t s_settings_ctx[UI_SETTINGS_COUNT] = {
     UI_SETTINGS_PLAYERS, UI_SETTINGS_TABLE, UI_SETTINGS_RULES, UI_SETTINGS_DISPLAY, UI_SETTINGS_ABOUT, UI_SETTINGS_CARD,
+    UI_SETTINGS_WIFI,
 };
 
 static lp_format_t s_choice_format = LP_FORMAT_COMMANDER;
@@ -498,6 +499,18 @@ static lv_obj_t *add_settings_row_at(lv_obj_t *page, int32_t x, int32_t y, int32
     return detail;
 }
 
+/* A third of the last line: the title over a one-word caption, with no chevron. Returns the caption. */
+static lv_obj_t *add_settings_tile(lv_obj_t *page, int32_t x, int32_t w, lpui_settings_screen_t *ctx, lp_text_t title)
+{
+    lv_obj_t *tile = lpui_button(page, UI_BTN_ROW, w, 60, on_settings_row, ctx);
+    lv_obj_set_pos(tile, x, 386);
+    lv_obj_t *name = lpui_label_text(tile, &lp_font_bold_16, UI_TEXT, title);
+    lv_obj_set_pos(name, 14, 10);
+    lv_obj_t *caption = lpui_label(tile, &lp_font_caption_12, UI_TEXT_2, "");
+    lv_obj_set_pos(caption, 14, 33);
+    return caption;
+}
+
 static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_screen_t *ctx, lp_text_t title,
                                   lp_text_t sub)
 {
@@ -520,12 +533,14 @@ static void build_settings(lv_obj_t *page)
     s_table_sub = add_settings_row(page, 182, &s_settings_ctx[UI_SETTINGS_TABLE], LP_TEXT_TABLE, UI_NO_TEXT);
     add_settings_row(page, 250, &s_settings_ctx[UI_SETTINGS_RULES], LP_TEXT_GAME_RULES, LP_TEXT_GAME_RULES_SUB);
     s_display_sub = add_settings_row(page, 318, &s_settings_ctx[UI_SETTINGS_DISPLAY], LP_TEXT_DISPLAY, UI_NO_TEXT);
-    /* Two half rows on the last line: a sixth full row would not fit above the page hint. */
-    const int32_t half = (PAGE_W - SETTINGS_PAIR_GAP) / 2;
-    lpui_card_set_status_label(add_settings_row_at(page, 40, 386, half, &s_settings_ctx[UI_SETTINGS_CARD],
-                                                   LP_TEXT_MICROSD_CARD, UI_NO_TEXT));
-    add_settings_row_at(page, 40 + half + SETTINGS_PAIR_GAP, 386, half, &s_settings_ctx[UI_SETTINGS_ABOUT],
-                        LP_TEXT_ABOUT, LP_TEXT_ABOUT_SUB);
+    /* Three tiles on the last line: a sixth full row would not fit above the page hint. */
+    const int32_t third = (PAGE_W - 2 * SETTINGS_PAIR_GAP) / 3;
+    lpui_card_set_status_label(add_settings_tile(page, 40, third, &s_settings_ctx[UI_SETTINGS_CARD], LP_TEXT_MICROSD_TILE));
+    lpui_wifi_set_status_label(add_settings_tile(page, 40 + third + SETTINGS_PAIR_GAP, third,
+                                                 &s_settings_ctx[UI_SETTINGS_WIFI], LP_TEXT_WIFI));
+    lv_obj_t *version = add_settings_tile(page, 40 + 2 * (third + SETTINGS_PAIR_GAP), third,
+                                          &s_settings_ctx[UI_SETTINGS_ABOUT], LP_TEXT_ABOUT);
+    lv_label_set_text_fmt(version, lpui_text(LP_TEXT_VERSION_SHORT), UI_VERSION);
 }
 
 /* ---------- Public ---------- */
