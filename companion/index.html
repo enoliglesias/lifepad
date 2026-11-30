@@ -88,6 +88,12 @@ nav button.on { color: var(--accent); }
 .tasks td { padding: 6px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .tasks td:not(:first-child), .tasks th:not(:first-child) { text-align: right; }
 .warn { color: var(--loss); }
+.note { color: var(--accent); }
+.upd small { display: block; color: var(--text-2); margin-top: 2px; }
+.upd p { margin: 10px 0 0; }
+.upd .bar { height: 10px; border-radius: 5px; margin: 12px 0 4px; }
+.upd .bar i { border-radius: 5px; transition: width .2s ease-out; }
+label.btn { cursor: pointer; }
 pre.log { background: #000; border-radius: 14px; padding: 12px; margin: 0; height: 340px; overflow: auto; font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; color: #cfd6df; }
 .empty { color: var(--text-2); text-align: center; padding: 28px 0; }
 .toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); background: var(--surface-2); padding: 10px 16px; border-radius: 12px; font-weight: 700; z-index: 9; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
@@ -145,7 +151,19 @@ const T = {
     network: 'Network', channel: 'Channel', phones: 'Phones', requests: 'Requests served', signal: 'signal',
     format: 'Format', turn: 'Turn', round: 'Round', time: 'Time', notStarted: 'No game in progress', ended: 'Ended',
     pause: 'Pause', resume: 'Resume', lost: 'Lifepad is not answering. Is the Wi-Fi screen still open on the pad?',
-    standard: 'Standard', commander: 'Commander'
+    standard: 'Standard', commander: 'Commander',
+    slot: 'Running from', pendingS: 'confirming', update: 'Firmware update',
+    padRuns: 'This pad runs %d.', getFile: 'Get lifepad-esp32s3.bin from the latest release on GitHub before you join the pad\'s network: it has no internet.',
+    choose: 'Choose a firmware file', fileInfo: 'Lifepad %d · built %d', same: 'This pad already runs this version.',
+    older: 'This version is older than the pad\'s.', notLifepad: 'This file is not a Lifepad firmware for this board.',
+    install: 'Install %d', installNote: 'Lifepad restarts when it is done; the game in progress, the settings and the records are kept.',
+    sending: 'Sending… %d %', checking: 'Lifepad is checking the firmware…',
+    done: 'Lifepad is restarting into %d. Its Wi-Fi turns off: open Settings → Wi-Fi on the pad and join it again to keep using this page.',
+    updBusy: 'Lifepad is busy with another update, or has just restarted from one. Try again in a few seconds.',
+    updTooOld: 'This version is from before updates over Wi-Fi (0.3.0). Install it over USB instead.', updBad: 'Lifepad found the file damaged. Nothing changed.',
+    updTooBig: 'The file is too big for the pad.', updFlash: 'Lifepad could not write its memory. Nothing changed; try again.',
+    updLost: 'The connection dropped during the update. Nothing changed; try again.',
+    rolledBack: 'The update to %d did not start, so Lifepad went back to this version.'
   },
   es: {
     names: 'Nombres', settings: 'Ajustes', records: 'Récords', games: 'Partidas', system: 'Sistema',
@@ -184,7 +202,19 @@ const T = {
     network: 'Red', channel: 'Canal', phones: 'Móviles', requests: 'Peticiones atendidas', signal: 'señal',
     format: 'Formato', turn: 'Turno', round: 'Ronda', time: 'Tiempo', notStarted: 'No hay partida en curso', ended: 'Terminada',
     pause: 'Pausar', resume: 'Seguir', lost: 'Lifepad no responde. ¿Sigue abierta la pantalla Wi-Fi en el pad?',
-    standard: 'Standard', commander: 'Commander'
+    standard: 'Standard', commander: 'Commander',
+    slot: 'Arranca desde', pendingS: 'confirmando', update: 'Actualizar el firmware',
+    padRuns: 'Este pad tiene la versión %d.', getFile: 'Descarga lifepad-esp32s3.bin de la última versión en GitHub antes de conectarte a la red del pad, que no tiene internet.',
+    choose: 'Elegir un archivo de firmware', fileInfo: 'Lifepad %d · compilado el %d', same: 'El pad ya tiene esta versión.',
+    older: 'Esta versión es más antigua que la del pad.', notLifepad: 'Este archivo no es un firmware de Lifepad para esta placa.',
+    install: 'Instalar la %d', installNote: 'Lifepad se reinicia al terminar; la partida en curso, los ajustes y los récords se conservan.',
+    sending: 'Enviando… %d %', checking: 'Lifepad está comprobando el firmware…',
+    done: 'Lifepad se está reiniciando con la %d. Su Wi-Fi se apaga: abre Ajustes → Wi-Fi en el pad y vuelve a conectarte para seguir usando esta página.',
+    updBusy: 'Lifepad está con otra actualización o acaba de reiniciarse tras una. Prueba otra vez en unos segundos.',
+    updTooOld: 'Esta versión es anterior a las actualizaciones por Wi-Fi (0.3.0). Instálala por USB.', updBad: 'Lifepad ha visto que el archivo está dañado. No ha cambiado nada.',
+    updTooBig: 'El archivo es demasiado grande para el pad.', updFlash: 'Lifepad no ha podido escribir en su memoria. No ha cambiado nada; prueba otra vez.',
+    updLost: 'Se ha cortado la conexión durante la actualización. No ha cambiado nada; prueba otra vez.',
+    rolledBack: 'La actualización a la %d no llegó a arrancar, así que Lifepad volvió a esta versión.'
   }
 };
 const COLORS = { blue: '#1a6dcc', red: '#c5483a', green: '#15803d', violet: '#7e22ce', amber: '#a16207', teal: '#0e7490', pink: '#cd3f77', slate: '#475569' };
@@ -396,7 +426,8 @@ const hms = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3
 const kvs = rows => `<div class="card kv">${rows.filter(Boolean).map(([k, v, cls]) => `<div class="row"><span>${k}</span><span class="${cls || ''}">${v}</span></div>`).join('')}</div>`;
 let lastStatus = null, lastLog = '';
 function renderSystem() {
-  return `<h1>${t('system')}</h1><p class="lead">${t('systemLead')}</p><div id="sys"></div>
+  return `<h1>${t('system')}</h1><p class="lead">${t('systemLead')}</p>
+    <h2>${t('update')}</h2><div class="card upd" style="padding:14px 16px" id="upd"></div><div id="sys"></div>
     <h2 style="display:flex;align-items:center">${t('log')}<button class="seg" id="logpause" style="margin-left:auto;border:0;padding:6px 12px;color:var(--text)">${t(logPaused ? 'resume' : 'pause')}</button></h2>
     <pre class="log" id="log"></pre>
     <button class="btn primary" id="report">${t('report')}</button>`;
@@ -404,7 +435,8 @@ function renderSystem() {
 function fillSystem(s) {
   const m = s.memory, low = m.internal.min < 16384;
   const html = `
-    <h2>${t('firmware')}</h2>${kvs([[t('version'), esc(s.firmware.version)], [t('built'), esc(s.firmware.built)], [t('idf'), esc(s.firmware.idf)], [t('lvgl'), esc(s.firmware.lvgl)],
+    <h2>${t('firmware')}</h2>${kvs([[t('version'), esc(s.firmware.version)], [t('built'), builtAt(s.firmware.built)], [t('idf'), esc(s.firmware.idf)], [t('lvgl'), esc(s.firmware.lvgl)],
+      [t('slot'), `${esc(s.firmware.slot)}${s.firmware.pending ? ` · ${t('pendingS')}` : ''}`],
       [t('appSize'), kb(s.firmware.app_partition)], [t('sha'), `<code>${esc(s.firmware.sha)}</code>`]])}
     <h2>${t('chip2')}</h2>${kvs([[t('model'), `${esc(s.chip.model)} rev ${esc(s.chip.revision)}`], [t('cores'), s.chip.cores], [t('cpu'), `${s.chip.mhz} MHz`],
       [t('flash'), kb(s.chip.flash)], [t('psram'), kb(s.chip.psram)], [t('mac'), esc(s.chip.mac)], [t('temp'), s.chip.temp_c > -100 ? `${s.chip.temp_c.toFixed(1)} °C` : t('none')]])}
@@ -425,9 +457,11 @@ function fillSystem(s) {
       ...s.game.seats.map((p, i) => [`<span style="color:${COLORS[p.color]}">●</span> ${esc(p.name || t('noName', i + 1))}`, `${p.life}${p.poison ? ` · ☠ ${p.poison}` : ''}${p.out ? ` · ${t(OUT_KEYS[p.out])}` : ''}`])]) : kvs([[t('game'), t('notStarted')]])}`;
   const el = $('#sys');
   if (el) el.innerHTML = html;
+  const rb = $('#rolled');
+  if (rb) { rb.hidden = !s.firmware.rolled_back; rb.textContent = t('rolledBack', s.firmware.rolled_back); }
 }
 async function pollSystem() {
-  if (tab !== 'system') return;
+  if (tab !== 'system' || ['sending', 'checking', 'done'].includes(upd.state)) return;
   try {
     lastStatus = await (await api('/api/status')).json();
     fillSystem(lastStatus);
@@ -448,8 +482,95 @@ function wireSystem() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
+  drawUpdate();
   pollSystem();
   timer = setInterval(pollSystem, 2000);
+}
+
+/* ---------- Firmware update ---------- */
+/* An app image starts with the image header (magic 0xE9, the chip id at byte 12) and one segment header; the app
+ * description follows at byte 32 (magic word, then the version at +16, the project at +48, the time at +80 and the
+ * date at +96). A release's merged image has the bootloader at 0 and the app at 0x10000. */
+const APP_DESC = 32, APP_HEADER = 288, MERGED_APP = 0x10000, CHIP_S3 = 9;
+let upd = { state: 'idle' };
+const cstr = b => { const n = b.indexOf(0); return new TextDecoder().decode(n < 0 ? b : b.subarray(0, n)); };
+function appAt(buf, off) {
+  if (buf.byteLength < off + APP_HEADER) return null;
+  const v = new DataView(buf, off, APP_HEADER), b = new Uint8Array(buf, off, APP_HEADER);
+  if (v.getUint8(0) !== 0xe9 || v.getUint16(12, true) !== CHIP_S3 || v.getUint32(APP_DESC, true) !== 0xabcd5432) return null;
+  if (cstr(b.subarray(APP_DESC + 48, APP_DESC + 80)) !== 'lifepad') return null;
+  return { version: cstr(b.subarray(APP_DESC + 16, APP_DESC + 48)), built: `${cstr(b.subarray(APP_DESC + 96, APP_DESC + 112))} ${cstr(b.subarray(APP_DESC + 80, APP_DESC + 96))}` };
+}
+/* The build's date and time as the compiler writes them ("Dec  4 2026", "18:42:10"), in the page's language. */
+function builtAt(text) {
+  const m = /^([A-Z][a-z]{2}) +(\d+) (\d{4}) (\d+):(\d+)/.exec(String(text));
+  const month = m ? 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1]) / 3 : -1;
+  if (month < 0) return esc(text);
+  const d = new Date(+m[3], month, +m[2], +m[4], +m[5]);
+  return esc(d.toLocaleString(lang, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
+}
+function versionCmp(a, b) {
+  const p = v => String(v).replace(/^v/, '').split(/[.-]/).slice(0, 3).map(n => parseInt(n, 10) || 0);
+  const x = p(a), y = p(b);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+  return 0;
+}
+/* lp_update_check's rule: "X.Y.Z" (an optional "v" first) at least 0.3.0, the first version with two app slots. */
+function hasUpdates(version) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(version);
+  return m !== null && versionCmp(m[0], '0.3.0') >= 0;
+}
+async function pickFile(file) {
+  const buf = await file.arrayBuffer();
+  let app = appAt(buf, 0), data = buf;
+  if (!app && (app = appAt(buf, MERGED_APP))) data = buf.slice(MERGED_APP);
+  upd = !app ? { state: 'bad', file: file.name, error: 'notLifepad' }
+    : !hasUpdates(app.version) ? { state: 'bad', file: file.name, error: 'updTooOld' }
+    : { state: 'ready', file: file.name, data, ...app };
+  drawUpdate();
+}
+const UPD_ERRORS = { 'not-lifepad': 'notLifepad', 'bad-image': 'updBad', 'too-big': 'updTooBig', busy: 'updBusy', 'too-old': 'updTooOld', lost: 'updLost', flash: 'updFlash' };
+function install() {
+  upd.state = 'sending';
+  upd.pct = 0;
+  drawUpdate();
+  const x = new XMLHttpRequest();
+  x.open('POST', '/api/update');
+  x.setRequestHeader('Content-Type', 'application/octet-stream');
+  x.upload.onprogress = e => { if (e.lengthComputable && upd.state === 'sending') { upd.pct = Math.floor(100 * e.loaded / e.total); drawUpdate(); } };
+  x.upload.onload = () => { upd.state = 'checking'; drawUpdate(); };
+  x.onload = () => {
+    upd.state = x.status === 200 ? 'done' : 'failed';
+    upd.error = UPD_ERRORS[x.responseText.trim()] || 'updFlash';
+    drawUpdate();
+  };
+  x.onerror = () => { upd.state = 'failed'; upd.error = 'updLost'; drawUpdate(); };
+  x.send(upd.data);
+}
+function drawUpdate() {
+  const box = $('#upd');
+  if (!box) return;
+  const st = upd.state, busy = st === 'sending' || st === 'checking';
+  const cmp = st === 'ready' ? versionCmp(upd.version, info.version) : 1;
+  const picker = `<label class="btn${st === 'ready' || st === 'failed' ? '' : ' primary'}">${t('choose')}<input type="file" id="fw" hidden></label>`;
+  let body = `<b>${t('padRuns', esc(info.version))}</b>${st === 'done' ? '' : `<small>${t('getFile')}</small>`}<p class="warn" id="rolled" hidden></p>`;
+  if (st === 'bad') body += `<p><small>${esc(upd.file)}</small><span class="warn">${t(upd.error)}</span></p>${picker}`;
+  else if (st === 'ready' || st === 'failed') {
+    body += `<p><small>${esc(upd.file)}</small>${t('fileInfo', esc(upd.version), builtAt(upd.built))}</p>`;
+    if (st === 'failed') body += `<p class="warn">${t(upd.error)}</p>`;
+    else if (cmp <= 0) body += `<p class="note">${t(cmp === 0 ? 'same' : 'older')}</p>`;
+    body += `<button class="btn primary" id="install">${t('install', esc(upd.version))}</button><small style="margin-top:8px">${t('installNote')}</small>${picker}`;
+  } else if (busy) {
+    body += `<p><small>${esc(upd.file)}</small>${st === 'sending' ? t('sending', upd.pct) : t('checking')}</p>
+      <div class="bar"><i style="width:${st === 'sending' ? upd.pct : 100}%"></i></div>`;
+  } else if (st === 'done') body += `<p class="note">${t('done', esc(upd.version))}</p>`;
+  else body += picker;
+  box.innerHTML = body;
+  if (lastStatus) fillSystem(lastStatus);
+  const fw = $('#fw');
+  if (fw) fw.onchange = () => { if (fw.files[0]) pickFile(fw.files[0]); };
+  const go = $('#install');
+  if (go) go.onclick = install;
 }
 
 /* ---------- Shell ---------- */
@@ -475,7 +596,9 @@ async function refreshInfo() {
   $('#net span').textContent = info.network || '';
 }
 $('#save-btn').onclick = saveSettings;
-addEventListener('beforeunload', e => { if (!$('#save').hidden) { e.preventDefault(); e.returnValue = t('unsaved'); } });
+addEventListener('beforeunload', e => {
+  if (!$('#save').hidden || upd.state === 'sending' || upd.state === 'checking') { e.preventDefault(); e.returnValue = t('unsaved'); }
+});
 (async () => {
   if (TABS.includes(location.hash.slice(1))) tab = location.hash.slice(1);
   try { await refreshInfo(); await loadSettings(); } catch (e) { lost(); return; }

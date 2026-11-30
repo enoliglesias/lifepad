@@ -28,6 +28,10 @@ bool lp_storage_load_records(lp_records_save_t *save);
 bool lp_storage_save(const lp_save_t *save);
 bool lp_storage_save_records(const lp_records_save_t *save);
 
+/* True when the storage task holds nothing to write: no copy queued, none pending (a failing write keeps its blob
+ * pending), or the storage did not start. Safe from any task; a restart waits for it. */
+bool lp_storage_idle(void);
+
 typedef struct {
     uint32_t used;   /* NVS entries of the partition */
     uint32_t free;

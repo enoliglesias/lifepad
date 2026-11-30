@@ -24,4 +24,4 @@ Typing names on an 8-letter on-screen keyboard, reading the playgroup records on
 - **Speed.** About 730 KB/s with the Wi-Fi code in PSRAM, plenty for the page and the files.
 - **No live table.** Since the network goes down when the screen is left, the phone cannot follow or control a game. That needs another decision (battery, memory, changes arriving from two places at once).
 - **No HTTPS.** A private address cannot get a certificate, so the page cannot use the browser's Share or clipboard APIs.
-- **Same API for later.** Firmware updates over Wi-Fi would add an upload endpoint and a second app partition, without changing the rest.
+- **Room for more.** Firmware updates over Wi-Fi added an upload endpoint and a second app slot without changing the rest ([ADR 0007](0007-firmware-update-over-wifi.md)).

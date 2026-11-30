@@ -17,6 +17,8 @@ FIRMWARE = ROOT / "firmware" / "build"
 PARTS = {
     "bootloader.bin": FIRMWARE / "bootloader" / "bootloader.bin",
     "partition-table.bin": FIRMWARE / "partition_table" / "partition-table.bin",
+    # So the app the button writes to ota_0 boots even on a board that was running ota_1.
+    "ota_data_initial.bin": FIRMWARE / "ota_data_initial.bin",
     "lifepad.bin": FIRMWARE / "lifepad.bin",
 }
 

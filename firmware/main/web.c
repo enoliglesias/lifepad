@@ -19,6 +19,7 @@
 #include "logring.h"
 #include "sdcard.h"
 #include "status.h"
+#include "update.h"
 #include "wifi.h"
 
 static const char *TAG = "web";
@@ -33,6 +34,7 @@ static const char *TAG = "web";
 #define WEB_RECV_TIMEOUTS 2
 #define WEB_SOCKETS 4
 _Static_assert(WEB_BUF_SIZE >= LP_STATUS_JSON_MAX && WEB_BUF_SIZE >= LP_BACKUP_TEXT_MAX, "the buffer holds any answer");
+_Static_assert(WEB_BUF_SIZE >= WEB_CHUNK && WEB_CHUNK >= LP_UPDATE_HEADER_SIZE, "an upload's first piece holds the header");
 
 extern const uint8_t k_page_start[] asm("_binary_index_html_gz_start");
 extern const uint8_t k_page_end[] asm("_binary_index_html_gz_end");
@@ -86,7 +88,7 @@ static esp_err_t on_info(httpd_req_t *req)
     lvgl_port_unlock();
     lp_wifi_status_t wifi = {0};
     lp_wifi_read(&wifi);
-    /* The version (git describe) and the network name hold no quotes or backslashes. */
+    /* The version (UI_VERSION) and the network name hold no quotes or backslashes. */
     const int len = snprintf(s_buf, WEB_BUF_SIZE, "{\"version\":\"%s\",\"lang\":\"%s\",\"network\":\"%s\",\"card\":%s}",
                              esp_app_get_description()->version, language == LP_LANGUAGE_SPANISH ? "es" : "en",
                              wifi.name, lp_sdcard_path(LP_SDCARD_GAMES) != NULL ? "true" : "false");
@@ -104,6 +106,85 @@ static esp_err_t on_get_settings(httpd_req_t *req)
     const size_t len = lp_ui_settings_text(s_buf, WEB_BUF_SIZE);
     lvgl_port_unlock();
     return len > 0 ? send_text(req, "text/plain; charset=utf-8", s_buf, len) : send_error(req, "500 Internal Server Error");
+}
+
+/* Receives up to `want` bytes of the body into `buf`; returns how many, or -1 when the body stopped arriving. */
+static int recv_some(httpd_req_t *req, char *buf, size_t want)
+{
+    int timeouts = 0;
+    for (;;) {
+        const int n = httpd_req_recv(req, buf, want);
+        if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < WEB_RECV_TIMEOUTS) {
+            continue;
+        }
+        return n > 0 ? n : -1;
+    }
+}
+
+static esp_err_t send_update_error(httpd_req_t *req, lp_update_error_t error)
+{
+    begin(req, "text/plain");
+    httpd_resp_set_status(req, error == LP_UPDATE_BUSY    ? "409 Conflict"
+                               : error == LP_UPDATE_FLASH ? "500 Internal Server Error"
+                                                          : "400 Bad Request");
+    return httpd_resp_sendstr(req, lp_update_error_code(error));
+}
+
+/* The firmware update: the body goes to lp_update piece by piece, through the shared buffer. */
+static esp_err_t on_update(httpd_req_t *req)
+{
+    /* lp_update_begin checks the size against the slot, so the pad shows that refusal too. */
+    const size_t size = req->content_len;
+    if (size == 0) {
+        return send_update_error(req, LP_UPDATE_TOO_BIG);
+    }
+    /* The first piece holds at least the header, so it can be checked before anything is written. */
+    size_t got = 0;
+    const size_t first = size < WEB_CHUNK ? size : WEB_CHUNK;
+    while (got < first) {
+        const int n = recv_some(req, s_buf + got, first - got);
+        if (n < 0) {
+            return ESP_FAIL;
+        }
+        got += (size_t)n;
+    }
+    lp_wifi_note_request();
+    lp_update_error_t err = lp_update_begin(size, (const uint8_t *)s_buf, got);
+    if (err != LP_UPDATE_OK) {
+        return send_update_error(req, err);
+    }
+    size_t done = 0;
+    while (err == LP_UPDATE_OK) {
+        err = lp_update_write(s_buf, got);
+        done += got;
+        if (err != LP_UPDATE_OK || done == size) {
+            break;
+        }
+        const size_t want = size - done < WEB_CHUNK ? size - done : WEB_CHUNK;
+        const int n = recv_some(req, s_buf, want);
+        /* Turned off from the pad in the second before its screen showed the update: give up, or the board would
+         * restart with Wi-Fi shown as off. */
+        if (n < 0 || lp_wifi_stopping()) {
+            lp_update_abort(LP_UPDATE_LOST);
+            return ESP_FAIL;
+        }
+        got = (size_t)n;
+        /* A long upload is activity: the idle timeout must not end it. */
+        lp_wifi_note_request();
+    }
+    if (err == LP_UPDATE_OK) {
+        err = lp_update_finish();
+    }
+    if (err != LP_UPDATE_OK) {
+        return send_update_error(req, err);
+    }
+    lp_update_status_t status;
+    lp_update_read(&status);
+    /* The version passed lp_update_check: printable ASCII, and the page escapes it anyway. */
+    const int len = snprintf(s_buf, WEB_BUF_SIZE, "{\"version\":\"%s\"}", status.version);
+    send_text(req, "application/json", s_buf, len > 0 && len < WEB_BUF_SIZE ? (size_t)len : 0);
+    lp_update_restart();
+    return ESP_OK;
 }
 
 static esp_err_t on_put_settings(httpd_req_t *req)
@@ -222,6 +303,7 @@ esp_err_t lp_web_start(void)
         {.uri = "/api/info", .method = HTTP_GET, .handler = on_info},
         {.uri = "/api/settings", .method = HTTP_GET, .handler = on_get_settings},
         {.uri = "/api/settings", .method = HTTP_PUT, .handler = on_put_settings},
+        {.uri = "/api/update", .method = HTTP_POST, .handler = on_update},
         {.uri = "/api/records", .method = HTTP_GET, .handler = on_records},
         {.uri = "/api/status", .method = HTTP_GET, .handler = on_status},
         {.uri = "/api/log", .method = HTTP_GET, .handler = on_log},

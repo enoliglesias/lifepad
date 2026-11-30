@@ -6,6 +6,7 @@
 #include "board.h"
 #include "bootloader_random.h"
 #include "display.h"
+#include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
@@ -17,6 +18,7 @@
 #include "lvgl.h"
 #include "sdcard.h"
 #include "storage.h"
+#include "update.h"
 #include "wifi.h"
 
 static const char *TAG = "lifepad";
@@ -67,6 +69,7 @@ void app_main(void)
         .set_backlight = lp_board_set_backlight,
         .play_sound = lp_board_play_sound,
     };
+    platform.build_date = esp_app_get_description()->date;
     /* Without storage the board still plays; it only forgets everything when switched off. */
     err = lp_storage_init();
     if (err == ESP_OK) {
@@ -102,6 +105,7 @@ void app_main(void)
     const bool created = lp_ui_create(&game, &settings, &platform, seed);
     if (created) {
         log_memory();
+        lp_update_confirm_later();
     }
     lvgl_port_unlock();
     if (!created) {

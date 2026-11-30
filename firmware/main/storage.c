@@ -65,6 +65,20 @@ static bool s_open;    /* ... and succeeded */
 static TaskHandle_t s_task;
 static atomic_uint s_saves;
 static atomic_uint s_failed;
+/* One bit per blob the task holds but has not stored yet, for lp_storage_idle. */
+static atomic_uint s_pending;
+_Static_assert(BLOB_COUNT <= 32, "one bit per blob");
+
+static void set_pending(blob_t *blob, bool pending)
+{
+    blob->pending = pending;
+    const unsigned bit = 1u << (unsigned)(blob - s_blobs);
+    if (pending) {
+        atomic_fetch_or(&s_pending, bit);
+    } else {
+        atomic_fetch_and(&s_pending, ~bit);
+    }
+}
 
 static void write_blob(blob_t *blob)
 {
@@ -80,7 +94,7 @@ static void write_blob(blob_t *blob)
         } else if (ms > STORAGE_SLOW_MS) {
             ESP_LOGI(TAG, "Saving %s took %u ms", blob->key, ms);
         }
-        blob->pending = false;
+        set_pending(blob, false);
         blob->retry_ms = 0;
         atomic_fetch_add(&s_saves, 1);
         return;
@@ -118,9 +132,13 @@ static void storage_task(void *arg)
         const TickType_t now = xTaskGetTickCount();
         for (int i = 0; i < BLOB_COUNT; i++) {
             blob_t *blob = &s_blobs[i];
+            /* Marked before a copy leaves the queue, so lp_storage_idle never sees it in neither place. */
+            const bool was_pending = blob->pending;
+            set_pending(blob, true);
             if (xQueueReceive(blob->queue, blob->copy, 0) == pdTRUE) {
-                blob->pending = true;
                 blob->retry_at = now;
+            } else if (!was_pending) {
+                set_pending(blob, false);
             }
             if (blob->pending && (int32_t)(now - blob->retry_at) >= 0) {
                 write_blob(blob);
@@ -209,6 +227,19 @@ bool lp_storage_save(const lp_save_t *save)
 bool lp_storage_save_records(const lp_records_save_t *save)
 {
     return queue_blob(&s_blobs[BLOB_RECORDS], save);
+}
+
+bool lp_storage_idle(void)
+{
+    if (!s_open) {
+        return true;
+    }
+    for (int i = 0; i < BLOB_COUNT; i++) {
+        if (uxQueueMessagesWaiting(s_blobs[i].queue) != 0) {
+            return false;
+        }
+    }
+    return atomic_load(&s_pending) == 0;
 }
 
 void lp_storage_stats(lp_storage_stats_t *stats)

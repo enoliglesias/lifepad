@@ -16,6 +16,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs_flash.h"
+#include "update.h"
 #include "web.h"
 
 static const char *TAG = "wifi";
@@ -123,6 +124,7 @@ static void turn_off(void)
     esp_wifi_stop();
     esp_wifi_deinit();
     atomic_store(&s_phones, 0);
+    lp_update_clear();
     log_memory("Wi-Fi off");
 }
 
@@ -265,7 +267,13 @@ bool lp_wifi_read(lp_wifi_status_t *status)
     status->phones = (uint8_t)atomic_load(&s_phones);
     const int64_t idle_us = esp_timer_get_time() - atomic_load(&s_last_request_us);
     status->idle_s = status->state == LP_WIFI_ON && idle_us > 0 ? (uint32_t)(idle_us / 1000000) : 0;
+    lp_update_read(&status->update);
     return true;
+}
+
+bool lp_wifi_stopping(void)
+{
+    return !atomic_load(&s_want_on);
 }
 
 void lp_wifi_note_request(void)

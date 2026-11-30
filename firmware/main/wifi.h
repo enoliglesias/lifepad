@@ -19,6 +19,10 @@ bool lp_wifi_start(void);
 void lp_wifi_stop(void);
 bool lp_wifi_read(lp_wifi_status_t *status);
 
+/* True once Wi-Fi was asked to turn off (or the idle timeout did): a long request should give up, since the stop
+ * waits for it. */
+bool lp_wifi_stopping(void);
+
 /* Called by the web server for every request: restarts the idle timeout and counts it. */
 void lp_wifi_note_request(void);
 

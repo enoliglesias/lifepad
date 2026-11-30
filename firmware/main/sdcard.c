@@ -95,6 +95,8 @@ static esp_lcd_panel_handle_t s_panel;
 static sdmmc_card_t *s_card;
 /* The card task's last archive or backup write: 1 worked, 0 failed, -1 none yet. */
 static atomic_int s_last_write = -1;
+/* The task is writing, or holds a backup it has not written yet. */
+static atomic_bool s_working;
 /* A copy of the frame, in PSRAM, allocated at mount: the frame is copied under the LVGL lock, then written without
  * it, so a slow card never freezes the UI. NULL when it could not be allocated (no screenshots then). */
 static uint8_t *s_shot;
@@ -315,6 +317,7 @@ static void sdcard_task(void *arg)
         }
         uint32_t bits = 0;
         xTaskNotifyWait(0, UINT32_MAX, &bits, wait);
+        atomic_store(&s_working, true);
 
         while (xQueueReceive(s_archive_queue, s_archive_line, 0) == pdTRUE) {
             append_line(s_archive_line);
@@ -349,6 +352,7 @@ static void sdcard_task(void *arg)
                 last_shot_us = esp_timer_get_time();
             }
         }
+        atomic_store(&s_working, backup_pending);
     }
 }
 
@@ -488,6 +492,15 @@ bool lp_sdcard_load_backup(char *text, size_t size)
     text[used] = '\0';
     ESP_LOGI(TAG, "Read the settings backup (%u bytes)", (unsigned)used);
     return used > 0;
+}
+
+bool lp_sdcard_idle(void)
+{
+    if (!s_ready) {
+        return true;
+    }
+    return !atomic_load(&s_working) && uxQueueMessagesWaiting(s_archive_queue) == 0 &&
+           uxQueueMessagesWaiting(s_backup_queue) == 0;
 }
 
 const char *lp_sdcard_path(lp_sdcard_file_t file)

@@ -49,6 +49,10 @@ typedef struct {
     int last_write;        /* the card task's last write: 1 worked, 0 failed, -1 none yet */
 } lp_sdcard_info_t;
 
+/* True when the card task holds nothing to write (no line or backup queued or pending, no write running), or no
+ * card is in use. Safe from any task; a restart waits for it. */
+bool lp_sdcard_idle(void);
+
 /* Fills `info` for the status page. Reads the card (the file sizes and the free space): call it from the web
  * server's task, not from LVGL context. */
 void lp_sdcard_info(lp_sdcard_info_t *info);

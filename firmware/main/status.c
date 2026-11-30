@@ -29,6 +29,7 @@
 #include "lvgl.h"
 #include "sdcard.h"
 #include "storage.h"
+#include "update.h"
 #include "wifi.h"
 
 #define STATUS_TASKS_MAX 32
@@ -130,7 +131,17 @@ static void put_firmware(json_t *j)
     const esp_partition_t *partition = esp_ota_get_running_partition();
     put(j, "\"firmware\":{\"version\":\"%s\",\"built\":\"%s %s\",\"idf\":\"%s\",\"lvgl\":\"%d.%d.%d\",", app->version,
         app->date, app->time, esp_get_idf_version(), LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH);
-    put(j, "\"app_partition\":%lu,\"sha\":\"%s\"}", (unsigned long)(partition != NULL ? partition->size : 0), sha);
+    put(j, "\"app_partition\":%lu,\"sha\":\"%s\",", (unsigned long)(partition != NULL ? partition->size : 0), sha);
+    lp_update_info_t update;
+    lp_update_info(&update);
+    /* The slot is a partition label and the version printable ASCII (lp_update_info keeps nothing else). */
+    put(j, "\"slot\":\"%s\",\"pending\":%s,\"rolled_back\":", update.slot, update.pending ? "true" : "false");
+    if (update.rolled_back[0] != '\0') {
+        put_string(j, update.rolled_back, sizeof update.rolled_back);
+    } else {
+        put(j, "null");
+    }
+    put(j, "}");
 }
 
 static void put_chip(json_t *j)

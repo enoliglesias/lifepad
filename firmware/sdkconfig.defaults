@@ -5,6 +5,9 @@ CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+# Two app slots for updates from the companion page: an updated app boots pending, and the bootloader goes back to
+# the previous one if it resets before the firmware marks it valid (ADR 0007).
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
@@ -16,8 +19,9 @@ CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_OCT=y
 CONFIG_SPIRAM_SPEED_80M=y
 # Code and read-only data run from PSRAM, so writing flash does not stop the cache the RGB panel is fed from. That
-# holds only while no flash region is mapped (spi_flash_mmap, esp_partition_mmap): with one mapped, every NVS write
-# stops the caches and the other core again, freezing LVGL and starving the panel.
+# holds only while no flash region is mapped for good (spi_flash_mmap, esp_partition_mmap without
+# SPI_FLASH_MMAP_FLAG_BLOCKS_WRITE): with one, every NVS write stops the caches and the other core again, freezing
+# LVGL and starving the panel. ESP-IDF's short maps (verifying an update, reading otadata) only make writes wait.
 CONFIG_SPIRAM_XIP_FROM_PSRAM=y
 CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
 # Code runs from PSRAM, which the panel also reads: a bigger instruction cache misses less.
