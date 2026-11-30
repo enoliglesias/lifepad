@@ -1,6 +1,7 @@
 #include "sdcard.h"
 
 #include <errno.h>
+#include <stdatomic.h>
 #include <fcntl.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -91,6 +92,9 @@ static bool s_started;
 static bool s_ready; /* mounted, checked and its task running */
 static TaskHandle_t s_task;
 static esp_lcd_panel_handle_t s_panel;
+static sdmmc_card_t *s_card;
+/* The card task's last archive or backup write: 1 worked, 0 failed, -1 none yet. */
+static atomic_int s_last_write = -1;
 /* A copy of the frame, in PSRAM, allocated at mount: the frame is copied under the LVGL lock, then written without
  * it, so a slow card never freezes the UI. NULL when it could not be allocated (no screenshots then). */
 static uint8_t *s_shot;
@@ -154,6 +158,7 @@ static void append_line(const char *line)
     const int fd = open(SD_ARCHIVE, O_WRONLY | O_CREAT | O_APPEND, 0664);
     if (fd < 0) {
         ESP_LOGW(TAG, "Could not open %s (errno %d); game not archived", SD_ARCHIVE, errno);
+        atomic_store(&s_last_write, 0);
         return;
     }
     const off_t size = lseek(fd, 0, SEEK_END);
@@ -169,6 +174,7 @@ static void append_line(const char *line)
         ftruncate(fd, size);
     }
     ok = close(fd) == 0 && ok;
+    atomic_store(&s_last_write, ok ? 1 : 0);
     if (!ok) {
         ESP_LOGW(TAG, "Could not write %s (errno %d); game not archived", SD_ARCHIVE, err);
     }
@@ -319,6 +325,7 @@ static void sdcard_task(void *arg)
         }
         if (backup_pending && (int32_t)(xTaskGetTickCount() - retry_at) >= 0) {
             const char *failed = write_backup(s_backup_copy);
+            atomic_store(&s_last_write, failed == NULL ? 1 : 0);
             if (failed == NULL) {
                 if (retry_ms != 0) {
                     ESP_LOGI(TAG, "Settings backup written again");
@@ -417,12 +424,14 @@ esp_err_t lp_sdcard_mount(esp_lcd_panel_handle_t panel)
     sdmmc_card_print_info(stdout, card);
     err = probe();
     if (err == ESP_OK) {
+        s_card = card;
         err = start_task();
     }
     if (err != ESP_OK) {
         /* Nothing stays mounted, so no later code can write to a card that failed the check. */
         esp_vfs_fat_sdcard_unmount(LP_SDCARD_MOUNT, card);
         heap_caps_free(dma_buf);
+        s_card = NULL;
     }
     return err;
 }
@@ -479,4 +488,42 @@ bool lp_sdcard_load_backup(char *text, size_t size)
     text[used] = '\0';
     ESP_LOGI(TAG, "Read the settings backup (%u bytes)", (unsigned)used);
     return used > 0;
+}
+
+const char *lp_sdcard_path(lp_sdcard_file_t file)
+{
+    if (!s_ready) {
+        return NULL;
+    }
+    return file == LP_SDCARD_GAMES ? SD_ARCHIVE : file == LP_SDCARD_SETTINGS ? SD_BACKUP : NULL;
+}
+
+static long file_size(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0 ? (long)st.st_size : -1;
+}
+
+void lp_sdcard_info(lp_sdcard_info_t *info)
+{
+    if (info == NULL) {
+        return;
+    }
+    memset(info, 0, sizeof *info);
+    info->games_size = -1;
+    info->settings_size = -1;
+    info->last_write = -1;
+    if (!s_ready || s_card == NULL) {
+        return;
+    }
+    info->ready = true;
+    memcpy(info->name, s_card->cid.name, sizeof info->name - 1);
+    info->size = (uint64_t)s_card->csd.capacity * s_card->csd.sector_size;
+    uint64_t total = 0;
+    if (esp_vfs_fat_info(LP_SDCARD_MOUNT, &total, &info->free) != ESP_OK) {
+        info->free = 0;
+    }
+    info->games_size = file_size(SD_ARCHIVE);
+    info->settings_size = file_size(SD_BACKUP);
+    info->last_write = atomic_load(&s_last_write);
 }

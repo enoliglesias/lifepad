@@ -1,7 +1,9 @@
 #include "storage.h"
 
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "esp_check.h"
 #include "esp_log.h"
@@ -61,6 +63,8 @@ static nvs_handle_t s_nvs;
 static bool s_started; /* lp_storage_init ran, even if it failed */
 static bool s_open;    /* ... and succeeded */
 static TaskHandle_t s_task;
+static atomic_uint s_saves;
+static atomic_uint s_failed;
 
 static void write_blob(blob_t *blob)
 {
@@ -78,8 +82,10 @@ static void write_blob(blob_t *blob)
         }
         blob->pending = false;
         blob->retry_ms = 0;
+        atomic_fetch_add(&s_saves, 1);
         return;
     }
+    atomic_fetch_add(&s_failed, 1);
     if (blob->retry_ms == 0) {
         ESP_LOGW(TAG, "Saving %s failed (%s), retrying", blob->key, esp_err_to_name(err));
         blob->retry_ms = STORAGE_RETRY_MIN_MS;
@@ -203,4 +209,20 @@ bool lp_storage_save(const lp_save_t *save)
 bool lp_storage_save_records(const lp_records_save_t *save)
 {
     return queue_blob(&s_blobs[BLOB_RECORDS], save);
+}
+
+void lp_storage_stats(lp_storage_stats_t *stats)
+{
+    if (stats == NULL) {
+        return;
+    }
+    nvs_stats_t nvs = {0};
+    if (!s_open || nvs_get_stats(STORAGE_PARTITION, &nvs) != ESP_OK) {
+        memset(&nvs, 0, sizeof nvs);
+    }
+    stats->used = (uint32_t)nvs.used_entries;
+    stats->free = (uint32_t)nvs.free_entries;
+    stats->total = (uint32_t)nvs.total_entries;
+    stats->saves = atomic_load(&s_saves);
+    stats->failed = atomic_load(&s_failed);
 }

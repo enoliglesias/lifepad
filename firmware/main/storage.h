@@ -4,6 +4,7 @@
 #define LP_STORAGE_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "esp_err.h"
 #include "lifepad/records.h"
@@ -26,5 +27,16 @@ bool lp_storage_load_records(lp_records_save_t *save);
  * of each blob at once, and retries a failed write after 1 s, then 2, 4... up to 60 s. */
 bool lp_storage_save(const lp_save_t *save);
 bool lp_storage_save_records(const lp_records_save_t *save);
+
+typedef struct {
+    uint32_t used;   /* NVS entries of the partition */
+    uint32_t free;
+    uint32_t total;
+    uint32_t saves;  /* blobs written since boot */
+    uint32_t failed; /* writes that failed since boot (each retry counts) */
+} lp_storage_stats_t;
+
+/* Fills `stats` for the status page; the entries are 0 when the storage did not start. Safe from any task. */
+void lp_storage_stats(lp_storage_stats_t *stats);
 
 #endif

@@ -34,6 +34,9 @@ esp_err_t lp_board_init(lp_board_t *board);
  * LVGL context: the board task writes the latest request over I2C. Ignored until lp_board_init has succeeded. */
 void lp_board_set_backlight(uint8_t percent);
 
+/* The backlight last asked for, in percent. Safe from any task. */
+uint8_t lp_board_backlight(void);
+
 /* Plays `sound` on the buzzer (lp_sound_steps gives its rhythm), replacing one still playing. Never blocks, so it
  * can be called from LVGL context: the board task switches the buzzer over I2C. Ignored for an unknown sound and
  * until lp_board_init has succeeded. */

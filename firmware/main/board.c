@@ -495,6 +495,11 @@ void lp_board_set_backlight(uint8_t percent)
     xTaskNotify(s_task, NOTIFY_BACKLIGHT, eSetBits);
 }
 
+uint8_t lp_board_backlight(void)
+{
+    return (uint8_t)atomic_load(&s_backlight_percent);
+}
+
 void lp_board_play_sound(lp_sound_t sound)
 {
     if (s_task == NULL || (unsigned)sound >= LP_SOUND_COUNT) {

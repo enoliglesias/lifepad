@@ -1,5 +1,7 @@
 #include "display.h"
 
+#include <stdatomic.h>
+
 #include <stdbool.h>
 
 #include "esp_check.h"
@@ -38,6 +40,18 @@ typedef struct {
 static esp_lcd_touch_handle_t s_touch;
 static finger_t s_fingers[FINGERS];
 static bool s_started;
+static atomic_uint s_frames;
+
+static void on_render_ready(lv_event_t *e)
+{
+    (void)e;
+    atomic_fetch_add(&s_frames, 1);
+}
+
+uint32_t lp_display_frames(void)
+{
+    return atomic_load(&s_frames);
+}
 
 static int32_t clamp_coord(int32_t value, int32_t size)
 {
@@ -160,6 +174,9 @@ esp_err_t lp_display_start(const lp_board_t *board)
     const lvgl_port_display_rgb_cfg_t rgb_config = {.flags.bb_mode = 1};
     lv_display_t *display = lvgl_port_add_disp_rgb(&display_config, &rgb_config);
     ESP_RETURN_ON_FALSE(display != NULL, ESP_FAIL, TAG, "LVGL display");
+    ESP_RETURN_ON_FALSE(lvgl_port_lock(0), ESP_FAIL, TAG, "LVGL lock");
+    lv_display_add_event_cb(display, on_render_ready, LV_EVENT_RENDER_READY, NULL);
+    lvgl_port_unlock();
 
     if (board->touch == NULL) {
         return ESP_OK;

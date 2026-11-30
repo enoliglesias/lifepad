@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0d10">
+<title>Lifepad</title>
+<!-- The companion page the board serves over its own Wi-Fi (knowledge/architecture/companion.md). One file with no
+     external resources: the phone has no internet on this network. -->
+<style>
+:root {
+  --bg: #0c0d10; --surface: #17191e; --surface-2: #22252c; --line: #30343d; --text: #f4f6f8; --text-2: #a5adb9;
+  --accent: #f0b94d; --on-accent: #1a1408; --danger: #ec7a70; --gain: #4ade80; --loss: #f87171;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 600 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+button, input, select { font: inherit; color: inherit; }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: rgba(12,13,16,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+header .logo { width: 26px; height: 26px; }
+header b { font-size: 17px; font-weight: 800; letter-spacing: .5px; }
+.net { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+.net i { width: 8px; height: 8px; border-radius: 50%; background: var(--gain); }
+.net.lost i { background: var(--loss); }
+main { max-width: 640px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 26px; font-weight: 800; margin: 4px 0 4px; }
+.lead { color: var(--text-2); margin: 0 0 16px; }
+h2 { font-size: 13px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: 1px; margin: 22px 4px 8px; }
+.card { background: var(--surface); border-radius: 14px; padding: 4px 16px; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row .grow { flex: 1; min-width: 0; }
+.row small { display: block; font-size: 12px; color: var(--text-2); }
+.kv .row { min-height: 40px; padding: 6px 0; font-size: 14px; }
+.kv .row span:first-child { color: var(--text-2); flex: 1; }
+.kv .row span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.seg { display: flex; background: var(--bg); border-radius: 12px; padding: 3px; gap: 3px; }
+.seg button { border: 0; background: none; min-height: 40px; padding: 0 12px; border-radius: 9px; font-weight: 700; color: var(--text-2); }
+.seg button.on { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 2px var(--accent); }
+.toggle { appearance: none; width: 52px; height: 32px; border-radius: 16px; background: var(--line); position: relative; flex: none; cursor: pointer; }
+.toggle::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--text); transition: transform .15s ease-out; }
+.toggle:checked { background: var(--accent); } .toggle:checked::after { transform: translateX(20px); background: var(--on-accent); }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+input[type=text] { width: 100%; height: 48px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); padding: 0 14px; font-size: 18px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+input[type=text]:focus { outline: none; border-color: var(--accent); }
+input[type=text].bad { border-color: var(--loss); }
+select { height: 44px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); padding: 0 10px; font-weight: 700; max-width: 150px; }
+.slot { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 10px; padding: 6px 0; }
+.slot span { color: var(--text-2); font-weight: 700; text-align: right; }
+.seat { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.seat:last-child { border-bottom: 0; }
+.seat .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.seat .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.swatches button { aspect-ratio: 1; border: 0; border-radius: 10px; cursor: pointer; }
+.swatches button.on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
+.swatches button.used { opacity: .35; }
+.save { position: fixed; left: 0; right: 0; bottom: calc(68px + env(safe-area-inset-bottom)); display: flex; justify-content: center; padding: 0 16px 10px; pointer-events: none; z-index: 4; }
+.save button { pointer-events: auto; width: 100%; max-width: 608px; height: 54px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 800; font-size: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.save[hidden] { display: none; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); font-weight: 800; text-decoration: none; width: 100%; margin-top: 10px; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn[aria-disabled=true] { opacity: .4; pointer-events: none; }
+nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; border: 0; background: none; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--text-2); }
+nav button svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+nav button.on { color: var(--accent); }
+.stat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat div { background: var(--surface); border-radius: 14px; padding: 12px; }
+.stat b { display: block; font-size: 22px; font-weight: 800; }
+.stat span { font-size: 12px; color: var(--text-2); }
+.player { background: var(--surface); border-radius: 14px; padding: 14px 16px; margin-bottom: 8px; }
+.player .head { display: flex; align-items: baseline; gap: 10px; }
+.player .head b { font-size: 18px; font-weight: 800; letter-spacing: .5px; }
+.player .head span { margin-left: auto; color: var(--accent); font-weight: 800; }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-2); margin: 10px 0; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.player .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 13px; color: var(--text-2); }
+.player .facts b { color: var(--text); }
+.game { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.game:last-child { border-bottom: 0; }
+.game .when { width: 64px; color: var(--text-2); font-size: 12px; flex: none; }
+.game .who { flex: 1; min-width: 0; }
+.game .who b { color: var(--accent); }
+.game .len { color: var(--text-2); font-size: 12px; }
+.tasks { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tasks th { text-align: left; color: var(--text-2); font-weight: 700; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.tasks td { padding: 6px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.tasks td:not(:first-child), .tasks th:not(:first-child) { text-align: right; }
+.warn { color: var(--loss); }
+pre.log { background: #000; border-radius: 14px; padding: 12px; margin: 0; height: 340px; overflow: auto; font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; color: #cfd6df; }
+.empty { color: var(--text-2); text-align: center; padding: 28px 0; }
+.toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); background: var(--surface-2); padding: 10px 16px; border-radius: 12px; font-weight: 700; z-index: 9; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.toast.bad { color: var(--loss); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#1a6dcc"/><rect x="34" y="2" width="28" height="28" rx="8" fill="#15803d"/><rect x="2" y="34" width="28" height="28" rx="8" fill="#c5483a"/><rect x="34" y="34" width="28" height="28" rx="8" fill="#7e22ce"/><circle cx="32" cy="32" r="9" fill="#f0b94d" stroke="#0c0d10" stroke-width="4"/></svg>
+  <b>LIFEPAD</b>
+  <div class="net" id="net"><i></i><span></span></div>
+</header>
+<main id="main"></main>
+<div class="save" id="save" hidden><button id="save-btn"></button></div>
+<nav id="nav"></nav>
+
+<script>
+'use strict';
+const T = {
+  en: {
+    names: 'Names', settings: 'Settings', records: 'Records', games: 'Games', system: 'System',
+    namesLead: 'The saved names of your playgroup and who sits where. Up to 8 letters: A–Z, Ñ, space and hyphen.',
+    savedNames: 'Saved names', seats: 'Seats', seat: 'Seat', player: 'Player', noName: 'Player %d',
+    save: 'Save to Lifepad', saving: 'Saving…', saved: 'Saved on Lifepad', saveFailed: 'Lifepad did not take the changes',
+    unsaved: 'Unsaved changes',
+    settingsLead: 'Everything in Settings on the pad. Changes apply as soon as you save.',
+    table: 'Table', holdStep: 'Hold a half to change life by', turnCounter: 'Turn counter on the hub', turnTimer: 'Turn timer',
+    crown: 'Monarch crown', chip: 'Chip', name: 'Name', corner: 'Corner', sound: 'Sound', off: 'Off', alerts: 'Alerts', all: 'All',
+    rules: 'Game rules', poison: 'Poison counters', cmdDamage: 'Commander damage', lowersLife: 'Commander damage lowers life',
+    monarch: 'Monarch', tax: 'Commander tax', matchPlay: 'Best of three for Standard 1v1',
+    display: 'Display', brightness: 'Brightness', sleep: 'Sleep after', never: 'Never', min: '%d min',
+    dim: 'Dim when idle', awake: 'Stay awake during a game', language: 'Language',
+    layout: 'Layout', twoPlayers: '2 players', multi: '3–4 players', facing: 'Around the table', sameSide: 'Same side',
+    recordsLead: 'Games that ended with a winner, for players with a saved name.',
+    gamesCounted: 'Games', firstWon: 'First player won', avgGame: 'Average game', noRecords: 'No games counted yet.',
+    played: 'Played', won: 'Won', winRate: 'Win rate', streak: 'Streak', avgTurn: 'Average turn', longest: 'Longest game',
+    outBy: 'Out by', beatenBy: 'Beaten most by', winsStreak: '%d wins', lossesStreak: '%d losses', winStreak1: '1 win', lossStreak1: '1 loss', none: '—',
+    outLife: 'life', outPoison: 'poison', outCommander: 'commander', outConceded: 'conceded', outLost: 'other',
+    gamesLead: 'The files on the pad\'s microSD card.', noCard: 'No microSD card in the pad. Insert one and restart it.',
+    archive: 'Game archive', archiveNote: 'Every finished game, one line each. Opens in any spreadsheet.',
+    settingsCopy: 'Settings copy', settingsCopyNote: 'The settings and saved names as text.',
+    download: 'Download', lastGames: 'Last games', noGames: 'No games in the archive yet.', wins: 'wins', match: 'match',
+    systemLead: 'Everything the pad knows about itself, refreshed every 2 seconds.', report: 'Download report',
+    firmware: 'Firmware', chip2: 'Chip', running: 'Running', memory: 'Memory', tasks: 'Tasks', displayTouch: 'Display and touch',
+    storage: 'Storage', card: 'microSD', battery: 'Battery', wifi: 'Wi-Fi', game: 'Game', log: 'Log',
+    version: 'Version', built: 'Built', idf: 'ESP-IDF', lvgl: 'LVGL', appSize: 'App partition', sha: 'SHA-256',
+    model: 'Model', cores: 'Cores', cpu: 'CPU', flash: 'Flash', psram: 'PSRAM', mac: 'MAC', temp: 'Temperature',
+    uptime: 'Uptime', reset: 'Last reset', internal: 'Internal RAM', lvglPool: 'LVGL pool', free: 'free', lowest: 'lowest',
+    largest: 'largest', used: 'used', frag: 'fragmented', task: 'Task', stackLeft: 'Stack left', cpuShare: 'CPU',
+    fps: 'Frames drawn per second', backlight: 'Backlight', screen: 'Screen', awakeS: 'awake', dimmed: 'dimmed', asleep: 'asleep', touchPoints: 'Touch points',
+    nvs: 'Saved state (NVS)', entries: '%d of %d entries', saves: 'Saves since boot', failed: 'failed',
+    mounted: 'Card', cardName: 'Name', size: 'Size', freeSpace: 'Free', lastWrite: 'Last write', ok: 'OK', notFound: 'Not found',
+    present: 'Battery', level: 'Level', voltage: 'Voltage', charging: 'Charging', yes: 'Yes', no: 'No', noBattery: 'No reading',
+    network: 'Network', channel: 'Channel', phones: 'Phones', requests: 'Requests served', signal: 'signal',
+    format: 'Format', turn: 'Turn', round: 'Round', time: 'Time', notStarted: 'No game in progress', ended: 'Ended',
+    pause: 'Pause', resume: 'Resume', lost: 'Lifepad is not answering. Is the Wi-Fi screen still open on the pad?',
+    standard: 'Standard', commander: 'Commander'
+  },
+  es: {
+    names: 'Nombres', settings: 'Ajustes', records: 'Récords', games: 'Partidas', system: 'Sistema',
+    namesLead: 'Los nombres guardados de tu grupo y quién se sienta dónde. Hasta 8 letras: A–Z, Ñ, espacio y guion.',
+    savedNames: 'Nombres guardados', seats: 'Asientos', seat: 'Asiento', player: 'Jugador', noName: 'Jugador %d',
+    save: 'Guardar en Lifepad', saving: 'Guardando…', saved: 'Guardado en Lifepad', saveFailed: 'Lifepad no ha aceptado los cambios',
+    unsaved: 'Cambios sin guardar',
+    settingsLead: 'Todo lo que hay en Ajustes del pad. Los cambios se aplican al guardar.',
+    table: 'Mesa', holdStep: 'Al mantener una mitad, la vida cambia de', turnCounter: 'Contador de turnos en el centro', turnTimer: 'Reloj de turno',
+    crown: 'Corona del Monarca', chip: 'Chip', name: 'Nombre', corner: 'Esquina', sound: 'Sonido', off: 'No', alerts: 'Avisos', all: 'Todo',
+    rules: 'Reglas', poison: 'Contadores de veneno', cmdDamage: 'Daño de comandante', lowersLife: 'El daño de comandante resta vida',
+    monarch: 'Monarca', tax: 'Impuesto de comandante', matchPlay: 'Al mejor de tres en Standard 1v1',
+    display: 'Pantalla', brightness: 'Brillo', sleep: 'Apagar tras', never: 'Nunca', min: '%d min',
+    dim: 'Atenuar en reposo', awake: 'No apagar durante la partida', language: 'Idioma',
+    layout: 'Disposición', twoPlayers: '2 jugadores', multi: '3–4 jugadores', facing: 'Alrededor', sameSide: 'Del mismo lado',
+    recordsLead: 'Partidas que acabaron con ganador, de los jugadores con nombre guardado.',
+    gamesCounted: 'Partidas', firstWon: 'Gana quien empieza', avgGame: 'Partida media', noRecords: 'Aún no hay partidas.',
+    played: 'Jugadas', won: 'Ganadas', winRate: 'Victorias', streak: 'Racha', avgTurn: 'Turno medio', longest: 'Partida más larga',
+    outBy: 'Eliminado por', beatenBy: 'Le gana más', winsStreak: '%d victorias', lossesStreak: '%d derrotas', winStreak1: '1 victoria', lossStreak1: '1 derrota', none: '—',
+    outLife: 'vida', outPoison: 'veneno', outCommander: 'comandante', outConceded: 'rendición', outLost: 'otra forma',
+    gamesLead: 'Los archivos de la tarjeta microSD del pad.', noCard: 'El pad no tiene tarjeta microSD. Métela y reinícialo.',
+    archive: 'Archivo de partidas', archiveNote: 'Cada partida terminada, una por línea. Se abre con cualquier hoja de cálculo.',
+    settingsCopy: 'Copia de ajustes', settingsCopyNote: 'Los ajustes y los nombres guardados, en texto.',
+    download: 'Descargar', lastGames: 'Últimas partidas', noGames: 'Aún no hay partidas en el archivo.', wins: 'gana', match: 'duelo',
+    systemLead: 'Todo lo que el pad sabe de sí mismo, actualizado cada 2 segundos.', report: 'Descargar informe',
+    firmware: 'Firmware', chip2: 'Chip', running: 'Funcionamiento', memory: 'Memoria', tasks: 'Tareas', displayTouch: 'Pantalla y táctil',
+    storage: 'Guardado', card: 'microSD', battery: 'Batería', wifi: 'Wi-Fi', game: 'Partida', log: 'Registro',
+    version: 'Versión', built: 'Compilado', idf: 'ESP-IDF', lvgl: 'LVGL', appSize: 'Partición de la app', sha: 'SHA-256',
+    model: 'Modelo', cores: 'Núcleos', cpu: 'CPU', flash: 'Flash', psram: 'PSRAM', mac: 'MAC', temp: 'Temperatura',
+    uptime: 'Encendido', reset: 'Último reinicio', internal: 'RAM interna', lvglPool: 'Memoria de LVGL', free: 'libre', lowest: 'mínimo',
+    largest: 'bloque mayor', used: 'usada', frag: 'fragmentada', task: 'Tarea', stackLeft: 'Pila libre', cpuShare: 'CPU',
+    fps: 'Imágenes dibujadas por segundo', backlight: 'Retroiluminación', screen: 'Pantalla', awakeS: 'encendida', dimmed: 'atenuada', asleep: 'apagada', touchPoints: 'Puntos táctiles',
+    nvs: 'Estado guardado (NVS)', entries: '%d de %d entradas', saves: 'Guardados desde el arranque', failed: 'fallidos',
+    mounted: 'Tarjeta', cardName: 'Nombre', size: 'Tamaño', freeSpace: 'Libre', lastWrite: 'Última escritura', ok: 'Bien', notFound: 'No encontrada',
+    present: 'Batería', level: 'Carga', voltage: 'Tensión', charging: 'Cargando', yes: 'Sí', no: 'No', noBattery: 'Sin lectura',
+    network: 'Red', channel: 'Canal', phones: 'Móviles', requests: 'Peticiones atendidas', signal: 'señal',
+    format: 'Formato', turn: 'Turno', round: 'Ronda', time: 'Tiempo', notStarted: 'No hay partida en curso', ended: 'Terminada',
+    pause: 'Pausar', resume: 'Seguir', lost: 'Lifepad no responde. ¿Sigue abierta la pantalla Wi-Fi en el pad?',
+    standard: 'Standard', commander: 'Commander'
+  }
+};
+const COLORS = { blue: '#1a6dcc', red: '#c5483a', green: '#15803d', violet: '#7e22ce', amber: '#a16207', teal: '#0e7490', pink: '#cd3f77', slate: '#475569' };
+const ICONS = {
+  names: '<path d="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1"/><circle cx="9" cy="7" r="4"/><path d="M22 19v-1a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  records: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  games: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/>',
+  system: '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>'
+};
+const TABS = ['names', 'settings', 'records', 'games', 'system'];
+
+let lang = 'en', info = {}, tab = 'names', settingsText = '', draft = null, timer = null, logPaused = false;
+const $ = s => document.querySelector(s);
+const t = (k, ...a) => { let s = (T[lang] || T.en)[k] ?? k; a.forEach(v => { s = s.replace('%d', v); }); return s; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({ cache: 'no-store' }, opts));
+  $('#net').classList.remove('lost');
+  if (!r.ok) throw new Error(r.status);
+  return r;
+}
+function lost() { $('#net').classList.add('lost'); toast(t('lost'), true); }
+function toast(text, bad) {
+  document.querySelectorAll('.toast').forEach(x => x.remove());
+  const d = document.createElement('div');
+  d.className = 'toast' + (bad ? ' bad' : '');
+  d.textContent = text;
+  document.body.append(d);
+  setTimeout(() => d.remove(), 2600);
+}
+
+/* ---------- Settings text: the pad's backup format, one key=value per line ---------- */
+function parse(text) {
+  const map = new Map();
+  text.split(/\r?\n/).forEach(l => { const i = l.indexOf('='); if (i > 0 && !l.startsWith('#')) map.set(l.slice(0, i), l.slice(i + 1)); });
+  return map;
+}
+/* Keeps the pad's own lines and order, so keys this page does not know survive a save. */
+function serialize(map) {
+  const seen = new Set();
+  const lines = settingsText.split(/\r?\n/).map(l => {
+    const i = l.indexOf('=');
+    if (i <= 0 || l.startsWith('#')) return l;
+    const k = l.slice(0, i);
+    seen.add(k);
+    return map.has(k) ? `${k}=${map.get(k)}` : l;
+  });
+  const end = lines.lastIndexOf('# end');
+  const extra = [...map].filter(([k]) => !seen.has(k)).map(([k, v]) => `${k}=${v}`);
+  lines.splice(end < 0 ? lines.length : end, 0, ...extra);
+  return lines.join('\n').replace(/\n*$/, '\n');
+}
+function dirty() {
+  const changed = draft && serialize(draft) !== serialize(parse(settingsText));
+  $('#save').hidden = !changed || !(tab === 'names' || tab === 'settings');
+}
+async function loadSettings() {
+  settingsText = await (await api('/api/settings')).text();
+  draft = parse(settingsText);
+}
+async function saveSettings() {
+  const btn = $('#save-btn');
+  btn.textContent = t('saving');
+  try {
+    await api('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: serialize(draft) });
+    toast(t('saved'));
+    await refreshInfo();
+    await loadSettings();
+    render();
+  } catch (e) {
+    if (String(e.message) === '400') toast(t('saveFailed'), true); else lost();
+  }
+  btn.textContent = t('save');
+  dirty();
+}
+
+/* ---------- Names ---------- */
+const NAME_OK = /^[A-ZÑ -]{0,8}$/;
+const cleanName = v => v.toUpperCase().normalize('NFD').replace(/Ñ/g, 'Ñ').replace(/[̀-ͯ]/g, '').normalize('NFC');
+const nameValid = v => NAME_OK.test(v) && v === v.trim();
+function renderNames() {
+  const slots = [...Array(8)].map((_, i) => draft.get(`name${i + 1}`) ?? '');
+  const seatName = s => { const n = draft.get(`seat${s}.name`); return n ? slots[n - 1] || t('noName', s) : t('noName', s); };
+  return `<h1>${t('names')}</h1><p class="lead">${t('namesLead')}</p>
+    <h2>${t('savedNames')}</h2>
+    <div class="card" style="padding:8px 16px">${slots.map((n, i) => `<label class="slot"><span>${i + 1}</span><input type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" data-slot="${i + 1}" value="${esc(n)}"></label>`).join('')}</div>
+    <h2>${t('seats')}</h2>
+    <div class="card">${[1, 2, 3, 4].map(s => {
+      const color = draft.get(`seat${s}.color`);
+      return `<div class="seat"><div class="top"><span class="dot" style="background:${COLORS[color] || '#888'}"></span><b class="grow">${t('seat')} ${s} · ${esc(seatName(s))}</b>
+        <select data-seatname="${s}"><option value="">${t('noName', s)}</option>${slots.map((n, i) => n ? `<option value="${i + 1}"${draft.get(`seat${s}.name`) === String(i + 1) ? ' selected' : ''}>${esc(n)}</option>` : '').join('')}</select></div>
+        <div class="swatches">${Object.entries(COLORS).map(([k, c]) => {
+          const usedBy = [1, 2, 3, 4].find(o => o !== s && draft.get(`seat${o}.color`) === k);
+          return `<button aria-label="${k}" data-seat="${s}" data-color="${k}" class="${k === color ? 'on' : usedBy ? 'used' : ''}" style="background:${c}"></button>`;
+        }).join('')}</div></div>`;
+    }).join('')}</div>`;
+}
+function wireNames() {
+  document.querySelectorAll('[data-slot]').forEach(inp => inp.oninput = () => {
+    const pos = inp.selectionStart;
+    inp.value = cleanName(inp.value);
+    inp.setSelectionRange(pos, pos);
+    const ok = nameValid(inp.value);
+    inp.classList.toggle('bad', !ok);
+    if (!ok) return;
+    const slot = inp.dataset.slot;
+    draft.set(`name${slot}`, inp.value);
+    if (!inp.value) [1, 2, 3, 4].forEach(s => { if (draft.get(`seat${s}.name`) === slot) draft.set(`seat${s}.name`, ''); });
+    dirty();
+  });
+  document.querySelectorAll('[data-slot]').forEach(inp => inp.onchange = () => render());
+  document.querySelectorAll('[data-seatname]').forEach(sel => sel.onchange = () => { draft.set(`seat${sel.dataset.seatname}.name`, sel.value); render(); });
+  /* Picking a color another seat has swaps the two, as on the pad. */
+  document.querySelectorAll('[data-color]').forEach(b => b.onclick = () => {
+    const s = b.dataset.seat, k = b.dataset.color, mine = draft.get(`seat${s}.color`);
+    const other = [1, 2, 3, 4].find(o => String(o) !== s && draft.get(`seat${o}.color`) === k);
+    if (other) draft.set(`seat${other}.color`, mine);
+    draft.set(`seat${s}.color`, k);
+    render();
+  });
+}
+
+/* ---------- Settings ---------- */
+const seg = (key, opts) => `<div class="seg">${opts.map(([v, label]) => `<button data-key="${key}" data-val="${v}" class="${draft.get(key) === v ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+const tog = (key, label, sub) => `<label class="row"><span class="grow">${label}${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" class="toggle" data-toggle="${key}"${draft.get(key) === 'on' ? ' checked' : ''}></label>`;
+const segRow = (label, key, opts) => `<div class="row" style="flex-wrap:wrap"><span class="grow" style="min-width:140px">${label}</span>${seg(key, opts)}</div>`;
+function renderSettings() {
+  const b = Number(draft.get('brightness') || 70);
+  return `<h1>${t('settings')}</h1><p class="lead">${t('settingsLead')}</p>
+    <h2>${t('table')}</h2><div class="card">
+      ${segRow(t('holdStep'), 'hold-step', [['1', '1'], ['5', '5'], ['10', '10']])}
+      ${tog('rule.turn-counter', t('turnCounter'))}${tog('rule.turn-timer', t('turnTimer'))}
+      ${segRow(t('crown'), 'crown', [['chip', t('chip')], ['name', t('name')], ['corner', t('corner')]])}
+      ${segRow(t('sound'), 'sound', [['off', t('off')], ['alerts', t('alerts')], ['all', t('all')]])}</div>
+    <h2>${t('rules')}</h2><div class="card">
+      ${tog('rule.poison', t('poison'))}${tog('rule.commander-damage', t('cmdDamage'))}${tog('rule.damage-lowers-life', t('lowersLife'))}
+      ${tog('rule.monarch', t('monarch'))}${tog('rule.commander-tax', t('tax'))}${tog('match-play', t('matchPlay'))}</div>
+    <h2>${t('layout')}</h2><div class="card">
+      ${segRow(t('twoPlayers'), 'layout.two', [['facing', t('facing')], ['same-side', t('sameSide')]])}
+      ${segRow(t('multi'), 'layout.multi', [['facing', t('facing')], ['same-side', t('sameSide')]])}</div>
+    <h2>${t('display')}</h2><div class="card">
+      <div class="row" style="flex-wrap:wrap"><span class="grow">${t('brightness')}</span><b id="bv">${b} %</b><input type="range" min="10" max="100" step="5" value="${b}" data-range="brightness"></div>
+      ${segRow(t('sleep'), 'sleep-minutes', [['0', t('never')], ['5', t('min', 5)], ['15', t('min', 15)], ['30', t('min', 30)]])}
+      ${tog('dim-when-idle', t('dim'))}${tog('stay-awake-in-game', t('awake'))}
+      ${segRow(t('language'), 'language', [['en', 'English'], ['es', 'Español']])}</div>`;
+}
+function wireSettings() {
+  document.querySelectorAll('[data-key]').forEach(b => b.onclick = () => { draft.set(b.dataset.key, b.dataset.val); render(); });
+  document.querySelectorAll('[data-toggle]').forEach(c => c.onchange = () => { draft.set(c.dataset.toggle, c.checked ? 'on' : 'off'); dirty(); });
+  document.querySelectorAll('[data-range]').forEach(r => r.oninput = () => { draft.set(r.dataset.range, r.value); $('#bv').textContent = `${r.value} %`; dirty(); });
+}
+
+/* ---------- Records ---------- */
+const dur = ms => { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : m ? `${m} min` : `${s % 60} s`; };
+const mmss = ms => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const OUT_KEYS = { life: 'outLife', poison: 'outPoison', commander: 'outCommander', conceded: 'outConceded', lost: 'outLost' };
+async function renderRecords() {
+  const r = await (await api('/api/records')).json();
+  if (!r.games) return `<h1>${t('records')}</h1><p class="lead">${t('recordsLead')}</p><div class="empty">${t('noRecords')}</div>`;
+  const sum = k => (k.commander || 0) + (k.standard || 0) + (k.match || 0);
+  const single = (r.kinds.commander || 0) + (r.kinds.standard || 0);
+  const people = r.names.map(n => {
+    const played = sum(n.played), won = sum(n.won);
+    return { ...n, playedAll: played, wonAll: won, rate: played ? Math.round(100 * won / played) : 0 };
+  }).sort((a, b) => b.wonAll - a.wonAll || b.rate - a.rate);
+  const top = o => { const e = Object.entries(o).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0]; return e ? `${t(OUT_KEYS[e[0]])} (${e[1]})` : t('none'); };
+  return `<h1>${t('records')}</h1><p class="lead">${t('recordsLead')}</p>
+    <div class="stat"><div><b>${r.games}</b><span>${t('gamesCounted')}</span></div>
+      <div><b>${single ? Math.round(100 * r.first_won / single) : 0} %</b><span>${t('firstWon')}</span></div>
+      <div><b>${single ? dur(r.game_ms / single) : t('none')}</b><span>${t('avgGame')}</span></div></div>
+    <h2>${t('records')}</h2>
+    ${people.map(p => `<div class="player"><div class="head"><b>${esc(p.name)}</b><span>${p.rate} %</span></div>
+      <div class="bar"><i style="width:${p.rate}%"></i></div>
+      <div class="facts"><div>${t('played')} <b>${p.playedAll}</b></div><div>${t('won')} <b>${p.wonAll}</b></div>
+        <div>${t('streak')} <b>${p.streak === 1 ? t('winStreak1') : p.streak === -1 ? t('lossStreak1') : p.streak > 0 ? t('winsStreak', p.streak) : p.streak < 0 ? t('lossesStreak', -p.streak) : t('none')}</b></div>
+        <div>${t('avgTurn')} <b>${p.turns ? mmss(p.turn_ms / p.turns) : t('none')}</b></div>
+        <div>${t('longest')} <b>${p.longest_game_ms ? dur(p.longest_game_ms) : t('none')}</b></div>
+        <div>${t('outBy')} <b>${top(p.out)}</b></div>
+        <div style="grid-column:1/-1">${t('beatenBy')} <b>${p.beaten_by.length ? esc([...p.beaten_by].sort((a, b) => b.games - a.games)[0].name) : t('none')}</b></div></div></div>`).join('')}`;
+}
+
+/* ---------- Games ---------- */
+async function renderGames() {
+  if (!info.card) return `<h1>${t('games')}</h1><div class="empty">${t('noCard')}</div>`;
+  let rows = [];
+  try {
+    const csv = await (await api('/files/games.csv')).text();
+    const lines = csv.replace(/^﻿/, '').trim().split(/\r?\n/);
+    const head = lines.shift().split(';');
+    rows = lines.map((l, n) => Object.assign(Object.fromEntries(l.split(';').map((v, i) => [head[i], v])), { n: n + 1 })).slice(-10).reverse();
+  } catch (e) { /* no archive yet */ }
+  const fmt = v => t(v) || v;
+  return `<h1>${t('games')}</h1><p class="lead">${t('gamesLead')}</p>
+    <div class="card" style="padding:14px 16px"><b>${t('archive')}</b><small style="display:block;color:var(--text-2)">lifepad/GAMES.CSV · ${t('archiveNote')}</small>
+      <a class="btn primary" href="/files/games.csv" download="GAMES.CSV">${t('download')}</a></div>
+    <div class="card" style="padding:14px 16px;margin-top:8px"><b>${t('settingsCopy')}</b><small style="display:block;color:var(--text-2)">lifepad/SETTINGS.TXT · ${t('settingsCopyNote')}</small>
+      <a class="btn" href="/files/settings.txt" download="SETTINGS.TXT">${t('download')}</a></div>
+    <h2>${t('lastGames')}</h2>
+    <div class="card">${rows.length ? rows.map(g => `<div class="game"><div class="when">${esc(g.date || '#' + g.n)}</div>
+      <div class="who"><b>${esc(g.winner_name || t('noName', Number(g.winner)))}</b> ${t('wins')}<br><span class="len">${fmt(g.format)} · ${g.players}p${g.match_game ? ' · ' + t('match') : ''}</span></div>
+      <div class="len">${esc(g.length)}</div></div>`).join('') : `<div class="empty">${t('noGames')}</div>`}</div>`;
+}
+
+/* ---------- System ---------- */
+const kb = b => b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`;
+const hms = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return `${d ? d + ' d ' : ''}${h} h ${m} min`; };
+const kvs = rows => `<div class="card kv">${rows.filter(Boolean).map(([k, v, cls]) => `<div class="row"><span>${k}</span><span class="${cls || ''}">${v}</span></div>`).join('')}</div>`;
+let lastStatus = null, lastLog = '';
+function renderSystem() {
+  return `<h1>${t('system')}</h1><p class="lead">${t('systemLead')}</p><div id="sys"></div>
+    <h2 style="display:flex;align-items:center">${t('log')}<button class="seg" id="logpause" style="margin-left:auto;border:0;padding:6px 12px;color:var(--text)">${t(logPaused ? 'resume' : 'pause')}</button></h2>
+    <pre class="log" id="log"></pre>
+    <button class="btn primary" id="report">${t('report')}</button>`;
+}
+function fillSystem(s) {
+  const m = s.memory, low = m.internal.min < 16384;
+  const html = `
+    <h2>${t('firmware')}</h2>${kvs([[t('version'), esc(s.firmware.version)], [t('built'), esc(s.firmware.built)], [t('idf'), esc(s.firmware.idf)], [t('lvgl'), esc(s.firmware.lvgl)],
+      [t('appSize'), kb(s.firmware.app_partition)], [t('sha'), `<code>${esc(s.firmware.sha)}</code>`]])}
+    <h2>${t('chip2')}</h2>${kvs([[t('model'), `${esc(s.chip.model)} rev ${esc(s.chip.revision)}`], [t('cores'), s.chip.cores], [t('cpu'), `${s.chip.mhz} MHz`],
+      [t('flash'), kb(s.chip.flash)], [t('psram'), kb(s.chip.psram)], [t('mac'), esc(s.chip.mac)], [t('temp'), s.chip.temp_c > -100 ? `${s.chip.temp_c.toFixed(1)} °C` : t('none')]])}
+    <h2>${t('running')}</h2>${kvs([[t('uptime'), hms(s.running.uptime_s)], [t('reset'), esc(s.running.reset)]])}
+    <h2>${t('memory')}</h2>${kvs([
+      [t('internal'), `${kb(m.internal.free)} ${t('free')} · ${kb(m.internal.min)} ${t('lowest')} · ${kb(m.internal.largest)} ${t('largest')}`, low ? 'warn' : ''],
+      [t('psram'), `${kb(m.psram.free)} ${t('free')} · ${kb(m.psram.min)} ${t('lowest')}`],
+      m.lvgl && [t('lvglPool'), `${kb(m.lvgl.used)} ${t('used')} · ${kb(m.lvgl.free)} ${t('free')} · ${m.lvgl.frag} % ${t('frag')}`]])}
+    <h2>${t('tasks')}</h2><div class="card" style="padding:4px 12px"><table class="tasks"><tr><th>${t('task')}</th><th>${t('stackLeft')}</th><th>${t('cpuShare')}</th></tr>
+      ${s.tasks.map(k => `<tr><td>${esc(k.name)}</td><td class="${k.stack_left < 1024 ? 'warn' : ''}">${k.stack_left} B</td><td>${k.cpu} %</td></tr>`).join('')}</table></div>
+    <h2>${t('displayTouch')}</h2>${kvs([[t('fps'), s.display.fps], [t('backlight'), `${s.display.backlight} %`], [t('screen'), t(s.display.state === 'awake' ? 'awakeS' : 'asleep')], [t('touchPoints'), s.display.touch_points]])}
+    <h2>${t('storage')}</h2>${kvs([[t('nvs'), t('entries', s.storage.used, s.storage.total)], [t('saves'), `${s.storage.saves} · ${s.storage.failed} ${t('failed')}`, s.storage.failed ? 'warn' : '']])}
+    <h2>${t('card')}</h2>${s.card.mounted ? kvs([[t('mounted'), t('ok')], [t('cardName'), esc(s.card.name)], [t('size'), kb(s.card.size)], [t('freeSpace'), kb(s.card.free)],
+      ...s.card.files.map(f => [esc(f.name), kb(f.size)]), [t('lastWrite'), s.card.last_write_ok === null ? t('none') : s.card.last_write_ok ? t('ok') : t('failed'), s.card.last_write_ok === false ? 'warn' : '']]) : kvs([[t('mounted'), t('notFound')]])}
+    <h2>${t('battery')}</h2>${s.battery ? kvs([[t('level'), `${s.battery.level} %`], [t('voltage'), `${(s.battery.mv / 1000).toFixed(2)} V`], [t('charging'), t(s.battery.charging ? 'yes' : 'no')]]) : kvs([[t('present'), t('noBattery')]])}
+    <h2>${t('wifi')}</h2>${kvs([[t('network'), esc(s.wifi.network)], [t('channel'), s.wifi.channel], [t('phones'), s.wifi.phones.map(p => `${esc(p.mac)} · ${p.rssi} dBm`).join('<br>') || '0'], [t('requests'), s.wifi.requests]])}
+    <h2>${t('game')}</h2>${s.game ? kvs([[t('format'), `${t(s.game.format)}${s.game.ended ? ` · ${t('ended')}` : ''}`], [t('turn'), s.game.turn], [t('time'), dur(s.game.game_ms)],
+      ...s.game.seats.map((p, i) => [`<span style="color:${COLORS[p.color]}">●</span> ${esc(p.name || t('noName', i + 1))}`, `${p.life}${p.poison ? ` · ☠ ${p.poison}` : ''}${p.out ? ` · ${t(OUT_KEYS[p.out])}` : ''}`])]) : kvs([[t('game'), t('notStarted')]])}`;
+  const el = $('#sys');
+  if (el) el.innerHTML = html;
+}
+async function pollSystem() {
+  if (tab !== 'system') return;
+  try {
+    lastStatus = await (await api('/api/status')).json();
+    fillSystem(lastStatus);
+    if (!logPaused) {
+      lastLog = await (await api('/api/log')).text();
+      const pre = $('#log');
+      if (pre) { const atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8; pre.textContent = lastLog; if (atEnd) pre.scrollTop = pre.scrollHeight; }
+    }
+  } catch (e) { lost(); }
+}
+function wireSystem() {
+  $('#logpause').onclick = () => { logPaused = !logPaused; $('#logpause').textContent = t(logPaused ? 'resume' : 'pause'); };
+  $('#report').onclick = () => {
+    const blob = new Blob([`Lifepad report\n\n${JSON.stringify(lastStatus, null, 2)}\n\n--- log ---\n${lastLog}`], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `lifepad-report-${Date.now()}.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  pollSystem();
+  timer = setInterval(pollSystem, 2000);
+}
+
+/* ---------- Shell ---------- */
+async function render() {
+  clearInterval(timer);
+  document.documentElement.lang = lang;
+  $('#nav').innerHTML = TABS.map(k => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${t(k)}</button>`).join('');
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; history.replaceState(null, '', '#' + tab); scrollTo(0, 0); render(); });
+  $('#save-btn').textContent = t('save');
+  const main = $('#main');
+  try {
+    if (tab === 'names') { main.innerHTML = renderNames(); wireNames(); }
+    else if (tab === 'settings') { main.innerHTML = renderSettings(); wireSettings(); }
+    else if (tab === 'records') main.innerHTML = await renderRecords();
+    else if (tab === 'games') main.innerHTML = await renderGames();
+    else { main.innerHTML = renderSystem(); wireSystem(); }
+  } catch (e) { lost(); }
+  dirty();
+}
+async function refreshInfo() {
+  info = await (await api('/api/info')).json();
+  lang = T[info.lang] ? info.lang : 'en';
+  $('#net span').textContent = info.network || '';
+}
+$('#save-btn').onclick = saveSettings;
+addEventListener('beforeunload', e => { if (!$('#save').hidden) { e.preventDefault(); e.returnValue = t('unsaved'); } });
+(async () => {
+  if (TABS.includes(location.hash.slice(1))) tab = location.hash.slice(1);
+  try { await refreshInfo(); await loadSettings(); } catch (e) { lost(); return; }
+  render();
+})();
+</script>
+</body>
+</html>

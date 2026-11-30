@@ -39,6 +39,11 @@ Install ESP-IDF v5.5.6 (Espressif's offline installer on Windows, opening its "E
 
 After changing `sdkconfig.defaults`, delete `firmware/sdkconfig` (or run `idf.py fullclean`) so the new defaults apply; `idf.py menuconfig` changes only the local `sdkconfig`.
 
+## The companion page
+
+- `companion/index.html` is the page the board serves over Wi-Fi ([companion](../architecture/companion.md)). To work on it without the board, run `python scripts/companion_mock.py` and open `http://localhost:8080/`: it serves the page with a fake API (sample settings, records, status and log) and prints what the page sends. `?lang=es` switches the fake pad to Spanish.
+- The firmware build gzips and embeds it, so a change to the page needs a firmware build to reach the board.
+
 ## Releases and the project page
 - A release is a tag `vX.Y.Z` pushed after `UI_VERSION` (`core/src/ui_internal.h`, shown on About) is set to the same number: `release.yml` builds the firmware and publishes `lifepad-esp32s3.bin` on a GitHub release.
 - The project page publishes from `main` through `pages.yml` once the repository's Pages source is "GitHub Actions". To preview it, run `python scripts/build_site.py` (after `idf.py build` for a working install button) and `python -m http.server -d build/site`.
@@ -52,6 +57,7 @@ After changing `sdkconfig.defaults`, delete `firmware/sdkconfig` (or run `idf.py
 - The simulator runs with the LVGL pool planned for the board (`LV_MEM_SIZE` in `sim/lv_conf.h`: 1 MB in a 32-bit build, 1.6 MB in a 64-bit one) and renders in partial mode like the board, so a feature that runs out of LVGL memory fails on the PC first: usually a black window or missing objects, with no error. The SDL driver allocates its draw buffers outside the pool. A 32-bit build (an x86 developer prompt, `vcvarsamd64_x86.bat`) gives the board's numbers.
 - Ninja does not see changes to `sim/lv_conf.h` or `core/lv_conf_common.h` inside the LVGL build: after editing either, run `cmake --build build --clean-first`, or the old `lvgl.dll` stays (for example without newly enabled fonts, which then fail to link).
 - LVGL must be built as a DLL under MSVC (see [system context](../architecture/system-context.md)).
+- The simulator has a fake Wi-Fi: Settings → Wi-Fi comes on with a fixed network and no server. Set `LIFEPAD_WIFI_PHONES` (a number) to see the phones chip count them.
 - The simulator shows the computer's own battery (none on a desktop). To see the other states, set `LIFEPAD_BATTERY` before launching it: a whole percent from 0 to 100, with a trailing `+` for external power (`$env:LIFEPAD_BATTERY = "12"`, `"47+"`); anything else, such as `none`, means no battery. While set it replaces the real reading.
 - The simulator restores `lifepad.sav` (game and settings) and `lifepad_records.sav` (the playgroup records) from its working directory (the repository root with `scripts/sim.ps1`; git ignores both). Delete them to start from the defaults. A folder `sdcard/` there gives the simulator a microSD card (`sdcard/lifepad/GAMES.CSV` and `SETTINGS.TXT`; git ignores it). With a `SETTINGS.TXT` that differs from the defaults, deleting `lifepad.sav` brings up the restore offer at boot.
 - When `lp_settings_t`, `lp_game_t`, `lp_stats_t`, `lp_history_t`, `lp_match_t` or `lp_save_t` change layout, `core/src/save.c` stops building: bump `LP_SAVE_VERSION` and update the expected size there. Older saves are then discarded, settings included, unless `save.c` migrates them (version 12 loads with Sound off; see [persistence](../domain/persistence.md)). Likewise `core/src/records.c` stops building when `lp_records_save_t` changes layout (also through `LP_NAME_SIZE`, `LP_OUT_COUNT` or `LP_MAX_PLAYERS`): bump `LP_RECORDS_VERSION` and update its size; older records are then discarded, never the game.

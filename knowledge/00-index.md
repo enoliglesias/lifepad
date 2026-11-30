@@ -11,8 +11,9 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
 
 - **`architecture/`**
   - [`system-context.md`](architecture/system-context.md): C4 context and containers, repository layout (including the project page and the GitHub workflows), dependencies, build targets, tests.
-  - [`firmware.md`](architecture/firmware.md): the ESP-IDF project for the Rev 4.0 board: components, board connections, modules, boot sequence, tasks, storage in NVS, the microSD card (its task, archive, backup and screenshots), memory, touch filtering, LVGL configuration, flash layout and wear, building and flashing.
-  - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager and its Go to sheet, the six tables, player panels (out overlay, names, the Monarch's crown and draw reminder, the players' reminder cards), hub and turn timer, sheets (game menu, counters, summary, player detail, player sheet with its keypad, swap and reminders, leave, match, history, drain, winner card), tools, settings (saved names and keyboard), records, battery indicators, dim and sleep, sounds (`lpui_play_sound`), the microSD card (its sub-screen, Restore and the offer at boot), the language switch, loading and saving.
+  - [`firmware.md`](architecture/firmware.md): the ESP-IDF project for the Rev 4.0 board: components, board connections, modules, boot sequence, tasks, storage in NVS, the microSD card (its task, archive, backup and screenshots), Wi-Fi, the web server, the status page and the log ring, memory, touch filtering, LVGL configuration, flash layout and wear, building and flashing.
+  - [`companion.md`](architecture/companion.md): Wi-Fi as the board's own access point, the companion page for phones (names, settings, records, the archive, the system status), its HTTP API, security and memory.
+  - [`screens.md`](architecture/screens.md): how the LVGL code implements `design/mockups.html`: modules, main menu pager and its Go to sheet, the six tables, player panels (out overlay, names, the Monarch's crown and draw reminder, the players' reminder cards), hub and turn timer, sheets (game menu, counters, summary, player detail, player sheet with its keypad, swap and reminders, leave, match, history, drain, winner card), tools, settings (saved names and keyboard), records, battery indicators, dim and sleep, sounds (`lpui_play_sound`), the microSD card (its sub-screen, Restore and the offer at boot), the Wi-Fi sub-screen and the companion page's access to the UI, the language switch, loading and saving.
 - **`domain/`**
   - [`game-state.md`](domain/game-state.md): `lp_game_t`: life, turns and extra turns, the Monarch, poison and commander damage, players out of the game, the players' reminders, validation, and formats (Standard, Commander).
   - [`settings.md`](domain/settings.md): `lp_settings_t`: seat colors and names, layouts, rules, Monarch crown placement, language, hold step, brightness, sleep and sound.
@@ -26,6 +27,7 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
   - [`archive.md`](domain/archive.md): `lp_archive_line`: every finished game as a CSV line for the host's archive (the microSD card on the board), and when the UI appends it.
   - [`backup.md`](domain/backup.md): `lp_backup_write` / `lp_backup_read`: the settings and saved names as text that later builds still read, the automatic copy, Restore and the offer at boot.
   - [`sound.md`](domain/sound.md): `lp_sound_t`: the buzzer's sounds as on/off rhythms, the Sound levels (Off, Alerts, All) and when the UI plays each one.
+  - [`export.md`](domain/export.md): `lp_export_records` / `lp_export_game`: the records and the current game as JSON for the companion page.
   - [`battery.md`](domain/battery.md): `lp_battery_t`: the battery reading from the host and what the screens show (hidden, normal, charging, low).
 - **`adr/`**
   - [`0001-use-c-and-lvgl.md`](adr/0001-use-c-and-lvgl.md)
@@ -33,5 +35,6 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
   - [`0003-generated-fonts-and-icons.md`](adr/0003-generated-fonts-and-icons.md)
   - [`0004-own-board-layer.md`](adr/0004-own-board-layer.md)
   - [`0005-text-table-and-instant-language.md`](adr/0005-text-table-and-instant-language.md)
+  - [`0006-wifi-access-point-companion-page.md`](adr/0006-wifi-access-point-companion-page.md)
 - **`operational/`**
   - [`development-workflow.md`](operational/development-workflow.md): TDD, quality gates and CI, building and running the simulator (Windows, Linux, macOS), building and flashing the firmware, releases and the project page.

@@ -13,9 +13,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lifepad/ui.h"
+#include "logring.h"
 #include "lvgl.h"
 #include "sdcard.h"
 #include "storage.h"
+#include "wifi.h"
 
 static const char *TAG = "lifepad";
 
@@ -35,13 +37,18 @@ static void log_memory(void)
     lv_mem_monitor(&pool);
     ESP_LOGI(TAG, "LVGL pool: %u of %u bytes used, %u free, largest free block %u", (unsigned)(pool.total_size - pool.free_size),
              (unsigned)pool.total_size, (unsigned)pool.free_size, (unsigned)pool.free_biggest_size);
-    ESP_LOGI(TAG, "Heap: %u bytes free in internal RAM, %u in PSRAM; main task stack: %u bytes never used",
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+    ESP_LOGI(TAG, "Heap: %u bytes free in internal RAM (%u lowest since boot), %u in PSRAM; main task stack: %u bytes never used",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
              (unsigned)uxTaskGetStackHighWaterMark(NULL));
 }
 
 void app_main(void)
 {
+    /* First, so the status page's log holds the whole boot. */
+    if (lp_logring_init() != ESP_OK) {
+        ESP_LOGW(TAG, "No log ring; the status page shows no log");
+    }
     lp_board_t board;
     esp_err_t err = lp_board_init(&board);
     if (err != ESP_OK) {
@@ -75,6 +82,15 @@ void app_main(void)
         platform.archive_game = lp_sdcard_archive;
         platform.load_backup = lp_sdcard_load_backup;
         platform.save_backup = lp_sdcard_save_backup;
+    }
+    /* Optional: without it, Settings → Wi-Fi says the board has none. */
+    err = lp_wifi_init();
+    if (err == ESP_OK) {
+        platform.wifi_start = lp_wifi_start;
+        platform.wifi_stop = lp_wifi_stop;
+        platform.read_wifi = lp_wifi_read;
+    } else {
+        ESP_LOGE(TAG, "Wi-Fi did not start (%s); no companion page", esp_err_to_name(err));
     }
     lp_settings_defaults(&settings);
     const uint32_t seed = hardware_seed();

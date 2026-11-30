@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "esp_err.h"
 #include "esp_lcd_types.h"
@@ -28,5 +29,28 @@ esp_err_t lp_sdcard_mount(esp_lcd_panel_handle_t panel);
 bool lp_sdcard_archive(const char *line);
 bool lp_sdcard_load_backup(char *text, size_t size);
 bool lp_sdcard_save_backup(const char *text);
+
+typedef enum {
+    LP_SDCARD_GAMES,    /* the game archive */
+    LP_SDCARD_SETTINGS, /* the settings backup */
+} lp_sdcard_file_t;
+
+/* The path of a Lifepad file on the card, to read with the POSIX calls (FatFs serializes them with the card task's
+ * writes, one operation at a time), or NULL while no card is in use. The file may not exist yet. */
+const char *lp_sdcard_path(lp_sdcard_file_t file);
+
+typedef struct {
+    bool ready;            /* a card is in use; the rest is zero otherwise */
+    char name[8];          /* the card's product name */
+    uint64_t size;         /* bytes */
+    uint64_t free;         /* bytes free on the volume */
+    long games_size;       /* bytes, or -1 when the file does not exist */
+    long settings_size;
+    int last_write;        /* the card task's last write: 1 worked, 0 failed, -1 none yet */
+} lp_sdcard_info_t;
+
+/* Fills `info` for the status page. Reads the card (the file sizes and the free space): call it from the web
+ * server's task, not from LVGL context. */
+void lp_sdcard_info(lp_sdcard_info_t *info);
 
 #endif

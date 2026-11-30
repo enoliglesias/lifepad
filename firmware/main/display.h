@@ -12,4 +12,8 @@
  * error. Call once, after lp_board_init; from then on take lvgl_port_lock before any other LVGL call. */
 esp_err_t lp_display_start(const lp_board_t *board);
 
+/* Frames LVGL has rendered since lp_display_start (a frame is drawn only when something changed). Safe from any
+ * task. */
+uint32_t lp_display_frames(void);
+
 #endif
