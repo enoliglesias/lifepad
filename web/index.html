@@ -6,6 +6,14 @@
 <title>Lifepad: a life counter for Magic</title>
 <meta name="description" content="Lifepad turns a 4-inch touch screen into a shared life counter for Magic: The Gathering. Open source, for the Waveshare ESP32-S3-Touch-LCD-4.">
 <meta name="theme-color" content="#0c0d10">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://lifepad.enoliglesias.dev/">
+<meta property="og:title" content="Lifepad: a life counter for Magic">
+<meta property="og:description" content="A shared life counter for Magic: The Gathering on a 4-inch touch screen in the middle of the table. Open source, for the Waveshare ESP32-S3-Touch-LCD-4.">
+<meta property="og:image" content="https://lifepad.enoliglesias.dev/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,7 +26,7 @@
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#"><img src="img/logo.svg" alt="">Lifepad</a>
-    <nav class="nav" aria-label="Sections">
+    <nav class="nav" id="site-nav" aria-label="Sections">
       <a href="#features"><span lang="en">Features</span><span lang="es">Funciones</span></a>
       <a href="#demo"><span lang="en">Try it</span><span lang="es">Pruébalo</span></a>
       <a href="#guide"><span lang="en">How to play</span><span lang="es">Cómo se juega</span></a>
@@ -36,6 +44,10 @@
         <span>GitHub</span>
       </a>
     </div>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 7h16M4 12h16M4 17h16"/><path class="close" d="M6 6l12 12M18 6 6 18"/></svg>
+      <span class="sr-only"><span lang="en">Sections</span><span lang="es">Secciones</span></span>
+    </button>
   </div>
 </header>
 
@@ -47,11 +59,11 @@
     <div>
       <div class="eyebrow"><span lang="en">Open-source life counter for Magic: The Gathering</span><span lang="es">Contador de vidas libre para Magic: The Gathering</span></div>
       <h1>
-        <span lang="en">The life counter that sits <em>in the middle of the table</em>.</span>
-        <span lang="es">Las vidas de todos, <em>en medio de la mesa</em>.</span>
+        <span lang="en">The life counter that sits <em>in the middle of the table</em></span>
+        <span lang="es">Las vidas de todos, <em>en medio de la mesa</em></span>
       </h1>
       <p class="lead" lang="en">Lifepad turns a 4-inch square touch screen into one shared counter for the whole table. Each player taps their own corner, the turn passes clockwise, and the pad keeps track of commander damage, tax, the Monarch and every change, so any mistake can be undone.</p>
-      <p class="lead" lang="es">Es una pantalla táctil de 4 pulgadas que compartís entre todos: cada uno lleva sus vidas desde su sitio, y Lifepad se encarga de pasar los turnos y de apuntar el daño de comandante, el impuesto y quién es el Monarca. ¿Alguien se ha equivocado? Se deshace desde el historial.</p>
+      <p class="lead" lang="es">Es una pantalla táctil de 4 pulgadas que compartís entre todos: cada uno lleva sus vidas desde su sitio, y Lifepad se encarga de pasar los turnos y de apuntar el daño de comandante, el impuesto y quién es el Monarca. Si alguien se equivoca, se deshace desde el historial.</p>
       <div class="cta">
         <a class="btn primary" href="#install"><span lang="en">Install on your board</span><span lang="es">Instálalo en tu placa</span></a>
         <a class="btn ghost" href="#demo"><span lang="en">Try it in your browser</span><span lang="es">Pruébalo en el navegador</span></a>
@@ -63,7 +75,7 @@
         <span lang="en"><b>MIT</b> licensed</span><span lang="es">Licencia <b>MIT</b></span>
       </div>
     </div>
-    <div class="device"><img class="shot" data-shot="c4" alt="A four-player Commander game on Lifepad" width="480" height="480"></div>
+    <div class="device"><img src="img/shots/c4-en.webp" class="shot" data-shot="c4" alt="A four-player Commander game on Lifepad" width="480" height="480"></div>
   </div>
 </div>
 
@@ -77,28 +89,28 @@
     </div>
     <div class="pillars">
       <div class="pillar">
-        <div class="dot" style="background:var(--blue)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></div>
-        <h3><span lang="en">Every seat faces its player</span><span lang="es">Cada uno lo ve de cara</span></h3>
+        <div class="dot"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></div>
+        <h3><span lang="en">Every seat faces its player</span><span lang="es">Cada panel mira a su jugador</span></h3>
         <p lang="en">Panels turn to face whoever sits there, around the table or all on one side. Nobody reads their life upside down.</p>
-        <p lang="es">Cada panel mira hacia su jugador, tanto si os sentáis alrededor de la mesa como si estáis todos del mismo lado. Nadie tiene que leer sus vidas al revés.</p>
+        <p lang="es">Los paneles se giran hacia quien se sienta en cada sitio, tanto si os sentáis alrededor de la mesa como si estáis todos del mismo lado. Nadie tiene que leer sus vidas al revés.</p>
       </div>
       <div class="pillar">
-        <div class="dot" style="background:var(--green)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
-        <h3><span lang="en">Tap, never type</span><span lang="es">Con un toque basta</span></h3>
+        <div class="dot"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+        <h3><span lang="en">Tap, never type</span><span lang="es">Vidas con un toque</span></h3>
         <p lang="en">The two halves of a panel are −1 and +1. Hold for steps of 5. Up to five fingers at once, so players don't wait for each other.</p>
         <p lang="es">La mitad izquierda del panel resta y la derecha suma; si la dejas pulsada, va de 5 en 5. Reconoce cinco dedos a la vez, así que nadie tiene que esperar para tocar.</p>
       </div>
       <div class="pillar">
-        <div class="dot" style="background:var(--red)"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></div>
-        <h3><span lang="en">Every change can be undone</span><span lang="es">Si te equivocas, se arregla</span></h3>
+        <div class="dot"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></div>
+        <h3><span lang="en">Every change can be undone</span><span lang="es">Historial con deshacer</span></h3>
         <p lang="en">The last 32 changes stay in a history. A wrong tap, a wrong drain or a wrong End turn takes one touch to fix.</p>
         <p lang="es">El historial guarda los últimos 32 cambios. Un toque de más o un turno pasado antes de tiempo se deshacen enseguida.</p>
       </div>
       <div class="pillar">
-        <div class="dot" style="background:var(--violet)"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></div>
-        <h3><span lang="en">Never loses a game</span><span lang="es">La partida no se pierde</span></h3>
+        <div class="dot"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></div>
+        <h3><span lang="en">Never loses a game</span><span lang="es">Guardado automático</span></h3>
         <p lang="en">The game is saved a few seconds after every change. Switch it off mid-game and pick up where you left it.</p>
-        <p lang="es">Se guarda sola cada pocos segundos. Si lo apagas a mitad de partida, al encenderlo sigues donde lo dejaste.</p>
+        <p lang="es">La partida se guarda sola cada pocos segundos. Si lo apagas a mitad de partida, al encenderlo sigues donde lo dejaste.</p>
       </div>
     </div>
   </div>
@@ -131,8 +143,8 @@
         </ul>
       </div>
       <div class="screens">
-        <div><div class="device small"><img class="shot" data-shot="s2" alt="Two-player Standard game" loading="lazy"></div><div class="caption"><span lang="en">Standard, face to face</span><span lang="es">Standard, cara a cara</span></div></div>
-        <div><div class="device small"><img class="shot" data-shot="c3" alt="Three-player Commander game with poison" loading="lazy"></div><div class="caption"><span lang="en">Three players, poison on</span><span lang="es">Tres jugadores, con veneno</span></div></div>
+        <div><div class="device small"><img src="img/shots/s2-en.webp" class="shot" data-shot="s2" alt="Two-player Standard game" loading="lazy"></div><div class="caption"><span lang="en">Standard, face to face</span><span lang="es">Standard, cara a cara</span></div></div>
+        <div><div class="device small"><img src="img/shots/c3-en.webp" class="shot" data-shot="c3" alt="Three-player Commander game with poison" loading="lazy"></div><div class="caption"><span lang="en">Three players, poison on</span><span lang="es">Tres jugadores, con veneno</span></div></div>
       </div>
     </div>
 
@@ -154,7 +166,7 @@
         </ul>
       </div>
       <div class="screens one">
-        <div class="device"><img class="shot" data-shot="gamemenu" alt="The game menu" loading="lazy"></div>
+        <div class="device"><img src="img/shots/gamemenu-en.webp" class="shot" data-shot="gamemenu" alt="The game menu" loading="lazy"></div>
         <div class="caption"><span lang="en">The game menu, from a tap on the hub</span><span lang="es">El menú de partida se abre tocando el centro</span></div>
       </div>
     </div>
@@ -177,8 +189,8 @@
         </ul>
       </div>
       <div class="screens">
-        <div><div class="device small"><img class="shot" data-shot="counters" alt="The counters sheet" loading="lazy"></div><div class="caption"><span lang="en">Counters, facing the player</span><span lang="es">Los contadores, de cara a su jugador</span></div></div>
-        <div><div class="device small"><img class="shot" data-shot="c4same" alt="Four players on the same side" loading="lazy"></div><div class="caption"><span lang="en">Four players, same side</span><span lang="es">Cuatro jugadores en el mismo lado</span></div></div>
+        <div><div class="device small"><img src="img/shots/counters-en.webp" class="shot" data-shot="counters" alt="The counters sheet" loading="lazy"></div><div class="caption"><span lang="en">Counters, facing the player</span><span lang="es">Los contadores, de cara a su jugador</span></div></div>
+        <div><div class="device small"><img src="img/shots/c4same-en.webp" class="shot" data-shot="c4same" alt="Four players on the same side" loading="lazy"></div><div class="caption"><span lang="en">Four players, same side</span><span lang="es">Cuatro jugadores en el mismo lado</span></div></div>
       </div>
     </div>
 
@@ -198,17 +210,17 @@
         </ul>
       </div>
       <div class="screens">
-        <div><div class="device small"><img class="shot" data-shot="history" alt="The history with Undo" loading="lazy"></div><div class="caption"><span lang="en">History</span><span lang="es">Historial</span></div></div>
-        <div><div class="device small"><img class="shot" data-shot="drain" alt="Drain and group life" loading="lazy"></div><div class="caption"><span lang="en">Drain and group life</span><span lang="es">Drenar y cambios en grupo</span></div></div>
-        <div><div class="device small"><img class="shot" data-shot="player" alt="The player sheet" loading="lazy"></div><div class="caption"><span lang="en">Player sheet</span><span lang="es">Opciones del jugador</span></div></div>
-        <div><div class="device small"><img class="shot" data-shot="keyboard" alt="Typing a name" loading="lazy"></div><div class="caption"><span lang="en">Saved names</span><span lang="es">Nombres guardados</span></div></div>
+        <div><div class="device small"><img src="img/shots/history-en.webp" class="shot" data-shot="history" alt="The history with Undo" loading="lazy"></div><div class="caption"><span lang="en">History</span><span lang="es">Historial</span></div></div>
+        <div><div class="device small"><img src="img/shots/drain-en.webp" class="shot" data-shot="drain" alt="Drain and group life" loading="lazy"></div><div class="caption"><span lang="en">Drain and group life</span><span lang="es">Drenar y cambios en grupo</span></div></div>
+        <div><div class="device small"><img src="img/shots/player-en.webp" class="shot" data-shot="player" alt="The player sheet" loading="lazy"></div><div class="caption"><span lang="en">Player sheet</span><span lang="es">Opciones del jugador</span></div></div>
+        <div><div class="device small"><img src="img/shots/keyboard-en.webp" class="shot" data-shot="keyboard" alt="Typing a name" loading="lazy"></div><div class="caption"><span lang="en">Saved names</span><span lang="es">Nombres guardados</span></div></div>
       </div>
     </div>
 
     <div class="feature">
       <div class="text">
         <span class="tag"><span lang="en">After the game</span><span lang="es">Al terminar</span></span>
-        <h3><span lang="en">A proper ending, and records</span><span lang="es">Un final como es debido</span></h3>
+        <h3><span lang="en">A proper ending, and records</span><span lang="es">Ganador, resumen y récords</span></h3>
         <p lang="en">When one player is left, a card announces the winner. The summary shows the game time, rounds, each player's time in their own turns, life lost and gained, commander damage dealt and who went out when.</p>
         <p lang="es">Cuando solo queda uno, aparece el ganador. El resumen te dice cuánto ha durado la partida, cuántas rondas, cuánto ha tardado cada uno en sus turnos, las vidas perdidas y ganadas, el daño de comandante y quién cayó, cuándo y cómo.</p>
         <ul class="ticks">
@@ -221,10 +233,10 @@
         </ul>
       </div>
       <div class="screens">
-        <div><div class="device small"><img class="shot" data-shot="winner" alt="The winner card" loading="lazy"></div><div class="caption"><span lang="en">Winner card</span><span lang="es">Ganador</span></div></div>
-        <div><div class="device small"><img class="shot" data-shot="summary" alt="The game summary" loading="lazy"></div><div class="caption"><span lang="en">Summary</span><span lang="es">Resumen</span></div></div>
-        <div><div class="device small"><img class="shot" data-shot="page4" alt="Playgroup records" loading="lazy"></div><div class="caption"><span lang="en">Records</span><span lang="es">Récords</span></div></div>
-        <div><div class="device small"><img class="shot" data-shot="page0" alt="The Play page" loading="lazy"></div><div class="caption"><span lang="en">Play</span><span lang="es">Jugar</span></div></div>
+        <div><div class="device small"><img src="img/shots/winner-en.webp" class="shot" data-shot="winner" alt="The winner card" loading="lazy"></div><div class="caption"><span lang="en">Winner card</span><span lang="es">Ganador</span></div></div>
+        <div><div class="device small"><img src="img/shots/summary-en.webp" class="shot" data-shot="summary" alt="The game summary" loading="lazy"></div><div class="caption"><span lang="en">Summary</span><span lang="es">Resumen</span></div></div>
+        <div><div class="device small"><img src="img/shots/page4-en.webp" class="shot" data-shot="page4" alt="Playgroup records" loading="lazy"></div><div class="caption"><span lang="en">Records</span><span lang="es">Récords</span></div></div>
+        <div><div class="device small"><img src="img/shots/page0-en.webp" class="shot" data-shot="page0" alt="The Play page" loading="lazy"></div><div class="caption"><span lang="en">Play</span><span lang="es">Jugar</span></div></div>
       </div>
     </div>
 
@@ -246,10 +258,10 @@
         </ul>
       </div>
       <div class="screens">
-        <div><div class="device small"><img class="shot" data-shot="page1" alt="Dice" loading="lazy"></div><div class="caption"><span lang="en">Dice</span><span lang="es">Dados</span></div></div>
-        <div><div class="device small"><img class="shot" data-shot="page2" alt="Coin" loading="lazy"></div><div class="caption"><span lang="en">Coin</span><span lang="es">Moneda</span></div></div>
-        <div><div class="device small"><img class="shot" data-shot="page5" alt="Settings" loading="lazy"></div><div class="caption"><span lang="en">Settings</span><span lang="es">Ajustes</span></div></div>
-        <div><div class="device small"><img class="shot" data-shot="card" alt="The microSD card screen" loading="lazy"></div><div class="caption"><span lang="en">microSD card</span><span lang="es">Tarjeta microSD</span></div></div>
+        <div><div class="device small"><img src="img/shots/page1-en.webp" class="shot" data-shot="page1" alt="Dice" loading="lazy"></div><div class="caption"><span lang="en">Dice</span><span lang="es">Dados</span></div></div>
+        <div><div class="device small"><img src="img/shots/page2-en.webp" class="shot" data-shot="page2" alt="Coin" loading="lazy"></div><div class="caption"><span lang="en">Coin</span><span lang="es">Moneda</span></div></div>
+        <div><div class="device small"><img src="img/shots/page5-en.webp" class="shot" data-shot="page5" alt="Settings" loading="lazy"></div><div class="caption"><span lang="en">Settings</span><span lang="es">Ajustes</span></div></div>
+        <div><div class="device small"><img src="img/shots/card-en.webp" class="shot" data-shot="card" alt="The microSD card screen" loading="lazy"></div><div class="caption"><span lang="en">microSD card</span><span lang="es">Tarjeta microSD</span></div></div>
       </div>
     </div>
   </div>
@@ -443,30 +455,30 @@
       <p lang="es">Capturas del simulador, que usa el mismo código que la placa. Toca una para verla en grande.</p>
     </div>
     <div class="gallery">
-      <figure><div class="device small"><img class="shot" data-shot="boot" alt="" loading="lazy"></div><figcaption><span lang="en">Boot</span><span lang="es">Arranque</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="page0" alt="" loading="lazy"></div><figcaption><span lang="en">Play</span><span lang="es">Jugar</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="page3" alt="" loading="lazy"></div><figcaption><span lang="en">Layout</span><span lang="es">Disposición</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="c4" alt="" loading="lazy"></div><figcaption><span lang="en">Four players</span><span lang="es">Cuatro jugadores</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="c3" alt="" loading="lazy"></div><figcaption><span lang="en">Three players</span><span lang="es">Tres jugadores</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="s2" alt="" loading="lazy"></div><figcaption><span lang="en">Two players</span><span lang="es">Dos jugadores</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="gamemenu" alt="" loading="lazy"></div><figcaption><span lang="en">Game menu</span><span lang="es">Menú de partida</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="counters" alt="" loading="lazy"></div><figcaption><span lang="en">Counters</span><span lang="es">Contadores</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="history" alt="" loading="lazy"></div><figcaption><span lang="en">History</span><span lang="es">Historial</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="drain" alt="" loading="lazy"></div><figcaption><span lang="en">Drain</span><span lang="es">Drenar</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="player" alt="" loading="lazy"></div><figcaption><span lang="en">Player sheet</span><span lang="es">Opciones del jugador</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="summary" alt="" loading="lazy"></div><figcaption><span lang="en">Summary</span><span lang="es">Resumen</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="winner" alt="" loading="lazy"></div><figcaption><span lang="en">Winner</span><span lang="es">Ganador</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="page4" alt="" loading="lazy"></div><figcaption><span lang="en">Records</span><span lang="es">Récords</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="dice" alt="" loading="lazy"></div><figcaption><span lang="en">Dice</span><span lang="es">Dados</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="coin" alt="" loading="lazy"></div><figcaption><span lang="en">Coin</span><span lang="es">Moneda</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="page5" alt="" loading="lazy"></div><figcaption><span lang="en">Settings</span><span lang="es">Ajustes</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="players" alt="" loading="lazy"></div><figcaption><span lang="en">Players</span><span lang="es">Jugadores</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="keyboard" alt="" loading="lazy"></div><figcaption><span lang="en">Keyboard</span><span lang="es">Teclado</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="table" alt="" loading="lazy"></div><figcaption><span lang="en">Table</span><span lang="es">Mesa</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="rules" alt="" loading="lazy"></div><figcaption><span lang="en">Game rules</span><span lang="es">Reglas</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="card" alt="" loading="lazy"></div><figcaption><span lang="en">microSD card</span><span lang="es">Tarjeta microSD</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="about" alt="" loading="lazy"></div><figcaption><span lang="en">About</span><span lang="es">Acerca de</span></figcaption></figure>
-      <figure><div class="device small"><img class="shot" data-shot="c4same" alt="" loading="lazy"></div><figcaption><span lang="en">Same side</span><span lang="es">Mismo lado</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/boot-en.webp" class="shot" data-shot="boot" alt="" loading="lazy"></div><figcaption><span lang="en">Boot</span><span lang="es">Arranque</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/page0-en.webp" class="shot" data-shot="page0" alt="" loading="lazy"></div><figcaption><span lang="en">Play</span><span lang="es">Jugar</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/page3-en.webp" class="shot" data-shot="page3" alt="" loading="lazy"></div><figcaption><span lang="en">Layout</span><span lang="es">Disposición</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/c4-en.webp" class="shot" data-shot="c4" alt="" loading="lazy"></div><figcaption><span lang="en">Four players</span><span lang="es">Cuatro jugadores</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/c3-en.webp" class="shot" data-shot="c3" alt="" loading="lazy"></div><figcaption><span lang="en">Three players</span><span lang="es">Tres jugadores</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/s2-en.webp" class="shot" data-shot="s2" alt="" loading="lazy"></div><figcaption><span lang="en">Two players</span><span lang="es">Dos jugadores</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/gamemenu-en.webp" class="shot" data-shot="gamemenu" alt="" loading="lazy"></div><figcaption><span lang="en">Game menu</span><span lang="es">Menú de partida</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/counters-en.webp" class="shot" data-shot="counters" alt="" loading="lazy"></div><figcaption><span lang="en">Counters</span><span lang="es">Contadores</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/history-en.webp" class="shot" data-shot="history" alt="" loading="lazy"></div><figcaption><span lang="en">History</span><span lang="es">Historial</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/drain-en.webp" class="shot" data-shot="drain" alt="" loading="lazy"></div><figcaption><span lang="en">Drain</span><span lang="es">Drenar</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/player-en.webp" class="shot" data-shot="player" alt="" loading="lazy"></div><figcaption><span lang="en">Player sheet</span><span lang="es">Opciones del jugador</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/summary-en.webp" class="shot" data-shot="summary" alt="" loading="lazy"></div><figcaption><span lang="en">Summary</span><span lang="es">Resumen</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/winner-en.webp" class="shot" data-shot="winner" alt="" loading="lazy"></div><figcaption><span lang="en">Winner</span><span lang="es">Ganador</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/page4-en.webp" class="shot" data-shot="page4" alt="" loading="lazy"></div><figcaption><span lang="en">Records</span><span lang="es">Récords</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/dice-en.webp" class="shot" data-shot="dice" alt="" loading="lazy"></div><figcaption><span lang="en">Dice</span><span lang="es">Dados</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/coin-en.webp" class="shot" data-shot="coin" alt="" loading="lazy"></div><figcaption><span lang="en">Coin</span><span lang="es">Moneda</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/page5-en.webp" class="shot" data-shot="page5" alt="" loading="lazy"></div><figcaption><span lang="en">Settings</span><span lang="es">Ajustes</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/players-en.webp" class="shot" data-shot="players" alt="" loading="lazy"></div><figcaption><span lang="en">Players</span><span lang="es">Jugadores</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/keyboard-en.webp" class="shot" data-shot="keyboard" alt="" loading="lazy"></div><figcaption><span lang="en">Keyboard</span><span lang="es">Teclado</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/table-en.webp" class="shot" data-shot="table" alt="" loading="lazy"></div><figcaption><span lang="en">Table</span><span lang="es">Mesa</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/rules-en.webp" class="shot" data-shot="rules" alt="" loading="lazy"></div><figcaption><span lang="en">Game rules</span><span lang="es">Reglas</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/card-en.webp" class="shot" data-shot="card" alt="" loading="lazy"></div><figcaption><span lang="en">microSD card</span><span lang="es">Tarjeta microSD</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/about-en.webp" class="shot" data-shot="about" alt="" loading="lazy"></div><figcaption><span lang="en">About</span><span lang="es">Acerca de</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/c4same-en.webp" class="shot" data-shot="c4same" alt="" loading="lazy"></div><figcaption><span lang="en">Same side</span><span lang="es">Mismo lado</span></figcaption></figure>
     </div>
   </div>
 </section>
@@ -561,7 +573,7 @@ idf.py -p PORT flash monitor</code></pre>
     <div class="head">
       <h2><span lang="en">Under the hood</span><span lang="es">Por dentro</span></h2>
       <p lang="en">Plain C11 and LVGL 9. The game logic and every screen live in a hardware-independent core that runs unchanged on the board and in a desktop simulator.</p>
-      <p lang="es">C11 y LVGL 9, sin más. La lógica del juego y todas las pantallas están en un núcleo que no depende del hardware y que funciona igual en la placa que en un simulador de escritorio.</p>
+      <p lang="es">Está escrito en C11 con LVGL 9. La lógica del juego y todas las pantallas están en un núcleo que no depende del hardware y que funciona igual en la placa que en un simulador de escritorio.</p>
     </div>
     <div class="dev">
       <div class="card">
@@ -634,7 +646,10 @@ idf.py -p PORT flash monitor</code></pre>
   </div>
 </footer>
 
-<div class="lightbox" id="lightbox" role="dialog" aria-label="Screenshot"><img alt=""></div>
+<dialog class="lightbox" id="lightbox">
+  <button class="lightbox-close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span class="sr-only"><span lang="en">Close</span><span lang="es">Cerrar</span></span></button>
+  <img alt="">
+</dialog>
 <script src="site.js"></script>
 </body>
 </html>
