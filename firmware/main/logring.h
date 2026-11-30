@@ -2,6 +2,7 @@
 #ifndef LP_LOGRING_H
 #define LP_LOGRING_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "esp_err.h"
@@ -18,5 +19,11 @@ esp_err_t lp_logring_init(void);
  * and returns its length. 0 before lp_logring_init or when `out` is NULL. May block for a few ms while a line is
  * being logged; not for ISRs. */
 size_t lp_logring_copy(char *out, size_t size);
+
+/* While held, log lines go to the ring only, not to the serial port, so binary data sent there is not cut by a line
+ * (USB screenshots). Holding waits up to about 100 ms for lines already being written; it returns false, and does
+ * not hold, when one is still being written then. Releasing always returns true. Safe from any task, not from ISRs.
+ * Lines printed with printf or esp_rom_printf are not held. */
+bool lp_logring_hold_serial(bool hold);
 
 #endif

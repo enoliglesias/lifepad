@@ -68,7 +68,7 @@ Served by ESP-IDF's `esp_http_server` on port 80, at most four open connections 
 - **Battery**: none yet (`null`): the board does not read its battery.
 - **Wi-Fi**: network, channel, requests served and the phones connected, each with its signal strength and the first and last byte of its MAC address.
 - **Game**: the current game as `lp_export_game` writes it, or `null` without one. The records have their own tab.
-- **Log**: the board's log since boot, kept in a 16 KB ring in PSRAM (the oldest lines drop first; a line over 255 bytes is cut there, keeping its line end) as well as on the serial port.
+- **Log**: the board's log since boot, kept in a 16 KB ring in PSRAM (the oldest lines drop first; a line over 255 bytes is cut there, keeping its line end) as well as on the serial port (except while a USB screenshot is sent, [firmware](firmware.md), USB screenshots).
 
 ## Updating the firmware
 

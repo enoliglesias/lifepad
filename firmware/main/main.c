@@ -19,6 +19,7 @@
 #include "sdcard.h"
 #include "storage.h"
 #include "update.h"
+#include "usblink.h"
 #include "wifi.h"
 
 static const char *TAG = "lifepad";
@@ -95,6 +96,11 @@ void app_main(void)
         platform.wifi_same = lp_wifi_same;
     } else {
         ESP_LOGE(TAG, "Wi-Fi did not start (%s); no companion page", esp_err_to_name(err));
+    }
+    /* Optional too: without it there are no screenshots over USB. */
+    err = lp_usblink_init(board.panel);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "No USB link (%s); no screenshots over USB", esp_err_to_name(err));
     }
     lp_settings_defaults(&settings);
     const uint32_t seed = hardware_seed();

@@ -38,6 +38,7 @@ The simulator and the firmware both call `lp_ui_create()` with a `lp_game_t`, a 
 - `sim/`: `main.c`, `lv_conf.h`, `CMakeLists.txt` (the top-level CMake project of the simulator build).
 - `firmware/`: the ESP-IDF project (`CMakeLists.txt`, `sdkconfig.defaults`, `partitions.csv`, `dependencies.lock`, `main/`, `components/lifepad/`); see [firmware](firmware.md).
 - `scripts/sim.ps1` (Windows) and `scripts/sim.sh` (Linux, macOS): configure, build, test and launch the simulator.
+- `scripts/board_shot.py`: a screenshot of the board over the USB cable, as a PNG ([firmware](firmware.md), USB screenshots).
 - `web/`: the project page (`index.html`, `site.css`, `site.js`, the logo and simulator screenshots in English and Spanish under `img/`, and `firmware/manifest.json` for the ESP Web Tools install button). `scripts/build_site.py` assembles it into `build/site` with `design/mockups.html` as `guide.html` and, when `firmware/build` holds a build, the bootloader, partition table, initial `otadata` and app for the install button.
 - `.github/workflows/`: `ci.yml` (on every push and pull request: the simulator and tests on Windows, Linux and macOS, and the firmware with ESP-IDF v5.5.6 and its single image as an artifact), `pages.yml` (on `main`: builds the firmware and the site and deploys them to GitHub Pages) and `release.yml` (on a `v*` tag: a GitHub release with `lifepad-esp32s3.bin`).
 
