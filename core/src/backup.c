@@ -317,3 +317,8 @@ bool lp_backup_read(const char *text, lp_settings_t *settings)
     *settings = s;
     return true;
 }
+
+const char *lp_backup_color_key(lp_color_t color)
+{
+    return (unsigned)color < (unsigned)LP_COLOR_COUNT ? k_colors[color] : NULL;
+}

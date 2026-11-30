@@ -41,6 +41,7 @@ name2=
 - `lp_backup_write(out, size, settings)`: writes the text, NUL-terminated, and returns its length without the NUL. 0 (`out` untouched) for `NULL` arguments, settings that fail `lp_settings_is_valid`, or a text that does not fit in `size`.
 - `lp_backup_read(text, settings)`: starts from the defaults and applies each line it understands, through the same setters as the screens, so every value is checked as when set by hand: an unknown key, a bad value or a line without `=` is skipped and that setting keeps its default. Seat names are applied after every other line, so the names they point at are known whatever the order. True when the result passes `lp_settings_is_valid`; false (`settings` untouched) for `NULL` arguments, a text whose first line is not `# Lifepad settings`, one without the `# end` line, or a `version` this build cannot read (newer than 1, or not a number; a text without `version` is read as version 1).
 - Written from valid settings, a text reads back to the same settings.
+- `lp_backup_color_key(color)`: the word the text uses for a color (`blue`, `red`, ...), or `NULL` for a value that is not one; the companion page's JSON uses the same words ([export](export.md)).
 
 ## In the UI
 

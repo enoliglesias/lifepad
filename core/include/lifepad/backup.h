@@ -25,4 +25,7 @@ size_t lp_backup_write(char *out, size_t size, const lp_settings_t *settings);
  * (newer, or not a number). */
 bool lp_backup_read(const char *text, lp_settings_t *settings);
 
+/* The word the text uses for `color` ("blue", "red", ...), or NULL for a value that is not a color. */
+const char *lp_backup_color_key(lp_color_t color);
+
 #endif
