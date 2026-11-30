@@ -7,6 +7,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "lifepad/update.h"
+
 #define LP_WIFI_PASSWORD_LEN 10
 #define LP_WIFI_PASSWORD_SIZE (LP_WIFI_PASSWORD_LEN + 1)
 /* An SSID is at most 32 bytes. */
@@ -29,6 +31,7 @@ typedef struct {
     char url[LP_WIFI_URL_SIZE];           /* the page, while on */
     uint8_t phones;                       /* connected now */
     uint32_t idle_s;                      /* seconds since the last request, or since it came on */
+    lp_update_status_t update;            /* a firmware update from the page, while on */
 } lp_wifi_status_t;
 
 /* Writes a password of LP_WIFI_PASSWORD_LEN characters, NUL-terminated, from as many random bytes: each byte picks

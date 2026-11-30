@@ -20,6 +20,15 @@
 #define BUTTON_Y 400
 #define BUTTON_H 56
 #define POLL_MS 1000
+/* The update's layout: title, caption, percent over the bar, and the note at the bottom. */
+#define UPDATE_TITLE_Y 118
+#define UPDATE_CAPTION_Y 162
+#define UPDATE_PERCENT_Y 226
+#define UPDATE_BAR_Y 254
+#define UPDATE_BAR_H 14
+#define UPDATE_NOTE_BOTTOM 40
+/* The note above Turn off ends here, so a two-line failure grows upwards. */
+#define OFF_NOTE_BOTTOM (LP_SCREEN_H - BUTTON_Y + 12)
 
 /* What the screen shows; the platform's state while Wi-Fi runs, otherwise how the last session ended. */
 typedef enum {
@@ -28,9 +37,16 @@ typedef enum {
     SHOW_ON,
     SHOW_FAILED,
     SHOW_TIMEOUT,
+    SHOW_UPDATING, /* on, with an update running or restarting */
 } show_t;
 
 static lv_obj_t *s_status;
+static lv_obj_t *s_back;
+static lv_obj_t *s_update;
+static lv_obj_t *s_update_title;
+static lv_obj_t *s_update_caption;
+static lv_obj_t *s_update_percent;
+static lv_obj_t *s_update_fill;
 static lv_obj_t *s_text;
 static lv_obj_t *s_note;
 static lv_obj_t *s_on_button;
@@ -105,18 +121,70 @@ static void show_phones(uint8_t phones)
     }
 }
 
+static lp_text_t update_failure(lp_update_error_t error)
+{
+    switch (error) {
+    case LP_UPDATE_NOT_LIFEPAD:
+        return LP_TEXT_UPDATE_NOT_LIFEPAD;
+    case LP_UPDATE_BAD_IMAGE:
+        return LP_TEXT_UPDATE_BAD_IMAGE;
+    case LP_UPDATE_TOO_BIG:
+        return LP_TEXT_UPDATE_TOO_BIG;
+    case LP_UPDATE_TOO_OLD:
+        return LP_TEXT_UPDATE_TOO_OLD;
+    case LP_UPDATE_LOST:
+        return LP_TEXT_UPDATE_LOST;
+    default:
+        return LP_TEXT_UPDATE_FLASH;
+    }
+}
+
+static void show_update(const lp_update_status_t *update)
+{
+    const bool restarting = update->state == LP_UPDATE_RESTARTING;
+    const unsigned percent = restarting ? 100u : update->percent > 100 ? 100u : update->percent;
+    lpui_set_text_fmt(s_update_title, lpui_text(restarting ? LP_TEXT_UPDATE_RESTARTING : LP_TEXT_UPDATE_TITLE),
+                      update->version);
+    lpui_set_text(s_update_caption, restarting ? LP_TEXT_UPDATE_DONE : LP_TEXT_UPDATE_SENDING);
+    lpui_set_text_fmt(s_update_percent, lpui_text(LP_TEXT_UPDATE_PERCENT), percent);
+    const int32_t width = (int32_t)(CONTENT_W * percent / 100u);
+    /* Narrower than its height, the round fill would not read as a bar. */
+    lpui_set_flag(s_update_fill, LV_OBJ_FLAG_HIDDEN, width < UPDATE_BAR_H);
+    lv_obj_set_width(s_update_fill, width < UPDATE_BAR_H ? UPDATE_BAR_H : width);
+}
+
+/* The note above Turn off: the timeout reminder, or why the last update failed. */
+static void show_off_note(const lp_update_status_t *update)
+{
+    if (update->state == LP_UPDATE_FAILED) {
+        lpui_set_text_fmt(s_off_note, lpui_text(update_failure(update->error)), UI_VERSION);
+        lv_obj_set_style_text_color(s_off_note, lv_color_hex(UI_LOSS), 0);
+    } else {
+        lpui_set_text(s_off_note, LP_TEXT_WIFI_OFF_NOTE);
+        lv_obj_set_style_text_color(s_off_note, lv_color_hex(UI_TEXT_2), 0);
+    }
+}
+
 static void show(show_t what, const lp_wifi_status_t *status)
 {
     s_show = what;
+    const bool updating = what == SHOW_UPDATING;
     const bool on = what == SHOW_ON;
     const bool available = wifi_platform() != NULL;
+    lpui_set_flag(s_back, LV_OBJ_FLAG_HIDDEN, updating);
+    lpui_set_flag(s_update, LV_OBJ_FLAG_HIDDEN, !updating);
     lpui_set_flag(s_columns, LV_OBJ_FLAG_HIDDEN, !on);
-    lpui_set_flag(s_chip, LV_OBJ_FLAG_HIDDEN, !on);
+    lpui_set_flag(s_chip, LV_OBJ_FLAG_HIDDEN, !on && !updating);
     lpui_set_flag(s_off_button, LV_OBJ_FLAG_HIDDEN, !on);
     lpui_set_flag(s_off_note, LV_OBJ_FLAG_HIDDEN, !on);
-    lpui_set_flag(s_text, LV_OBJ_FLAG_HIDDEN, on);
-    lpui_set_flag(s_note, LV_OBJ_FLAG_HIDDEN, on);
-    lpui_set_flag(s_on_button, LV_OBJ_FLAG_HIDDEN, on || !available);
+    lpui_set_flag(s_text, LV_OBJ_FLAG_HIDDEN, on || updating);
+    lpui_set_flag(s_note, LV_OBJ_FLAG_HIDDEN, on || updating);
+    lpui_set_flag(s_on_button, LV_OBJ_FLAG_HIDDEN, on || updating || !available);
+    if (updating && status != NULL) {
+        show_update(&status->update);
+        show_phones(status->phones);
+        return;
+    }
     if (on && status != NULL) {
         char join[sizeof s_join_text];
         char address[LP_WIFI_URL_SIZE];
@@ -128,6 +196,7 @@ static void show(show_t what, const lp_wifi_status_t *status)
         lpui_set_text_fmt(s_password, "%s", status->password);
         lpui_set_text_fmt(s_url, "%s", shown_url(status->url, address, sizeof address));
         show_phones(status->phones);
+        show_off_note(&status->update);
         return;
     }
     lp_text_t note = LP_TEXT_WIFI_NOTE;
@@ -170,7 +239,9 @@ static void on_poll(lv_timer_t *timer)
     }
     switch (status.state) {
     case LP_WIFI_ON:
-        if (status.idle_s >= LP_WIFI_IDLE_OFF_S) {
+        if (status.update.state == LP_UPDATE_RUNNING || status.update.state == LP_UPDATE_RESTARTING) {
+            show(SHOW_UPDATING, &status);
+        } else if (status.idle_s >= LP_WIFI_IDLE_OFF_S) {
             stop(SHOW_TIMEOUT);
         } else {
             show(SHOW_ON, &status);
@@ -214,7 +285,7 @@ static void on_turn_off(lv_event_t *e)
     stop(SHOW_OFF);
 }
 
-/* Any way out of the screen turns Wi-Fi off. */
+/* Any way out of the screen turns Wi-Fi off. While an update runs the screen has no way out (no back button). */
 static void on_unload(lv_event_t *e)
 {
     (void)e;
@@ -249,6 +320,8 @@ static lv_obj_t *add_column(lv_obj_t *parent, int32_t x, const char *number, lp_
 void lpui_wifi_build(lv_obj_t *screen, lv_event_cb_t on_back)
 {
     lpui_sub_header(screen, LP_TEXT_WIFI, on_back);
+    /* lpui_sub_header makes the back button first; an update hides it. */
+    s_back = lv_obj_get_child(screen, 0);
     lv_obj_add_event_cb(screen, on_unload, LV_EVENT_SCREEN_UNLOAD_START, NULL);
 
     /* A column, so the note stays under the text whatever its length in each language. */
@@ -291,10 +364,30 @@ void lpui_wifi_build(lv_obj_t *screen, lv_event_cb_t on_back)
 
     s_off_note = lpui_label_text(screen, &lp_font_bold_14, UI_TEXT_2, LP_TEXT_WIFI_OFF_NOTE);
     lv_obj_set_width(s_off_note, CONTENT_W);
-    lv_obj_set_pos(s_off_note, CONTENT_X, BUTTON_Y - 30);
+    lv_label_set_long_mode(s_off_note, LV_LABEL_LONG_WRAP);
+    lv_obj_align(s_off_note, LV_ALIGN_BOTTOM_LEFT, CONTENT_X, -OFF_NOTE_BOTTOM);
     s_off_button = lpui_button(screen, UI_BTN_SECONDARY, CONTENT_W, BUTTON_H, on_turn_off, NULL);
     lv_obj_set_pos(s_off_button, CONTENT_X, BUTTON_Y);
     lpui_button_text_id(s_off_button, &lp_font_bold_18, LP_TEXT_WIFI_TURN_OFF);
+
+    s_update = lpui_box(screen, LP_SCREEN_W, LP_SCREEN_H);
+    s_update_title = lpui_label(s_update, &lp_font_value_28, UI_TEXT, "");
+    lv_obj_set_pos(s_update_title, CONTENT_X, UPDATE_TITLE_Y);
+    s_update_caption = lpui_label(s_update, &lp_font_bold_14, UI_TEXT_2, "");
+    lv_obj_set_pos(s_update_caption, CONTENT_X, UPDATE_CAPTION_Y);
+    s_update_percent = lpui_label(s_update, &lp_font_bold_18, UI_TEXT, "");
+    lv_obj_set_width(s_update_percent, CONTENT_W);
+    lv_obj_set_style_text_align(s_update_percent, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_pos(s_update_percent, CONTENT_X, UPDATE_PERCENT_Y);
+    lv_obj_t *track = lpui_box(s_update, CONTENT_W, UPDATE_BAR_H);
+    lpui_fill(track, UI_SURFACE_2, LV_OPA_COVER, LV_RADIUS_CIRCLE);
+    lv_obj_set_pos(track, CONTENT_X, UPDATE_BAR_Y);
+    s_update_fill = lpui_box(track, UPDATE_BAR_H, UPDATE_BAR_H);
+    lpui_fill(s_update_fill, UI_ACCENT, LV_OPA_COVER, LV_RADIUS_CIRCLE);
+    lv_obj_t *note = lpui_label_text(s_update, &lp_font_bold_14, UI_TEXT_2, LP_TEXT_UPDATE_NOTE);
+    lv_obj_set_width(note, CONTENT_W);
+    lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
+    lv_obj_align(note, LV_ALIGN_BOTTOM_LEFT, CONTENT_X, -UPDATE_NOTE_BOTTOM);
 
     s_poll = lv_timer_create(on_poll, POLL_MS, NULL);
     lv_timer_pause(s_poll);
@@ -303,7 +396,7 @@ void lpui_wifi_build(lv_obj_t *screen, lv_event_cb_t on_back)
 
 void lpui_wifi_refresh(void)
 {
-    if (s_show != SHOW_STARTING && s_show != SHOW_ON) {
+    if (s_show != SHOW_STARTING && s_show != SHOW_ON && s_show != SHOW_UPDATING) {
         show(s_show, NULL);
     }
 }
@@ -316,7 +409,7 @@ void lpui_wifi_set_status_label(lv_obj_t *label)
 
 bool lpui_wifi_is_on(void)
 {
-    return s_show == SHOW_STARTING || s_show == SHOW_ON;
+    return s_show == SHOW_STARTING || s_show == SHOW_ON || s_show == SHOW_UPDATING;
 }
 
 /* ---------- Companion page access ---------- */

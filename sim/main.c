@@ -222,7 +222,27 @@ static void play_sound(lp_sound_t sound)
 }
 
 /* The simulator has no network: Wi-Fi "comes on" half a second after it is started, with a fixed network and no
- * server, so the Wi-Fi screen can be designed. LIFEPAD_WIFI_PHONES sets the phones it reports. */
+ * server, so the Wi-Fi screen can be designed. LIFEPAD_WIFI_PHONES sets the phones it reports, and
+ * LIFEPAD_WIFI_UPDATE a firmware update's state: a percent, "restart" or "failed". */
+static void fake_update(lp_update_status_t *update)
+{
+    const char *value = SDL_getenv("LIFEPAD_WIFI_UPDATE");
+    if (value == NULL || value[0] == '\0') {
+        return;
+    }
+    snprintf(update->version, sizeof update->version, "0.3.0");
+    if (strcmp(value, "restart") == 0) {
+        update->state = LP_UPDATE_RESTARTING;
+    } else if (strcmp(value, "failed") == 0) {
+        update->state = LP_UPDATE_FAILED;
+        update->error = LP_UPDATE_BAD_IMAGE;
+    } else {
+        const int percent = atoi(value);
+        update->state = LP_UPDATE_RUNNING;
+        update->percent = (uint8_t)(percent < 0 ? 0 : percent > 100 ? 100 : percent);
+    }
+}
+
 static uint32_t s_wifi_since;
 static lp_wifi_state_t s_wifi_state = LP_WIFI_OFF;
 
@@ -256,6 +276,7 @@ static bool read_wifi(lp_wifi_status_t *status)
         const char *phones = SDL_getenv("LIFEPAD_WIFI_PHONES");
         status->phones = phones != NULL ? (uint8_t)atoi(phones) : 0;
         status->idle_s = (now - s_wifi_since) / 1000u;
+        fake_update(&status->update);
     }
     return true;
 }
@@ -292,6 +313,7 @@ int main(void)
         .wifi_start = wifi_start,
         .wifi_stop = wifi_stop,
         .read_wifi = read_wifi,
+        .build_date = __DATE__,
     };
     if (card_present()) {
         platform.archive_game = archive_game;

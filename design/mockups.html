@@ -117,6 +117,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .about-head { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
 .about-head b { display: block; font-size: 28px; font-weight: 800; }
 .about-head span { display: block; font-size: 14px; font-weight: 700; color: var(--text-2); margin-top: 4px; }
+.about-head span.about-site { color: var(--accent); margin-top: 2px; }
 .about-p { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.4; }
 .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 3px; color: var(--text-2); }
 .title { font-size: 34px; font-weight: 800; margin: -10px 0 0; display: flex; align-items: center; gap: 12px; }
@@ -191,6 +192,10 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .wifi-chip { margin-left: auto; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--surface-2); display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
 .wifi-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--gain); }
 .wifi-text { margin: 18px 0 0; font-size: 16px; font-weight: 700; line-height: 1.45; }
+.upd-title { margin: 30px 0 0; font-size: 28px; font-weight: 800; }
+.upd-pct { margin: 34px 0 8px; text-align: right; font-size: 18px; font-weight: 800; }
+.upd-bar { height: 14px; border-radius: 7px; background: var(--surface-2); overflow: hidden; }
+.upd-bar i { display: block; height: 100%; border-radius: 7px; background: var(--accent); transition: width .3s ease-out; }
 .card-note { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--text-2); }
 .rowi .sub { font-size: 12px; font-weight: 600; color: var(--text-2); display: block; }
 .rowi .grow { flex: 1; }
@@ -1505,7 +1510,7 @@ const pages = [
       <div class="rowpair tri">
         <div class="rowi"><span class="grow">microSD<span class="sub">Up to date</span></span></div>
         <div class="rowi"><span class="grow">Wi-Fi<span class="sub">Turned off</span></span></div>
-        <div class="rowi"><span class="grow">About<span class="sub">v0.2.0</span></span></div>
+        <div class="rowi"><span class="grow">About<span class="sub">v0.3.0</span></span></div>
       </div>
     </div>${hints(5)}</div>`,
 ];
@@ -2085,19 +2090,31 @@ function fakeQR(seed, px) {
   }
   return `<svg width="${px}" height="${px}" viewBox="0 0 ${px} ${px}" fill="#0c0d10">${rects}</svg>`;
 }
-/* `state`: 'off', 'starting', 'on', 'failed' or 'timeout'. */
-function wifiScreen(state, phones) {
-  const on = state === 'on';
-  const chip = on ? `<div class="wifi-chip"><i></i>${phones === 0 ? 'No phones yet' : phones === 1 ? '1 phone' : `${phones} phones`}</div>` : '';
-  const head = `<div class="page sub"><div style="display:flex;align-items:center;gap:14px"><div class="back">&lsaquo;</div><div class="title" style="margin:0">Wi-Fi</div>${chip}</div>`;
+/* `state`: 'off', 'starting', 'on', 'failed', 'timeout', 'updating' (with `percent`), 'restarting' or 'update-failed'. */
+function wifiScreen(state, phones, percent) {
+  const on = state === 'on' || state === 'update-failed';
+  const busy = state === 'updating' || state === 'restarting';
+  const chip = on || busy ? `<div class="wifi-chip"><i></i>${phones === 0 ? 'No phones yet' : phones === 1 ? '1 phone' : `${phones} phones`}</div>` : '';
+  const head = `<div class="page sub"><div style="display:flex;align-items:center;gap:14px"><div class="back"${busy ? ' style="visibility:hidden"' : ''}>&lsaquo;</div><div class="title" style="margin:0">Wi-Fi</div>${chip}</div>`;
+  if (busy) {
+    const done = state === 'restarting';
+    const pct = done ? 100 : percent;
+    return head + `<p class="upd-title">${done ? 'Restarting into 0.3.1' : 'Updating to 0.3.1'}</p>
+      <p class="card-note" style="margin-top:10px">${done ? 'Done. Lifepad restarts in a moment.' : 'A phone is sending the new firmware.'}</p>
+      <p class="upd-pct">${pct} %</p><div class="upd-bar"><i style="width:${pct}%"></i></div>
+      <p class="card-note" style="margin-top:auto;margin-bottom:32px">Keep Lifepad plugged in. It restarts by itself when the update is done; the game in progress is kept.</p></div>`;
+  }
   if (on) {
+    const note = state === 'update-failed'
+      ? '<p class="card-note" style="margin-top:auto;margin-bottom:12px;color:var(--loss)">The file is damaged. Lifepad still runs 0.3.0.</p>'
+      : '<p class="card-note" style="margin-top:auto;margin-bottom:12px">Turns off when you leave or after 10 min idle.</p>';
     return head + `<div class="wifi-cols">
         <div class="wifi-col"><div class="step"><b>1</b> &middot; Join</div><div class="qr">${fakeQR(7, 128)}</div>
           <div class="val">Lifepad-7F3A<small>Password</small>k7m2p9qa3x</div></div>
         <div class="wifi-col"><div class="step"><b>2</b> &middot; Open</div><div class="qr">${fakeQR(42, 128)}</div>
           <div class="val">192.168.4.1</div></div>
       </div>
-      <p class="card-note" style="margin-top:auto;margin-bottom:12px">Turns off when you leave or after 10 min idle.</p>
+      ${note}
       <div class="btnrow" style="margin-top:0;margin-bottom:24px"><div class="secondary" data-wifi-off>Turn off</div></div></div>`;
   }
   const note = state === 'timeout' ? 'Turned off after 10 minutes without use.'
@@ -2130,6 +2147,35 @@ figure('wifi-row', 'Wi-Fi: on', [
 figure('wifi-row', 'Wi-Fi: turned off by the timeout', [
   'After 10 minutes without a request from a phone the network goes down and the screen says so. If it cannot start (for instance, not enough memory), it reads "Wi-Fi could not start." in red, with <b>Try again</b>; the pad keeps playing either way.',
 ], wifiScreen('timeout'));
+{
+  const live = el('<div style="position:absolute;inset:0"></div>');
+  let timer = null;
+  const run = () => {
+    clearInterval(timer);
+    let pct = 0;
+    live.innerHTML = wifiScreen('updating', 1, 0);
+    timer = setInterval(() => {
+      pct = Math.min(100, pct + 7);
+      if (pct < 100) {
+        live.querySelector('.upd-pct').textContent = `${pct} %`;
+        live.querySelector('.upd-bar i').style.width = `${pct}%`;
+      } else {
+        clearInterval(timer);
+        live.innerHTML = wifiScreen('restarting', 1);
+        timer = setTimeout(run, 2500);
+      }
+    }, 400);
+  };
+  run();
+  figure('wifi-row', 'Wi-Fi: updating the firmware', [
+    'From the phone page&rsquo;s <b>System</b> tab, a phone sends a new firmware (the <b>lifepad-esp32s3.bin</b> of a release). The pad shows the version it is installing and how much it has written; Back is gone, so the screen cannot be left until it is done, and the screen does not dim.',
+    'About 20 to 30 s. Then it reads <b>Restarting into 0.3.1</b> and restarts by itself, after anything still being saved is written. Wi-Fi is off after the restart, as at every boot. A game in progress is kept: Play offers Resume.',
+    'If the new version does not get its first 10 seconds running, the pad goes back to the previous one by itself.',
+  ], live, true);
+}
+figure('wifi-row', 'Wi-Fi: the update failed', [
+  'The codes come back, and the line above Turn off says why in red, with the version still running: the file is not a Lifepad firmware, is damaged or too big, is a version from before updates over Wi-Fi (0.3.0), the phone stopped sending, or the memory could not be written. The pad never switches to a version that failed its check.',
+], wifiScreen('update-failed', 1));
 
 /* ================= microSD card ================= */
 /* `state`: 'differs' (the card's copy is not this pad's settings), 'same' or 'none' (no card). */
@@ -2247,7 +2293,7 @@ const wordmark = () => '<div class="wordmark">Lifepad</div>';
 figure('logo-row', 'Boot screen', [
   'The logo at 150 px, the name and the version, on <code>bg</code>, while the other screens are built and for at least 2.5 s, so it does not flash; then the main menu. It takes no touches.',
   'The name is text in the wordmark font, which holds only its letters.',
-], `<div class="boot">${logo(150)}${wordmark()}</div><div class="boot-ver">LIFE COUNTER &middot; v0.2.0</div>`);
+], `<div class="boot">${logo(150)}${wordmark()}</div><div class="boot-ver">LIFE COUNTER &middot; v0.3.0</div>`);
 {
   const page = el(pages[0]());
   page.insertAdjacentHTML('beforeend', batt(82, false, 'batt-menu'));
@@ -2257,8 +2303,8 @@ figure('logo-row', 'Boot screen', [
   ], page).parentElement);
 }
 figure('logo-row', 'About', [
-  'The logo at 64 px left of the name and version, which move right beside it; the text below keeps its place.',
-], sub('About', `<div class="about-head">${logo(64)}<div><b>Lifepad</b><span>Version 0.2.0</span></div></div>
+  'The logo at 64 px left of the name, the version with the date it was built, and the project page&rsquo;s address in <code>accent</code>; the text below keeps its place.',
+], sub('About', `<div class="about-head">${logo(64)}<div><b>Lifepad</b><span>Version 0.3.0 &middot; 30 Nov 2026</span><span class="about-site">lifepad.enoliglesias.dev</span></div></div>
   <p class="about-p">A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.</p>
   <p class="about-p">Made by Enol Iglesias. MIT License.</p>
   <p class="about-p">Built with LVGL (MIT), the Montserrat font and the Mana font&rsquo;s symbols by Andrew Gioia (both SIL Open Font License 1.1).</p>
@@ -2346,12 +2392,16 @@ const ES = new Map(Object.entries({
   'Brightness 70 %, sleep after 15 min': 'Brillo 70 %, apagar a los 15 min', 'About': 'Acerca de',
   'microSD card': 'Tarjeta microSD', 'Backup up to date': 'Copia al día', 'Version, credits': 'Versión, créditos',
   'Card': 'Tarjeta', 'Ready': 'Lista', 'Not found': 'No encontrada', 'Settings copy': 'Copia de ajustes',
-  'Up to date': 'Al día', 'Turned off': 'Apagado', 'v0.2.0': 'v0.2.0', 'microSD': 'microSD', 'Wi-Fi': 'Wi-Fi',
+  'Up to date': 'Al día', 'Turned off': 'Apagado', 'v0.3.0': 'v0.3.0', 'microSD': 'microSD', 'Wi-Fi': 'Wi-Fi',
   'Use your phone to edit names and settings, read the records, download the game archive and check the system.': 'Desde el móvil puedes editar los nombres y los ajustes, ver los récords, descargar el archivo de partidas y consultar el estado del sistema.',
   'Lifepad makes its own network: nothing goes to the internet. It stays on only while this screen is open.': 'Lifepad crea su propia red: nada sale a internet. Solo está encendida mientras esta pantalla esté abierta.',
   'Turn on Wi-Fi': 'Encender el Wi-Fi', 'Turning on…': 'Encendiendo…', 'Try again': 'Reintentar', 'Turn off': 'Apagar',
   'Wi-Fi could not start.': 'No se ha podido encender el Wi-Fi.', 'Turned off after 10 minutes without use.': 'Se ha apagado tras 10 minutos sin uso.',
   'Password': 'Contraseña', 'No phones yet': 'Ningún móvil aún', '1 phone': '1 móvil',
+  'Updating to 0.3.1': 'Actualizando a la 0.3.1', 'Restarting into 0.3.1': 'Reiniciando con la 0.3.1',
+  'A phone is sending the new firmware.': 'Un móvil está enviando el firmware nuevo.', 'Done. Lifepad restarts in a moment.': 'Listo. Lifepad se reinicia enseguida.',
+  'Keep Lifepad plugged in. It restarts by itself when the update is done; the game in progress is kept.': 'No desconectes Lifepad. Se reinicia solo al terminar y la partida en curso se conserva.',
+  'The file is damaged. Lifepad still runs 0.3.0.': 'El archivo está dañado. Lifepad sigue con la 0.3.0.',
   'Turns off when you leave or after 10 min idle.': 'Se apaga al salir o tras 10 min sin uso.', '· Join': '· Conéctate', '· Open': '· Abre',
   'Differs from this pad': 'Distinta de este pad', 'Names on the card': 'Nombres en la tarjeta',
   'Restore settings': 'Restaurar ajustes', 'Settings on the card': 'Ajustes en la tarjeta', 'Keep defaults': 'Mantener',
@@ -2369,7 +2419,7 @@ const ES = new Map(Object.entries({
   'Beaten most by': 'Le gana más', 'Streak': 'Racha', 'Group': 'Grupo', 'Games': 'Partidas', 'Average': 'Media',
   'Longest': 'Más larga', 'First player won': 'Gana quien empieza', 'Won by': 'Ganada por',
   'Delete last game': 'Borrar última partida', 'Reset records': 'Borrar récords',
-  'LIFE COUNTER · v0.2.0': 'CONTADOR DE VIDAS · v0.2.0', 'Version 0.2.0': 'Versión 0.2.0',
+  'LIFE COUNTER · v0.3.0': 'CONTADOR DE VIDAS · v0.3.0', 'Version 0.3.0': 'Versión 0.3.0', 'Version 0.3.0 · 30 Nov 2026': 'Versión 0.3.0 · 30 nov 2026',
   'A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.': 'Un contador de vidas para juegos de cartas en la Waveshare ESP32-S3-Touch-LCD-4.',
   'Made by Enol Iglesias. MIT License.': 'Hecho por Enol Iglesias. Licencia MIT.',
   'Built with LVGL (MIT), the Montserrat font and the Mana font’s symbols by Andrew Gioia (both SIL Open Font License 1.1).':

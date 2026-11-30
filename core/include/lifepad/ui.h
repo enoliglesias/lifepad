@@ -83,6 +83,9 @@ typedef struct {
     /* Copies the last Wi-Fi status into `status` and returns true. Called from LVGL context every second while the
      * Wi-Fi screen is shown: it must not block or take the LVGL lock, only copy. */
     bool (*read_wifi)(lp_wifi_status_t *status);
+    /* The date the running firmware was built, as __DATE__ writes it ("Dec  4 2026"), which About shows beside the
+     * version. Must outlive the UI. May be NULL: About shows the version alone. */
+    const char *build_date;
 } lp_ui_platform_t;
 
 /* Builds every screen once on the active LVGL display and shows the main menu. Call it once, after

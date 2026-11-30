@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "lifepad/update.h"
+
 #define CONTENT_W 400
 /* The segmented controls on the right of the Language, Crown and Sound rows, as in the mockups. */
 #define LANGUAGE_SEGMENTS_W 220
@@ -701,17 +703,31 @@ static void build_rules(lv_obj_t *screen)
 
 /* ---------- About ---------- */
 
+/* "Version X.Y.Z", with the build date in the language's month names when the host gives it. */
+static void set_version_text(void)
+{
+    const lp_ui_platform_t *p = lpui_state.platform;
+    char date[LP_UPDATE_DATE_SIZE];
+    if (p != NULL && lp_update_build_date(p->build_date, lpui_text(LP_TEXT_MONTHS), date, sizeof date)) {
+        lv_label_set_text_fmt(s_version, lpui_text(LP_TEXT_VERSION_BUILT), UI_VERSION, date);
+    } else {
+        lv_label_set_text_fmt(s_version, lpui_text(LP_TEXT_VERSION), UI_VERSION);
+    }
+}
+
 static void build_about(lv_obj_t *screen)
 {
     lpui_sub_header(screen, LP_TEXT_ABOUT, on_back);
-    /* Centered on the name and version beside it. */
+    /* Centered on the name, version and address beside it. */
     lv_obj_t *logo = lv_image_create(screen);
     lv_image_set_src(logo, &lp_logo_64);
-    lv_obj_set_pos(logo, 40, 100);
+    lv_obj_set_pos(logo, 40, 108);
     lv_obj_t *name = lpui_label(screen, &lp_font_value_28, UI_TEXT, "Lifepad");
-    lv_obj_set_pos(name, 120, 104);
+    lv_obj_set_pos(name, 120, 100);
     s_version = lpui_label(screen, &lp_font_bold_14, UI_TEXT_2, "");
-    lv_obj_set_pos(s_version, 120, 142);
+    lv_obj_set_pos(s_version, 120, 138);
+    lv_obj_t *site = lpui_label(screen, &lp_font_bold_14, UI_ACCENT, UI_WEBSITE);
+    lv_obj_set_pos(site, 120, 158);
 
     static const lp_text_t k_lines[] = {LP_TEXT_ABOUT_TEXT, LP_TEXT_MADE_BY, LP_TEXT_BUILT_WITH, LP_TEXT_FAN_CONTENT};
     lv_obj_t *above = logo;
@@ -776,7 +792,7 @@ void lpui_settings_refresh(lpui_settings_screen_t screen)
 
 void lpui_settings_retext(void)
 {
-    lv_label_set_text_fmt(s_version, lpui_text(LP_TEXT_VERSION), UI_VERSION);
+    set_version_text();
     retext_keyboard();
     refresh_players();
     refresh_names();
@@ -806,5 +822,5 @@ void lpui_settings_create(void)
     lpui_wifi_build(s_screens[UI_SETTINGS_WIFI], on_back);
     build_names(s_screens[UI_SETTINGS_NAMES]);
     build_keyboard(s_screens[UI_SETTINGS_KEYBOARD]);
-    lv_label_set_text_fmt(s_version, lpui_text(LP_TEXT_VERSION), UI_VERSION);
+    set_version_text();
 }

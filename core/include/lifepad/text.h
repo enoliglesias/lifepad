@@ -399,6 +399,26 @@
     X(LP_TEXT_WIFI_NO_PHONES, "No phones yet", "Ningún móvil aún")                                                   \
     X(LP_TEXT_WIFI_PHONE_ONE, "%u phone", "%u móvil")                                                                \
     X(LP_TEXT_WIFI_PHONE_MANY, "%u phones", "%u móviles")                                                            \
+    X(LP_TEXT_UPDATE_TITLE, "Updating to %s", "Actualizando a la %s")                                                \
+    X(LP_TEXT_UPDATE_RESTARTING, "Restarting into %s", "Reiniciando con la %s")                                      \
+    X(LP_TEXT_UPDATE_SENDING, "A phone is sending the new firmware.", "Un móvil está enviando el firmware nuevo.")   \
+    X(LP_TEXT_UPDATE_DONE, "Done. Lifepad restarts in a moment.", "Listo. Lifepad se reinicia enseguida.")           \
+    X(LP_TEXT_UPDATE_PERCENT, "%u %%", "%u %%")                                                                      \
+    X(LP_TEXT_UPDATE_NOTE,                                                                                           \
+      "Keep Lifepad plugged in. It restarts by itself when the update is done; the game in progress is kept.",      \
+      "No desconectes Lifepad. Se reinicia solo al terminar y la partida en curso se conserva.")                    \
+    X(LP_TEXT_UPDATE_NOT_LIFEPAD, "The file is not a Lifepad firmware. Lifepad still runs %s.",                      \
+      "El archivo no es un firmware de Lifepad. Lifepad sigue con la %s.")                                          \
+    X(LP_TEXT_UPDATE_BAD_IMAGE, "The file is damaged. Lifepad still runs %s.",                                       \
+      "El archivo está dañado. Lifepad sigue con la %s.")                                                           \
+    X(LP_TEXT_UPDATE_TOO_BIG, "The file is too big. Lifepad still runs %s.",                                         \
+      "El archivo es demasiado grande. Lifepad sigue con la %s.")                                                   \
+    X(LP_TEXT_UPDATE_TOO_OLD, "The file is a version from before updates over Wi-Fi. Lifepad still runs %s.",       \
+      "El archivo es una versión anterior a las actualizaciones por Wi-Fi. Lifepad sigue con la %s.")              \
+    X(LP_TEXT_UPDATE_LOST,"The phone stopped sending the update. Lifepad still runs %s.",                           \
+      "El móvil dejó de enviar la actualización. Lifepad sigue con la %s.")                                         \
+    X(LP_TEXT_UPDATE_FLASH, "The memory could not be written. Lifepad still runs %s.",                               \
+      "No se ha podido escribir en la memoria. Lifepad sigue con la %s.")                                           \
     X(LP_TEXT_RESTORE_SETTINGS, "Restore settings", "Restaurar ajustes")                                             \
     X(LP_TEXT_CARD_OFFER_TITLE, "Settings on the card", "Ajustes en la tarjeta")                                     \
     X(LP_TEXT_CARD_OFFER,                                                                                            \
@@ -422,6 +442,9 @@
     X(LP_TEXT_MONARCH_SUB, "Reminds the Monarch to draw a card", "Recuerda al Monarca que robe una carta")           \
     X(LP_TEXT_COMMANDER_TAX, "Commander tax", "Impuesto de comandante")                                              \
     X(LP_TEXT_VERSION, "Version %s", "Versión %s")                                                                   \
+    X(LP_TEXT_VERSION_BUILT, "Version %s · %s", "Versión %s · %s")                                                   \
+    /* For lp_update_build_date: twelve names separated by single spaces. */                                         \
+    X(LP_TEXT_MONTHS, "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", "ene feb mar abr may jun jul ago sep oct nov dic") \
     X(LP_TEXT_ABOUT_TEXT, "A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.",           \
       "Un contador de vidas para juegos de cartas en la Waveshare ESP32-S3-Touch-LCD-4.")                            \
     X(LP_TEXT_MADE_BY, "Made by Enol Iglesias. MIT License.", "Hecho por Enol Iglesias. Licencia MIT.")              \
