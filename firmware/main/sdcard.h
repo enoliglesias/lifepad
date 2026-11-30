@@ -11,6 +11,8 @@
 #include "esp_lcd_types.h"
 
 #define LP_SDCARD_MOUNT "/sdcard"
+/* Every screenshot's size in bytes: a 66-byte BMP header and the 480x480 RGB565 pixels. */
+#define LP_SDCARD_SHOT_BYTES 460866u
 
 /* Mounts the card, logs what it is, then writes a probe file under LP_SDCARD_MOUNT "/lifepad", reads it back and
  * logs whether that worked. With a card that passed, starts the lp_sdcard task and arms the BOOT key, which saves
@@ -33,6 +35,7 @@ bool lp_sdcard_save_backup(const char *text);
 typedef enum {
     LP_SDCARD_GAMES,    /* the game archive */
     LP_SDCARD_SETTINGS, /* the settings backup */
+    LP_SDCARD_SHOTS,    /* the screenshots' folder, SHOTnnnn.BMP inside (it may not exist yet) */
 } lp_sdcard_file_t;
 
 /* The path of a Lifepad file on the card, to read with the POSIX calls (FatFs serializes them with the card task's

@@ -112,6 +112,22 @@ def app_version(head):
     return cstr(head[APP_DESC + 16:APP_DESC + 48])
 
 
+SHOTS = 8
+
+
+def shot_bmp(n):
+    """A 480x480 RGB565 BMP like the board's screenshots: the pad's dark background with a band in a player color."""
+    colors = [0x1A6DCC, 0xC5483A, 0x15803D, 0x7E22CE]
+    band = colors[n % len(colors)]
+    to565 = lambda rgb: ((rgb >> 19) & 0x1F) << 11 | ((rgb >> 10) & 0x3F) << 5 | ((rgb >> 3) & 0x1F)
+    bg, fg = struct.pack("<H", to565(0x0C0D10)), struct.pack("<H", to565(band))
+    rows = b"".join((fg if 160 <= y < 320 else bg) * 480 for y in range(480))
+    header_size = 14 + 40 + 12
+    file_header = struct.pack("<2sIHHI", b"BM", header_size + len(rows), 0, 0, header_size)
+    info = struct.pack("<IiiHHIIiiII", 40, 480, -480, 1, 16, 3, len(rows), 2835, 2835, 0, 0)
+    return file_header + info + struct.pack("<III", 0xF800, 0x07E0, 0x001F) + rows
+
+
 def has_updates(version):
     """Whether `version` is LP_UPDATE_MIN_VERSION (0.3.0) or later, as lp_update_check reads it."""
     match = re.match(r"v?(\d+)\.(\d+)\.(\d+)", version)
@@ -186,6 +202,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(200, GAMES_CSV, "text/csv; charset=utf-8")
         if url.path == "/files/settings.txt":
             return self.send(200, state["settings"])
+        if url.path == "/api/shots":
+            shots = [{"name": f"SHOT{n:04d}.BMP", "size": len(shot_bmp(n))} for n in range(SHOTS, 0, -1)]
+            return self.send(200, json.dumps({"shots": shots}), "application/json")
+        match = re.fullmatch(r"/files/shots/SHOT(\d{4})\.BMP", url.path)
+        if match and 1 <= int(match.group(1)) <= SHOTS:
+            return self.send(200, shot_bmp(int(match.group(1))), "image/bmp")
         return self.send(404, "Not found")
 
     def do_POST(self):

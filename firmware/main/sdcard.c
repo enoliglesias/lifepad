@@ -74,6 +74,7 @@ static const char *TAG = "sdcard";
 /* A 480x480 16-bit BMP: the file header (14 bytes), BITMAPINFOHEADER (40) and three bit masks (12). */
 #define BMP_HEADER_SIZE 66u
 #define BMP_PIXELS_SIZE ((uint32_t)LP_SCREEN_W * LP_SCREEN_H * 2u)
+_Static_assert(LP_SDCARD_SHOT_BYTES == BMP_HEADER_SIZE + BMP_PIXELS_SIZE, "a screenshot's size");
 
 /* Queue storage and the copies the task writes from. The callers' texts are shorter than a queue item, so they go
  * through a full-size scratch copy first: the queue copies whole items. */
@@ -508,7 +509,16 @@ const char *lp_sdcard_path(lp_sdcard_file_t file)
     if (!s_ready) {
         return NULL;
     }
-    return file == LP_SDCARD_GAMES ? SD_ARCHIVE : file == LP_SDCARD_SETTINGS ? SD_BACKUP : NULL;
+    switch (file) {
+    case LP_SDCARD_GAMES:
+        return SD_ARCHIVE;
+    case LP_SDCARD_SETTINGS:
+        return SD_BACKUP;
+    case LP_SDCARD_SHOTS:
+        return SD_SHOT_DIR;
+    default:
+        return NULL;
+    }
 }
 
 static long file_size(const char *path)

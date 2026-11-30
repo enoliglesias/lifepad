@@ -1,5 +1,6 @@
 #include "web.h"
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -33,6 +34,10 @@ static const char *TAG = "web";
  * locks or walks away mid-upload must not hold the server, or the stop that waits for it. */
 #define WEB_RECV_TIMEOUTS 2
 #define WEB_SOCKETS 4
+#define WEB_URI_HANDLERS 14
+/* The screenshots listed, newest first; the card may hold up to 9999. */
+#define WEB_SHOTS_MAX 100
+#define WEB_SHOT_PREFIX "/files/shots/"
 _Static_assert(WEB_BUF_SIZE >= LP_STATUS_JSON_MAX && WEB_BUF_SIZE >= LP_BACKUP_TEXT_MAX, "the buffer holds any answer");
 _Static_assert(WEB_BUF_SIZE >= WEB_CHUNK && WEB_CHUNK >= LP_UPDATE_HEADER_SIZE, "an upload's first piece holds the header");
 
@@ -242,18 +247,20 @@ static esp_err_t on_log(httpd_req_t *req)
     return send_text(req, "text/plain; charset=utf-8", s_buf, len);
 }
 
-/* Read with the POSIX calls, which FatFs serializes with the card task's writes one operation at a time. */
-static esp_err_t send_file(httpd_req_t *req, lp_sdcard_file_t file, const char *type, const char *name)
+/* Read with the POSIX calls, which FatFs serializes with the card task's writes one operation at a time. A `name`
+ * makes it a download; NULL lets the page show it. */
+static esp_err_t send_path(httpd_req_t *req, const char *path, const char *type, const char *name)
 {
-    const char *path = lp_sdcard_path(file);
     const int fd = path != NULL ? open(path, O_RDONLY) : -1;
     if (fd < 0) {
         return send_error(req, "404 Not Found");
     }
     begin(req, type);
     char disposition[64];
-    snprintf(disposition, sizeof disposition, "attachment; filename=\"%s\"", name);
-    httpd_resp_set_hdr(req, "Content-Disposition", disposition);
+    if (name != NULL) {
+        snprintf(disposition, sizeof disposition, "attachment; filename=\"%s\"", name);
+        httpd_resp_set_hdr(req, "Content-Disposition", disposition);
+    }
     esp_err_t err = ESP_OK;
     for (;;) {
         const ssize_t n = read(fd, s_buf, WEB_CHUNK);
@@ -261,7 +268,8 @@ static esp_err_t send_file(httpd_req_t *req, lp_sdcard_file_t file, const char *
             err = ESP_FAIL;
             break;
         }
-        if (n == 0 || httpd_resp_send_chunk(req, s_buf, n) != ESP_OK) {
+        /* A 450 KB screenshot to a slow phone would otherwise hold up turning Wi-Fi off. */
+        if (n == 0 || lp_wifi_stopping() || httpd_resp_send_chunk(req, s_buf, n) != ESP_OK) {
             err = n == 0 ? ESP_OK : ESP_FAIL;
             break;
         }
@@ -275,12 +283,96 @@ static esp_err_t send_file(httpd_req_t *req, lp_sdcard_file_t file, const char *
 
 static esp_err_t on_games(httpd_req_t *req)
 {
-    return send_file(req, LP_SDCARD_GAMES, "text/csv; charset=utf-8", "GAMES.CSV");
+    return send_path(req, lp_sdcard_path(LP_SDCARD_GAMES), "text/csv; charset=utf-8", "GAMES.CSV");
 }
 
 static esp_err_t on_settings_file(httpd_req_t *req)
 {
-    return send_file(req, LP_SDCARD_SETTINGS, "text/plain; charset=utf-8", "SETTINGS.TXT");
+    return send_path(req, lp_sdcard_path(LP_SDCARD_SETTINGS), "text/plain; charset=utf-8", "SETTINGS.TXT");
+}
+
+/* The number of a screenshot's name, "SHOTnnnn.BMP" as the card task writes it, or -1 for any other name. */
+static int shot_number(const char *name)
+{
+    if (strlen(name) != 12 || strncmp(name, "SHOT", 4) != 0 || strcmp(name + 8, ".BMP") != 0) {
+        return -1;
+    }
+    int number = 0;
+    for (int i = 4; i < 8; i++) {
+        if (name[i] < '0' || name[i] > '9') {
+            return -1;
+        }
+        number = number * 10 + (name[i] - '0');
+    }
+    return number;
+}
+
+/* Keeps the WEB_SHOTS_MAX highest numbers, highest first. */
+static size_t keep_shot(int *numbers, size_t count, int number)
+{
+    size_t at = count;
+    while (at > 0 && numbers[at - 1] < number) {
+        at--;
+    }
+    if (at >= WEB_SHOTS_MAX) {
+        return count;
+    }
+    const size_t kept = count < WEB_SHOTS_MAX ? count + 1 : WEB_SHOTS_MAX;
+    memmove(numbers + at + 1, numbers + at, (kept - 1 - at) * sizeof numbers[0]);
+    numbers[at] = number;
+    return kept;
+}
+
+/* Every screenshot has the same size: no stat, which on FAT searches the folder again for each one. */
+static esp_err_t on_shots(httpd_req_t *req)
+{
+    static EXT_RAM_BSS_ATTR int numbers[WEB_SHOTS_MAX];
+    size_t count = 0;
+    const char *dir_path = lp_sdcard_path(LP_SDCARD_SHOTS);
+    DIR *dir = dir_path != NULL ? opendir(dir_path) : NULL;
+    if (dir != NULL) {
+        const struct dirent *entry;
+        while ((entry = readdir(dir)) != NULL) {
+            const int number = shot_number(entry->d_name);
+            if (number >= 0) {
+                count = keep_shot(numbers, count, number);
+            }
+        }
+        closedir(dir);
+    }
+    int len = snprintf(s_buf, WEB_BUF_SIZE, "{\"shots\":[");
+    for (size_t i = 0; i < count && len > 0 && len < WEB_BUF_SIZE; i++) {
+        len += snprintf(s_buf + len, WEB_BUF_SIZE - (size_t)len, "%s{\"name\":\"SHOT%04d.BMP\",\"size\":%lu}",
+                        i > 0 ? "," : "", numbers[i], (unsigned long)LP_SDCARD_SHOT_BYTES);
+    }
+    if (len > 0 && len < WEB_BUF_SIZE) {
+        len += snprintf(s_buf + len, WEB_BUF_SIZE - (size_t)len, "]}");
+    }
+    if (len <= 0 || len >= WEB_BUF_SIZE) {
+        return send_error(req, "500 Internal Server Error");
+    }
+    return send_text(req, "application/json", s_buf, (size_t)len);
+}
+
+static esp_err_t on_shot_file(httpd_req_t *req)
+{
+    /* The URI keeps any query ("?t=1"), which is not part of the name. */
+    const char *start = req->uri + (sizeof WEB_SHOT_PREFIX - 1);
+    char name[16];
+    const size_t len = strcspn(start, "?");
+    const char *dir_path = lp_sdcard_path(LP_SDCARD_SHOTS);
+    if (dir_path == NULL || len >= sizeof name) {
+        return send_error(req, "404 Not Found");
+    }
+    memcpy(name, start, len);
+    name[len] = '\0';
+    if (shot_number(name) < 0) {
+        return send_error(req, "404 Not Found");
+    }
+    /* The folder's path is short ("/sdcard/lifepad/SHOTS"); a longer one would only give a 404. */
+    char path[48];
+    snprintf(path, sizeof path, "%s/%s", dir_path, name);
+    return send_path(req, path, "image/bmp", NULL);
 }
 
 esp_err_t lp_web_start(void)
@@ -293,7 +385,9 @@ esp_err_t lp_web_start(void)
     config.stack_size = WEB_STACK;
     config.max_open_sockets = WEB_SOCKETS;
     config.lru_purge_enable = true;
-    config.max_uri_handlers = 12;
+    config.max_uri_handlers = WEB_URI_HANDLERS;
+    /* For /files/shots/<name>; the other URIs have no wildcard, so they still match exactly. */
+    config.uri_match_fn = httpd_uri_match_wildcard;
     /* Its stack in PSRAM, which saves 6 KB of internal RAM: the handlers never write flash (saves are queued for
      * lp_storage) and only read the card through FatFs, which copies through its own DMA buffer. */
     config.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
@@ -309,7 +403,10 @@ esp_err_t lp_web_start(void)
         {.uri = "/api/log", .method = HTTP_GET, .handler = on_log},
         {.uri = "/files/games.csv", .method = HTTP_GET, .handler = on_games},
         {.uri = "/files/settings.txt", .method = HTTP_GET, .handler = on_settings_file},
+        {.uri = "/api/shots", .method = HTTP_GET, .handler = on_shots},
+        {.uri = WEB_SHOT_PREFIX "*", .method = HTTP_GET, .handler = on_shot_file},
     };
+    _Static_assert(sizeof k_uris / sizeof k_uris[0] <= WEB_URI_HANDLERS, "WEB_URI_HANDLERS holds every handler");
     for (size_t i = 0; i < sizeof k_uris / sizeof k_uris[0]; i++) {
         const esp_err_t err = httpd_register_uri_handler(s_server, &k_uris[i]);
         if (err != ESP_OK) {

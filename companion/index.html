@@ -88,6 +88,11 @@ nav button.on { color: var(--accent); }
 .tasks td { padding: 6px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .tasks td:not(:first-child), .tasks th:not(:first-child) { text-align: right; }
 .warn { color: var(--loss); }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shots a.img { display: block; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--surface-2); }
+.shots img { display: block; width: 100%; height: 100%; }
+.shots .cap { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-size: 12px; color: var(--text-2); }
+.shots .cap a { color: var(--accent); font-weight: 700; text-decoration: none; padding: 6px 0 6px 12px; }
 .note { color: var(--accent); }
 .upd small { display: block; color: var(--text-2); margin-top: 2px; }
 .upd p { margin: 10px 0 0; }
@@ -136,6 +141,8 @@ const T = {
     gamesLead: 'The files on the pad\'s microSD card.', noCard: 'No microSD card in the pad. Insert one and restart it.',
     archive: 'Game archive', archiveNote: 'Every finished game, one line each. Opens in any spreadsheet.',
     settingsCopy: 'Settings copy', settingsCopyNote: 'The settings and saved names as text.',
+    shots: 'Screenshots', noShots: 'No screenshots yet. Press the BOOT key on the board to save the screen to the card.',
+    showAll: 'Show all %d', saveShot: 'Save',
     download: 'Download', lastGames: 'Last games', noGames: 'No games in the archive yet.', wins: 'wins', match: 'match',
     systemLead: 'Everything the pad knows about itself, refreshed every 2 seconds.', report: 'Download report',
     firmware: 'Firmware', chip2: 'Chip', running: 'Running', memory: 'Memory', tasks: 'Tasks', displayTouch: 'Display and touch',
@@ -187,6 +194,8 @@ const T = {
     gamesLead: 'Los archivos de la tarjeta microSD del pad.', noCard: 'El pad no tiene tarjeta microSD. Métela y reinícialo.',
     archive: 'Archivo de partidas', archiveNote: 'Cada partida terminada, una por línea. Se abre con cualquier hoja de cálculo.',
     settingsCopy: 'Copia de ajustes', settingsCopyNote: 'Los ajustes y los nombres guardados, en texto.',
+    shots: 'Capturas de pantalla', noShots: 'Aún no hay capturas. Pulsa la tecla BOOT de la placa para guardar la pantalla en la tarjeta.',
+    showAll: 'Ver las %d', saveShot: 'Guardar',
     download: 'Descargar', lastGames: 'Últimas partidas', noGames: 'Aún no hay partidas en el archivo.', wins: 'gana', match: 'duelo',
     systemLead: 'Todo lo que el pad sabe de sí mismo, actualizado cada 2 segundos.', report: 'Descargar informe',
     firmware: 'Firmware', chip2: 'Chip', running: 'Funcionamiento', memory: 'Memoria', tasks: 'Tareas', displayTouch: 'Pantalla y táctil',
@@ -417,7 +426,26 @@ async function renderGames() {
     <h2>${t('lastGames')}</h2>
     <div class="card">${rows.length ? rows.map(g => `<div class="game"><div class="when">${esc(g.date || '#' + g.n)}</div>
       <div class="who"><b>${esc(g.winner_name || t('noName', Number(g.winner)))}</b> ${t('wins')}<br><span class="len">${fmt(g.format)} · ${g.players}p${g.match_game ? ' · ' + t('match') : ''}</span></div>
-      <div class="len">${esc(g.length)}</div></div>`).join('') : `<div class="empty">${t('noGames')}</div>`}</div>`;
+      <div class="len">${esc(g.length)}</div></div>`).join('') : `<div class="empty">${t('noGames')}</div>`}</div>
+    <h2>${t('shots')}</h2><div id="shots"></div>`;
+}
+/* The screenshots, newest first; images load only when scrolled to (about 450 KB each). */
+const SHOTS_FIRST = 6;
+let shotsAll = false;
+async function fillShots() {
+  const box = $('#shots');
+  if (!box) return;
+  let list = [];
+  try { list = (await (await api('/api/shots')).json()).shots; } catch (e) { /* no card or folder */ }
+  if (!list.length) { box.innerHTML = `<div class="card"><div class="empty">${t('noShots')}</div></div>`; return; }
+  const shown = shotsAll ? list : list.slice(0, SHOTS_FIRST);
+  box.innerHTML = `<div class="shots">${shown.map(f => {
+    const url = `/files/shots/${encodeURIComponent(f.name)}`;
+    return `<div><a class="img" href="${url}" target="_blank"><img src="${url}" alt="${esc(f.name)}" loading="lazy" width="240" height="240"></a>
+      <div class="cap"><span>${esc(f.name)}</span><a href="${url}" download="${esc(f.name)}">${t('saveShot')}</a></div></div>`;
+  }).join('')}</div>${shown.length < list.length ? `<button class="btn" id="shots-all">${t('showAll', list.length)}</button>` : ''}`;
+  const more = $('#shots-all');
+  if (more) more.onclick = () => { shotsAll = true; fillShots(); };
 }
 
 /* ---------- System ---------- */
@@ -585,7 +613,7 @@ async function render() {
     if (tab === 'names') { main.innerHTML = renderNames(); wireNames(); }
     else if (tab === 'settings') { main.innerHTML = renderSettings(); wireSettings(); }
     else if (tab === 'records') main.innerHTML = await renderRecords();
-    else if (tab === 'games') main.innerHTML = await renderGames();
+    else if (tab === 'games') { main.innerHTML = await renderGames(); fillShots(); }
     else { main.innerHTML = renderSystem(); wireSystem(); }
   } catch (e) { lost(); }
   dirty();
