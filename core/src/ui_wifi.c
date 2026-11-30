@@ -19,6 +19,9 @@
 #define VALUE_Y 262
 #define BUTTON_Y 400
 #define BUTTON_H 56
+/* Same password every time: a Settings switch row, 12 px above Turn on Wi-Fi. */
+#define SAME_ROW_H 58
+#define SAME_ROW_Y (BUTTON_Y - 12 - SAME_ROW_H)
 #define POLL_MS 1000
 /* The update's layout: title, caption, percent over the bar, and the note at the bottom. */
 #define UPDATE_TITLE_Y 118
@@ -53,6 +56,9 @@ static lv_obj_t *s_on_button;
 static lv_obj_t *s_on_label;
 static lv_obj_t *s_off_button;
 static lv_obj_t *s_off_note;
+static lv_obj_t *s_same_row;
+static lv_obj_t *s_same_switch;
+static lv_obj_t *s_password_caption;
 static lv_obj_t *s_chip;
 static lv_obj_t *s_chip_label;
 static lv_obj_t *s_columns;
@@ -71,6 +77,13 @@ static const lp_ui_platform_t *wifi_platform(void)
 {
     const lp_ui_platform_t *p = lpui_state.platform;
     return p != NULL && p->wifi_start != NULL && p->wifi_stop != NULL && p->read_wifi != NULL ? p : NULL;
+}
+
+/* The platform, when it also offers Same password every time. */
+static const lp_ui_platform_t *same_platform(void)
+{
+    const lp_ui_platform_t *p = wifi_platform();
+    return p != NULL && p->wifi_same != NULL ? p : NULL;
 }
 
 static void refresh_status(void)
@@ -153,6 +166,19 @@ static void show_update(const lp_update_status_t *update)
     lv_obj_set_width(s_update_fill, width < UPDATE_BAR_H ? UPDATE_BAR_H : width);
 }
 
+/* The switch follows what the platform reports, so it matches the board's NVS even if a change could not be made. */
+static void show_same(bool starting)
+{
+    const lp_ui_platform_t *p = same_platform();
+    lp_wifi_status_t status;
+    if (p == NULL || !p->read_wifi(&status)) {
+        return;
+    }
+    lv_obj_set_state(s_same_switch, LV_STATE_CHECKED, status.same);
+    lpui_set_flag(s_same_row, LV_OBJ_FLAG_CLICKABLE, !starting);
+    lv_obj_set_state(s_same_row, LV_STATE_DISABLED, starting);
+}
+
 /* The note above Turn off: the timeout reminder, or why the last update failed. */
 static void show_off_note(const lp_update_status_t *update)
 {
@@ -180,6 +206,7 @@ static void show(show_t what, const lp_wifi_status_t *status)
     lpui_set_flag(s_text, LV_OBJ_FLAG_HIDDEN, on || updating);
     lpui_set_flag(s_note, LV_OBJ_FLAG_HIDDEN, on || updating);
     lpui_set_flag(s_on_button, LV_OBJ_FLAG_HIDDEN, on || updating || !available);
+    lpui_set_flag(s_same_row, LV_OBJ_FLAG_HIDDEN, on || updating || same_platform() == NULL);
     if (updating && status != NULL) {
         show_update(&status->update);
         show_phones(status->phones);
@@ -194,6 +221,7 @@ static void show(show_t what, const lp_wifi_status_t *status)
         set_qr(s_open_qr, s_url_text, sizeof s_url_text, status->url);
         lpui_set_text_fmt(s_name, "%s", status->name);
         lpui_set_text_fmt(s_password, "%s", status->password);
+        lpui_set_text(s_password_caption, status->same ? LP_TEXT_WIFI_PASSWORD_SAME : LP_TEXT_WIFI_PASSWORD);
         lpui_set_text_fmt(s_url, "%s", shown_url(status->url, address, sizeof address));
         show_phones(status->phones);
         show_off_note(&status->update);
@@ -217,6 +245,7 @@ static void show(show_t what, const lp_wifi_status_t *status)
                                                     : LP_TEXT_WIFI_TURN_ON);
     lpui_set_flag(s_on_button, LV_OBJ_FLAG_CLICKABLE, what != SHOW_STARTING);
     lv_obj_set_state(s_on_button, LV_STATE_DISABLED, what == SHOW_STARTING);
+    show_same(what == SHOW_STARTING);
 }
 
 static void stop(show_t then)
@@ -279,6 +308,17 @@ static void on_turn_on(lv_event_t *e)
     lv_timer_resume(s_poll);
 }
 
+static void on_same(lv_event_t *e)
+{
+    (void)e;
+    const lp_ui_platform_t *p = same_platform();
+    if (p == NULL || s_show == SHOW_STARTING || s_show == SHOW_ON || s_show == SHOW_UPDATING) {
+        return;
+    }
+    p->wifi_same(!lv_obj_has_state(s_same_switch, LV_STATE_CHECKED));
+    show_same(false);
+}
+
 static void on_turn_off(lv_event_t *e)
 {
     (void)e;
@@ -339,6 +379,16 @@ void lpui_wifi_build(lv_obj_t *screen, lv_event_cb_t on_back)
     lv_obj_set_pos(s_on_button, CONTENT_X, BUTTON_Y);
     s_on_label = lpui_button_text_id(s_on_button, &lp_font_bold_18, LP_TEXT_WIFI_TURN_ON);
 
+    /* The whole row is the touch target; the switch only shows the state. */
+    s_same_row = lpui_button(screen, UI_BTN_ROW, CONTENT_W, SAME_ROW_H, on_same, NULL);
+    lv_obj_set_pos(s_same_row, CONTENT_X, SAME_ROW_Y);
+    lv_obj_t *same_name = lpui_label_text(s_same_row, &lp_font_bold_16, UI_TEXT, LP_TEXT_WIFI_SAME);
+    lv_obj_set_pos(same_name, 16, 9);
+    lv_obj_t *same_sub = lpui_label_text(s_same_row, &lp_font_caption_12, UI_TEXT_2, LP_TEXT_WIFI_SAME_SUB);
+    lv_obj_set_pos(same_sub, 16, 32);
+    s_same_switch = lpui_switch(s_same_row, false);
+    lv_obj_align(s_same_switch, LV_ALIGN_RIGHT_MID, -16, 0);
+
     s_chip = lpui_box(screen, LV_SIZE_CONTENT, 32);
     lpui_fill(s_chip, UI_SURFACE_2, LV_OPA_COVER, LV_RADIUS_CIRCLE);
     lv_obj_set_style_pad_hor(s_chip, 12, 0);
@@ -352,10 +402,10 @@ void lpui_wifi_build(lv_obj_t *screen, lv_event_cb_t on_back)
 
     s_columns = lpui_box(screen, LP_SCREEN_W, LP_SCREEN_H);
     s_name = add_column(s_columns, CONTENT_X, "1", LP_TEXT_WIFI_JOIN, &s_join_qr);
-    lv_obj_t *caption = lpui_label_text(s_columns, &lp_font_caption_12, UI_TEXT_2, LP_TEXT_WIFI_PASSWORD);
-    lv_obj_set_width(caption, COLUMN_W);
-    lv_obj_set_style_text_align(caption, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(caption, CONTENT_X, VALUE_Y + 26);
+    s_password_caption = lpui_label_text(s_columns, &lp_font_caption_12, UI_TEXT_2, LP_TEXT_WIFI_PASSWORD);
+    lv_obj_set_width(s_password_caption, COLUMN_W);
+    lv_obj_set_style_text_align(s_password_caption, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(s_password_caption, CONTENT_X, VALUE_Y + 26);
     s_password = lpui_label(s_columns, &lp_font_bold_18, UI_TEXT, "");
     lv_obj_set_width(s_password, COLUMN_W);
     lv_obj_set_style_text_align(s_password, LV_TEXT_ALIGN_CENTER, 0);

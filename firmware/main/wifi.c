@@ -15,6 +15,7 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "nvs.h"
 #include "nvs_flash.h"
 #include "update.h"
 #include "web.h"
@@ -32,6 +33,11 @@ static const char *TAG = "wifi";
  * the screen does. */
 #define WIFI_CHECK_MS 1000
 #define WIFI_IDLE_OFF_S (LP_WIFI_IDLE_OFF_S + 5u)
+/* Same password every time, in ESP-IDF's own NVS partition: "same" is 1 while the option is on, "secret" the kept
+ * password's random bytes. */
+#define WIFI_NVS_NAMESPACE "lp_wifi"
+#define WIFI_NVS_SAME "same"
+#define WIFI_NVS_SECRET "secret"
 
 static bool s_started;
 static TaskHandle_t s_task;
@@ -48,6 +54,89 @@ static atomic_bool s_want_on;
 /* The next session's password bytes, drawn while the radio is on (or at boot, with the bootloader's entropy source),
  * so a start never needs bootloader_random_enable, which would also stop the temperature sensor's clock. */
 static uint8_t s_next_random[LP_WIFI_PASSWORD_LEN];
+static bool s_nvs_ready;
+/* Same password every time as last asked, which lp_wifi_read reports. */
+static atomic_bool s_want_same;
+/* Owned by the task (and lp_wifi_init before it): the option as applied, and the password bytes it reuses once
+ * s_kept is set. */
+static bool s_same;
+static bool s_kept;
+/* Set while the task writes NVS, which a restart for an update waits for. */
+static atomic_bool s_saving;
+static uint8_t s_kept_random[LP_WIFI_PASSWORD_LEN];
+
+/* The radio's calibration and the kept password. Without NVS the radio still calibrates, only slower. */
+static void open_nvs(void)
+{
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        nvs_flash_erase();
+        err = nvs_flash_init();
+    }
+    s_nvs_ready = err == ESP_OK;
+    if (!s_nvs_ready) {
+        ESP_LOGW(TAG, "No NVS for the radio's calibration and the kept password (%s)", esp_err_to_name(err));
+    }
+}
+
+/* The namespace does not exist until the option is first turned on: off. */
+static void load_same(void)
+{
+    nvs_handle_t nvs;
+    if (!s_nvs_ready || nvs_open(WIFI_NVS_NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) {
+        return;
+    }
+    uint8_t same = 0;
+    size_t len = sizeof s_kept_random;
+    s_same = nvs_get_u8(nvs, WIFI_NVS_SAME, &same) == ESP_OK && same == 1;
+    s_kept = s_same && nvs_get_blob(nvs, WIFI_NVS_SECRET, s_kept_random, &len) == ESP_OK &&
+             len == sizeof s_kept_random;
+    nvs_close(nvs);
+    atomic_store(&s_want_same, s_same);
+}
+
+/* Writes the option and the kept bytes, or removes the bytes when `kept` is NULL. A failure is logged: the option
+ * still holds until the board restarts. */
+static void save_same(bool same, const uint8_t *kept)
+{
+    nvs_handle_t nvs;
+    esp_err_t err = s_nvs_ready ? nvs_open(WIFI_NVS_NAMESPACE, NVS_READWRITE, &nvs) : ESP_ERR_NVS_NOT_INITIALIZED;
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Same password every time not saved (%s)", esp_err_to_name(err));
+        return;
+    }
+    atomic_store(&s_saving, true);
+    err = nvs_set_u8(nvs, WIFI_NVS_SAME, same ? 1 : 0);
+    if (err == ESP_OK) {
+        err = kept != NULL ? nvs_set_blob(nvs, WIFI_NVS_SECRET, kept, LP_WIFI_PASSWORD_LEN)
+                           : nvs_erase_key(nvs, WIFI_NVS_SECRET);
+        if (err == ESP_ERR_NVS_NOT_FOUND) {
+            err = ESP_OK;
+        }
+    }
+    if (err == ESP_OK) {
+        err = nvs_commit(nvs);
+    }
+    nvs_close(nvs);
+    atomic_store(&s_saving, false);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Same password every time not saved (%s)", esp_err_to_name(err));
+    }
+}
+
+/* Only while off: turning the option on or off forgets the kept password, so the next start draws a new one. */
+static void apply_same(void)
+{
+    const bool want = atomic_load(&s_want_same);
+    if (want == s_same) {
+        return;
+    }
+    s_same = want;
+    s_kept = false;
+    save_same(want, NULL);
+    ESP_LOGI(TAG, "Same password every time %s; %u bytes of stack never used", want ? "on" : "off",
+             (unsigned)uxTaskGetStackHighWaterMark(NULL));
+}
 
 static void set_state(lp_wifi_state_t state)
 {
@@ -84,16 +173,6 @@ static esp_err_t prepare_once(void)
 {
     if (s_netif != NULL) {
         return ESP_OK;
-    }
-    /* ESP-IDF's own NVS partition keeps the radio's calibration, so later starts skip the full one. Without it the
-     * radio still calibrates, only slower. */
-    esp_err_t nvs = nvs_flash_init();
-    if (nvs == ESP_ERR_NVS_NO_FREE_PAGES || nvs == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        nvs_flash_erase();
-        nvs = nvs_flash_init();
-    }
-    if (nvs != ESP_OK) {
-        ESP_LOGW(TAG, "No NVS for the radio's calibration (%s)", esp_err_to_name(nvs));
     }
     ESP_RETURN_ON_ERROR(esp_netif_init(), TAG, "netif");
     esp_err_t err = esp_event_loop_create_default();
@@ -136,7 +215,8 @@ static esp_err_t turn_on(void)
     ESP_RETURN_ON_ERROR(esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP), TAG, "MAC");
 
     lp_wifi_status_t on = {.state = LP_WIFI_ON};
-    lp_wifi_make_password(s_next_random, on.password);
+    const bool reuse = s_same && s_kept;
+    lp_wifi_make_password(reuse ? s_kept_random : s_next_random, on.password);
     lp_wifi_network_name(mac, on.name);
     esp_netif_ip_info_t ip;
     ESP_RETURN_ON_ERROR(esp_netif_get_ip_info(s_netif, &ip), TAG, "IP");
@@ -170,6 +250,13 @@ static esp_err_t turn_on(void)
         turn_off();
         return err;
     }
+    if (s_same && !reuse) {
+        /* The first start since the option came on: this password is the one to keep. s_next_random changes only
+         * when Wi-Fi turns off. */
+        memcpy(s_kept_random, s_next_random, sizeof s_kept_random);
+        s_kept = true;
+        save_same(true, s_kept_random);
+    }
     atomic_store(&s_requests, 0);
     atomic_store(&s_last_request_us, esp_timer_get_time());
     portENTER_CRITICAL(&s_mux);
@@ -197,6 +284,9 @@ static void wifi_task(void *arg)
             atomic_store(&s_want_on, false);
         }
         const bool want = atomic_load(&s_want_on);
+        if (!on) {
+            apply_same();
+        }
         if (want && !on) {
             set_state(LP_WIFI_STARTING);
             const esp_err_t err = turn_on();
@@ -212,6 +302,7 @@ static void wifi_task(void *arg)
             set_state(LP_WIFI_OFF);
             turn_off();
             on = false;
+            apply_same();
         }
     }
 }
@@ -221,6 +312,9 @@ esp_err_t lp_wifi_init(void)
     ESP_RETURN_ON_FALSE(!s_started, ESP_ERR_INVALID_STATE, TAG, "already called");
     s_started = true;
     s_status.state = LP_WIFI_OFF;
+    /* ESP-IDF's own NVS partition keeps the radio's calibration, so later starts skip the full one. */
+    open_nvs();
+    load_same();
     /* The radio is off at boot: the bootloader's entropy source feeds the first password. */
     bootloader_random_enable();
     esp_fill_random(s_next_random, sizeof s_next_random);
@@ -247,6 +341,16 @@ bool lp_wifi_start(void)
     return true;
 }
 
+bool lp_wifi_same(bool on)
+{
+    if (s_task == NULL) {
+        return false;
+    }
+    atomic_store(&s_want_same, on);
+    xTaskNotifyGive(s_task);
+    return true;
+}
+
 void lp_wifi_stop(void)
 {
     if (s_task == NULL) {
@@ -265,10 +369,16 @@ bool lp_wifi_read(lp_wifi_status_t *status)
     *status = s_status;
     portEXIT_CRITICAL(&s_mux);
     status->phones = (uint8_t)atomic_load(&s_phones);
+    status->same = atomic_load(&s_want_same);
     const int64_t idle_us = esp_timer_get_time() - atomic_load(&s_last_request_us);
     status->idle_s = status->state == LP_WIFI_ON && idle_us > 0 ? (uint32_t)(idle_us / 1000000) : 0;
     lp_update_read(&status->update);
     return true;
+}
+
+bool lp_wifi_idle(void)
+{
+    return !atomic_load(&s_saving);
 }
 
 bool lp_wifi_stopping(void)

@@ -92,6 +92,7 @@ void app_main(void)
         platform.wifi_start = lp_wifi_start;
         platform.wifi_stop = lp_wifi_stop;
         platform.read_wifi = lp_wifi_read;
+        platform.wifi_same = lp_wifi_same;
     } else {
         ESP_LOGE(TAG, "Wi-Fi did not start (%s); no companion page", esp_err_to_name(err));
     }

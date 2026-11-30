@@ -13,7 +13,7 @@ Typing names on an 8-letter on-screen keyboard, reading the playgroup records on
 
 - **Its own network.** The board starts an access point and serves the page itself. It needs no router, works anywhere and never stores a home network's password. Joining the home network (to set the clock over SNTP, for instance) is left for later.
 - **On only while Settings → Wi-Fi is open**, and off after 10 minutes without a request. It is not a setting, and it is off at every boot.
-- **A new password every time**, ten random characters shown on the screen and in a QR code, so only people at the table can join.
+- **A new password every time**, ten random characters shown on the screen and in a QR code, so only people at the table can join. The owner can turn on **Same password every time** (off by default), which keeps one password drawn for that board so their own phone or computer rejoins by itself; whoever joined once can then join again while the screen is open. There is never a password shared by every pad.
 - **The phone does the work.** The board serves one gzipped page and short JSON or text answers; the page renders, edits and builds the files to share.
 - **Settings travel as the backup text.** The page edits and sends back the same text the microSD backup uses, so the board validates it with the reader and setters it already has.
 - **Buffers in PSRAM.** Wi-Fi and lwIP allocate their buffers in PSRAM, with 8 static receive and 8 static transmit buffers, a receive window of 6, the Wi-Fi code out of IRAM and WPA2 only, which spikes on the board showed is what fits.

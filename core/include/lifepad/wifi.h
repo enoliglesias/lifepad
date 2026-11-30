@@ -4,6 +4,7 @@
 #ifndef LIFEPAD_WIFI_H
 #define LIFEPAD_WIFI_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -30,6 +31,7 @@ typedef struct {
     char password[LP_WIFI_PASSWORD_SIZE]; /* while on */
     char url[LP_WIFI_URL_SIZE];           /* the page, while on */
     uint8_t phones;                       /* connected now */
+    bool same;                            /* Same password every time, in any state */
     uint32_t idle_s;                      /* seconds since the last request, or since it came on */
     lp_update_status_t update;            /* a firmware update from the page, while on */
 } lp_wifi_status_t;

@@ -23,7 +23,7 @@ A life counter for Magic: The Gathering (Commander, Standard, ...) that lies in 
 - Dice (d4 to d20, up to five at once) and a coin.
 - Player colors, hold step, brightness, dim and sleep settings; English and Spanish, switched instantly.
 - With a microSD card: a CSV archive of every finished game, and a text copy of the settings and saved names that survives firmware updates (Settings → microSD card → Restore).
-- A companion page for your phone over the pad's own Wi-Fi (Settings → Wi-Fi, two QR codes): edit the saved names and every setting on the phone's keyboard, read the records, download the game archive, see the system's status and log, and install a new firmware. The network is up only while that screen is open, with a new password each time, and nothing goes to the internet.
+- A companion page for your phone over the pad's own Wi-Fi (Settings → Wi-Fi, two QR codes): edit the saved names and every setting on the phone's keyboard, read the records, download the game archive, see the system's status and log, and install a new firmware. The network is up only while that screen is open, with a new password each time (or, if you turn on Same password every time, one that your own phone or computer remembers), and nothing goes to the internet.
 - Optional sound on the board's buzzer: Off (the default), Alerts (reminders, players out, a fanfare for the winner) or All (also End turn, First player, holds, dice and coin).
 - The game and the settings are saved a few seconds after each change, so a game survives a power loss, and the records apart from them.
 

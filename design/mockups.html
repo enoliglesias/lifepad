@@ -451,7 +451,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Name the players</td><td>Settings &rarr; <b>Players</b> &rarr; pick a seat &rarr; <b>Name</b>. Choose one of up to 8 saved names (your playgroup) or keep "Player N". Add or change a saved name with the on-screen keyboard (up to 8 letters). Names replace "Player N" on the panels and in the sheets.</td></tr>
     <tr><td>Turn it off</td><td>Just switch it off. The game and the settings are saved a few seconds after every change, so after power returns <b>Resume game</b> is still on the Play page. The turn timer, the summary statistics and the history (so Undo still works) are kept too (the times to within about 30 s).</td></tr>
     <tr><td>Keep every game on a card</td><td>Put a microSD card (FAT16 or FAT32) in the slot before switching on. Every finished game adds a line to <code>lifepad/GAMES.CSV</code>, which opens in a spreadsheet: format, players, winner, length and how each player went out. The settings and saved names are copied to <code>lifepad/SETTINGS.TXT</code> after each change. If an update resets them, the board offers to restore them when it starts; Settings &rarr; <b>microSD card</b> &rarr; <b>Restore settings</b> does it too (two taps).</td></tr>
-    <tr><td>Use your phone</td><td>Settings &rarr; <b>Wi-Fi</b> &rarr; <b>Turn on Wi-Fi</b>. Scan the first QR code to join the pad&rsquo;s own network (a new password each time) and the second to open its page: the saved names and every setting on the phone&rsquo;s keyboard, the playgroup records, the game archive and settings copy from the microSD card, and the system&rsquo;s status and log. Phones warn that the network has no internet: stay connected. Leaving the screen, or 10 minutes without use, turns Wi-Fi off; nothing goes to the internet.</td></tr>
+    <tr><td>Use your phone</td><td>Settings &rarr; <b>Wi-Fi</b> &rarr; <b>Turn on Wi-Fi</b>. Scan the first QR code to join the pad&rsquo;s own network (a new password each time, unless <b>Same password every time</b> is on) and the second to open its page: the saved names and every setting on the phone&rsquo;s keyboard, the playgroup records, the game archive and settings copy from the microSD card, and the system&rsquo;s status and log. Phones warn that the network has no internet: stay connected. Leaving the screen, or 10 minutes without use, turns Wi-Fi off; nothing goes to the internet.</td></tr>
     <tr><td>Track poison</td><td>Off by default. Settings &rarr; Game rules &rarr; <b>Poison counters</b> adds a poison chip to each panel and a Poison row to the counters sheet.</td></tr>
     <tr><td>Leave the game</td><td>Game menu &rarr; <b>Main menu</b>. One tap is enough because the game is kept: the Play page shows <b>Resume game</b> until you start a new one.</td></tr>
     <tr><td>See how the game is going</td><td>Game menu &rarr; <b>Summary</b>: game time, rounds, and per player the turns played, time spent in their turns (with the average), life lost and gained, commander damage dealt, and who is out since which round. The player with the longest single turn shows their time in gold. Tap a player for the detail: longest turn, lowest life, commander damage dealt and taken, time as Monarch and how they went out.</td></tr>
@@ -552,7 +552,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <section>
   <h2>Wi-Fi and the companion page</h2>
-  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Settings &rarr; <b>Wi-Fi</b> opens a network of the pad&rsquo;s own and serves a page to phones: the saved names and every setting, typed on the phone&rsquo;s keyboard, the playgroup records, the game archive and settings copy from the microSD card, and a status page with everything the board knows about itself. The network is up only while this screen is shown, has a new password every time, and turns off after 10 minutes without use. Nothing goes to the internet. The QR codes below are placeholders: the board draws real ones.</p>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Settings &rarr; <b>Wi-Fi</b> opens a network of the pad&rsquo;s own and serves a page to phones: the saved names and every setting, typed on the phone&rsquo;s keyboard, the playgroup records, the game archive and settings copy from the microSD card, and a status page with everything the board knows about itself. The network is up only while this screen is shown, has a new password every time unless <b>Same password every time</b> is on, and turns off after 10 minutes without use. Nothing goes to the internet. The QR codes below are placeholders: the board draws real ones.</p>
   <div class="row" id="wifi-row"></div>
 </section>
 
@@ -2091,6 +2091,8 @@ function fakeQR(seed, px) {
   return `<svg width="${px}" height="${px}" viewBox="0 0 ${px} ${px}" fill="#0c0d10">${rects}</svg>`;
 }
 /* `state`: 'off', 'starting', 'on', 'failed', 'timeout', 'updating' (with `percent`), 'restarting' or 'update-failed'. */
+/* Settings → Wi-Fi → Same password every time, which the sketches share. */
+let wifiSame = false;
 function wifiScreen(state, phones, percent) {
   const on = state === 'on' || state === 'update-failed';
   const busy = state === 'updating' || state === 'restarting';
@@ -2110,7 +2112,7 @@ function wifiScreen(state, phones, percent) {
       : '<p class="card-note" style="margin-top:auto;margin-bottom:12px">Turns off when you leave or after 10 min idle.</p>';
     return head + `<div class="wifi-cols">
         <div class="wifi-col"><div class="step"><b>1</b> &middot; Join</div><div class="qr">${fakeQR(7, 128)}</div>
-          <div class="val">Lifepad-7F3A<small>Password</small>k7m2p9qa3x</div></div>
+          <div class="val">Lifepad-7F3A<small>${wifiSame ? 'Password &middot; fixed' : 'Password'}</small>k7m2p9qa3x</div></div>
         <div class="wifi-col"><div class="step"><b>2</b> &middot; Open</div><div class="qr">${fakeQR(42, 128)}</div>
           <div class="val">192.168.4.1</div></div>
       </div>
@@ -2123,7 +2125,8 @@ function wifiScreen(state, phones, percent) {
   const label = state === 'starting' ? 'Turning on&hellip;' : state === 'failed' ? 'Try again' : 'Turn on Wi-Fi';
   return head + `<p class="wifi-text">Use your phone to edit names and settings, read the records, download the game archive and check the system.</p>
       <p class="card-note" style="margin-top:14px${state === 'failed' ? ';color:var(--loss)' : state === 'timeout' ? ';color:var(--accent)' : ''}">${note}</p>
-      <div class="btnrow" style="margin-bottom:24px"><div class="primary${state === 'starting' ? ' off' : ''}" data-wifi-on>${label}</div></div></div>`;
+      <div class="rowi compact" data-wifi-same style="margin-top:auto"><span class="grow">Same password every time<span class="sub">What joined once reconnects by itself</span></span><span class="toggle${wifiSame ? ' on' : ''}"></span></div>
+      <div class="btnrow" style="margin-top:12px;margin-bottom:24px"><div class="primary${state === 'starting' ? ' off' : ''}" data-wifi-on>${label}</div></div></div>`;
 }
 {
   const live = el('<div style="position:absolute;inset:0"></div>');
@@ -2132,6 +2135,8 @@ function wifiScreen(state, phones, percent) {
     const onBtn = live.querySelector('[data-wifi-on]'), offBtn = live.querySelector('[data-wifi-off]');
     if (onBtn && state !== 'starting') onBtn.onclick = () => { show('starting'); setTimeout(() => show('on', 0), 700); setTimeout(() => { if (live.querySelector('[data-wifi-off]')) show('on', 1); }, 3200); };
     if (offBtn) offBtn.onclick = () => show('off');
+    const same = live.querySelector('[data-wifi-same]');
+    if (same) same.onclick = () => { wifiSame = !wifiSame; show(state, phones); };
   };
   show('off');
   figure('wifi-row', 'Wi-Fi: off', [
@@ -2144,6 +2149,19 @@ figure('wifi-row', 'Wi-Fi: on', [
   '<b>2 &middot; Open</b>: the page&rsquo;s address. Phones warn that the network has no internet: that is expected, stay connected.',
   'The chip counts the phones connected. The screen does not dim or sleep while Wi-Fi is on. Back, or any other way out of this screen, turns it off, and so do 10 minutes without a request from a phone.',
 ], wifiScreen('on', 1));
+{
+  wifiSame = true;
+  const off = wifiScreen('off');
+  const on = wifiScreen('on', 1);
+  wifiSame = false;
+  figure('wifi-row', 'Wi-Fi: same password every time', [
+    '<b>Same password every time</b> (off by default): the pad keeps one password, drawn at random the first time, instead of a new one at each start. A phone or computer that joined once remembers the network and joins again by itself whenever this screen turns Wi-Fi on, without scanning anything.',
+    'Turning it off forgets that password: the next start draws a new one, and so does turning it on again, which is the way to change it. The network still runs only while this screen is open.',
+  ], off);
+  figure('wifi-row', 'Wi-Fi: on, with the same password', [
+    'The caption under the network reads <b>Password &middot; fixed</b>, so the people at the table know the code they see stays valid.',
+  ], on);
+}
 figure('wifi-row', 'Wi-Fi: turned off by the timeout', [
   'After 10 minutes without a request from a phone the network goes down and the screen says so. If it cannot start (for instance, not enough memory), it reads "Wi-Fi could not start." in red, with <b>Try again</b>; the pad keeps playing either way.',
 ], wifiScreen('timeout'));
@@ -2398,6 +2416,8 @@ const ES = new Map(Object.entries({
   'Turn on Wi-Fi': 'Encender el Wi-Fi', 'Turning on…': 'Encendiendo…', 'Try again': 'Reintentar', 'Turn off': 'Apagar',
   'Wi-Fi could not start.': 'No se ha podido encender el Wi-Fi.', 'Turned off after 10 minutes without use.': 'Se ha apagado tras 10 minutos sin uso.',
   'Password': 'Contraseña', 'No phones yet': 'Ningún móvil aún', '1 phone': '1 móvil',
+  'Password · fixed': 'Contraseña · fija', 'Same password every time': 'Misma contraseña siempre',
+  'What joined once reconnects by itself': 'Lo que se conectó una vez se reconecta solo',
   'Updating to 0.3.1': 'Actualizando a la 0.3.1', 'Restarting into 0.3.1': 'Reiniciando con la 0.3.1',
   'A phone is sending the new firmware.': 'Un móvil está enviando el firmware nuevo.', 'Done. Lifepad restarts in a moment.': 'Listo. Lifepad se reinicia enseguida.',
   'Keep Lifepad plugged in. It restarts by itself when the update is done; the game in progress is kept.': 'No desconectes Lifepad. Se reinicia solo al terminar y la partida en curso se conserva.',

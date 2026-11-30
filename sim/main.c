@@ -258,6 +258,24 @@ static void wifi_stop(void)
     s_wifi_state = LP_WIFI_OFF;
 }
 
+/* Same password every time, kept until the simulator closes; LIFEPAD_WIFI_SAME=1 starts with it on. */
+static int s_wifi_same = -1;
+
+static bool wifi_same_on(void)
+{
+    if (s_wifi_same < 0) {
+        const char *value = SDL_getenv("LIFEPAD_WIFI_SAME");
+        s_wifi_same = value != NULL && strcmp(value, "1") == 0;
+    }
+    return s_wifi_same == 1;
+}
+
+static bool wifi_same(bool on)
+{
+    s_wifi_same = on;
+    return true;
+}
+
 static bool read_wifi(lp_wifi_status_t *status)
 {
     const uint32_t now = SDL_GetTicks();
@@ -267,6 +285,7 @@ static bool read_wifi(lp_wifi_status_t *status)
     }
     memset(status, 0, sizeof *status);
     status->state = s_wifi_state;
+    status->same = wifi_same_on();
     if (s_wifi_state == LP_WIFI_ON) {
         static const uint8_t mac[6] = {0x02, 0x00, 0x00, 0x00, 0x7f, 0x3a};
         static const uint8_t random[LP_WIFI_PASSWORD_LEN] = {9, 17, 10, 23, 12, 30, 13, 0, 24, 20};
@@ -313,6 +332,7 @@ int main(void)
         .wifi_start = wifi_start,
         .wifi_stop = wifi_stop,
         .read_wifi = read_wifi,
+        .wifi_same = wifi_same,
         .build_date = __DATE__,
     };
     if (card_present()) {

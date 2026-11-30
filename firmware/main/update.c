@@ -14,6 +14,7 @@
 #include "lvgl.h"
 #include "sdcard.h"
 #include "storage.h"
+#include "wifi.h"
 
 static const char *TAG = "update";
 
@@ -77,7 +78,7 @@ static void set_percent(uint8_t percent)
 
 static void wait_for_saves(void)
 {
-    for (int waited = 0; waited < UPDATE_FLUSH_MS && !(lp_storage_idle() && lp_sdcard_idle());
+    for (int waited = 0; waited < UPDATE_FLUSH_MS && !(lp_storage_idle() && lp_sdcard_idle() && lp_wifi_idle());
          waited += UPDATE_FLUSH_STEP_MS) {
         vTaskDelay(pdMS_TO_TICKS(UPDATE_FLUSH_STEP_MS));
     }

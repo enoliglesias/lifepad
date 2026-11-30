@@ -392,6 +392,9 @@
     X(LP_TEXT_WIFI_JOIN, "· Join", "· Conéctate")                                                                    \
     X(LP_TEXT_WIFI_OPEN, "· Open", "· Abre")                                                                         \
     X(LP_TEXT_WIFI_PASSWORD, "Password", "Contraseña")                                                               \
+    X(LP_TEXT_WIFI_PASSWORD_SAME, "Password · fixed", "Contraseña · fija")                                           \
+    X(LP_TEXT_WIFI_SAME, "Same password every time", "Misma contraseña siempre")                                     \
+    X(LP_TEXT_WIFI_SAME_SUB, "What joined once reconnects by itself", "Lo que se conectó una vez se reconecta solo") \
     X(LP_TEXT_WIFI_OFF_NOTE,                                                                                         \
       "Turns off when you leave or after 10 min idle.", \
       "Se apaga al salir o tras 10 min sin uso.") \
