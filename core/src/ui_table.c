@@ -6,8 +6,14 @@
 #define TABLE_SIZES (LP_MAX_PLAYERS - 1) /* 2, 3 and 4 players */
 #define PANEL_RADIUS 18
 #define DELTA_SHOW_MS 1500
-/* 6 px under the 36 px name pill, which sits 10 px from the panel's top. */
-#define DELTA_TOP 52
+/* Delta pills sit toward the top outer corners, away from the hand: their tops, and how far in from the side
+ * edge their centers are. In wide halves the name takes the top-left corner, so the loss pill goes under it. */
+#define DELTA_TOP 28
+#define DELTA_TOP_WIDE 24
+#define DELTA_TOP_UNDER_NAME 52
+#define DELTA_TOP_COLUMN_LOSS 308
+#define DELTA_INSET 40
+#define DELTA_INSET_WIDE 62
 #define REPEAT_MS 400
 #define HUB_SIZE 72
 #define HUB_SIZE_TIMED 84
@@ -270,16 +276,24 @@ static void refresh_out(uint8_t seat)
 
 /* ---------- Life changes ---------- */
 
-/* The pill sits in the half matching the burst's net sign, as high as that half allows, since the hand tapping the
- * half comes from the player's edge: under the name pill, or, for losses in columns, between the total and the
- * minus glyph (the top of the minus half that the total leaves free). */
+/* The pill sits in the half matching the burst's net sign, as far up and out as that half allows, since the hand
+ * tapping the half comes from the player's edge. It may briefly cover a long name or the corner crown. In columns
+ * the gain pill takes the corner away from the hub and the loss pill stays between the total and the minus glyph,
+ * the top of the minus half that the total leaves free. */
 static void place_delta(panel_t *p, bool gain)
 {
+    const bool wide = p->kind == KIND_WIDE;
+    const int32_t outward = p->w / 2 - (wide ? DELTA_INSET_WIDE : DELTA_INSET);
     if (p->kind == KIND_TALL) {
-        lv_obj_align(p->delta, LV_ALIGN_TOP_MID, 0, gain ? DELTA_TOP : 308);
-    } else {
-        lv_obj_align(p->delta, LV_ALIGN_TOP_MID, gain ? p->w / 4 : -p->w / 4, DELTA_TOP);
+        const int32_t x = !gain ? 0 : (p->corner_left ? -outward : outward);
+        lv_obj_align(p->delta, LV_ALIGN_TOP_MID, x, gain ? DELTA_TOP : DELTA_TOP_COLUMN_LOSS);
+        return;
     }
+    int32_t top = DELTA_TOP;
+    if (wide) {
+        top = gain ? DELTA_TOP_WIDE : DELTA_TOP_UNDER_NAME;
+    }
+    lv_obj_align(p->delta, LV_ALIGN_TOP_MID, gain ? outward : -outward, top);
 }
 
 static void show_life(uint8_t seat)
@@ -298,7 +312,7 @@ static void show_life(uint8_t seat)
     /* U+2212 MINUS SIGN reads better than a hyphen next to a number. */
     lv_label_set_text_fmt(p->delta_label, gain ? "+%d" : "\xE2\x88\x92%d", gain ? s_tally[seat] : -s_tally[seat]);
     place_delta(p, gain);
-    /* In front of a chips row that wrapped up into the pill's place. */
+    /* Above the name pill and the corner crown, which it may briefly cover. */
     lv_obj_move_foreground(p->delta);
     lv_obj_remove_flag(p->delta, LV_OBJ_FLAG_HIDDEN);
 }

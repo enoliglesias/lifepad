@@ -79,20 +79,23 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 .quad .sym { top: 96px; font-size: 36px; } .quad .sym.s-minus { left: 16px; } .quad .sym.s-plus { right: 16px; }
 /* The pill sits in the half matching the burst's net sign (losses on the minus half, gains on the plus half), at
-   the top, under the name: the hand tapping the half comes from the player's edge and would cover it lower down. */
-.quad .delta { top: 54px; transform: translateX(-50%); } .quad .delta.down { left: 25%; } .quad .delta.up { left: 75%; }
+   toward the top outer corner (in columns the loss pill stays centered under the total): the hand tapping the half
+   comes from the player's edge and would cover it lower. */
+.quad .delta { top: 30px; transform: translateX(-50%); } .quad .delta.down { left: 40px; } .quad .delta.up { left: calc(100% - 40px); }
 /* Centered names in wide panels would sit under the hub, so they go to the outer corner. */
 .wide .name { left: 16px; transform: none; }
 .wide .life { top: 62px; font-size: 120px; }
 
 .wide .sym { top: 96px; font-size: 48px; } .wide .sym.s-minus { left: 34px; } .wide .sym.s-plus { right: 34px; }
-.wide .delta { top: 54px; transform: translateX(-50%); } .wide .delta.down { left: 25%; } .wide .delta.up { left: 75%; }
+/* The name takes the top-left corner, so the loss pill goes under it. */
+.wide .delta { transform: translateX(-50%); } .wide .delta.down { top: 52px; left: 62px; } .wide .delta.up { top: 26px; left: calc(100% - 62px); }
 .tall .half { width: auto; left: 0; right: 0; height: 50%; }
 .tall .half.plus { top: 0; bottom: auto; } .tall .half.minus { top: auto; bottom: 0; }
 .tall .life { top: 188px; font-size: 104px; }
 
 .tall .sym { left: 0; right: 0; text-align: center; font-size: 48px; } .tall .sym.s-plus { top: 92px; } .tall .sym.s-minus { top: 342px; }
-.tall .delta { left: 50%; transform: translateX(-50%); } .tall .delta.up { top: 54px; } .tall .delta.down { top: 308px; }
+/* Columns: the gain pill takes the corner away from the hub (.cl: the panel's left). */
+.tall .delta { left: 50%; transform: translateX(-50%); } .tall .delta.up { top: 30px; left: calc(100% - 40px); } .tall .delta.up.cl { left: 40px; } .tall .delta.down { top: 308px; }
 
 .hub { position: absolute; left: 204px; top: 204px; width: 72px; height: 72px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); display: grid; place-items: center; text-align: center; z-index: 5; cursor: pointer; }
 .hub:active { background: var(--surface-2); }
@@ -408,7 +411,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Lose or gain 1 life</td><td>Tap the <b>darker left half</b> (&minus;) or the <b>brighter right half</b> (+) of your panel. In the 2-player "same side" columns, the darker lower half is &minus; and the upper half +.</td></tr>
     <tr><td>Lose or gain 5</td><td>Hold the half. After 0.5 s it changes by the hold step, and again every 0.4 s while held. The step is 5 by default; Settings &rarr; <b>Table</b> sets it to 1, 5 or 10.</td></tr>
     <tr><td>Play at the same time</td><td>Every player can tap or hold their own panel at once: the screen reads up to five fingers.</td></tr>
-    <tr><td>Check what changed</td><td>A pill adds up a burst of taps: <b style="color:var(--gain);background:#000;padding:0 6px;border-radius:8px">+N</b> in green for gains, <b style="color:var(--loss);background:#000;padding:0 6px;border-radius:8px">&minus;N</b> in red for losses. It shows on the plus half for a net gain and on the minus half for a net loss, and disappears 1.5 s after the last tap.</td></tr>
+    <tr><td>Check what changed</td><td>A pill adds up a burst of taps: <b style="color:var(--gain);background:#000;padding:0 6px;border-radius:8px">+N</b> in green for gains, <b style="color:var(--loss);background:#000;padding:0 6px;border-radius:8px">&minus;N</b> in red for losses. It shows on the plus half for a net gain and on the minus half for a net loss, toward the top outer corner (in columns, a loss stays centered under the total), and disappears 1.5 s after the last tap.</td></tr>
     <tr><td>End your turn</td><td>The active player's name pill is gold, with a <b>&#9656;</b> after the name. Tap it: the turn passes clockwise (to the left, as in Magic) and the gold outline moves to the next player.</td></tr>
     <tr><td>Take back a mistaken End turn</td><td>Within 3 s, tap the previous player's pill (it shows <b>&#8630;</b> with a gold outline): the turn is theirs again, with its clock. Later, Game menu &rarr; <b>History</b> &rarr; <b>Undo</b> does the same once the changes after it are undone.</td></tr>
     <tr><td>Take an extra turn</td><td>When Time Warp or the like resolves in your turn, hold your gold pill &rarr; <b>Extra turn</b>. A &#8635; in the pill shows it is queued; your next End turn keeps the turn with you instead of passing it on. Several queue up. History &rarr; Undo removes one.</td></tr>
@@ -716,7 +719,7 @@ function makeTable(o) {
         <div class="name${active ? ' active' : ''}${takeBack(p) ? ' takeback' : ''}" ${active ? 'data-end' : takeBack(p) ? 'data-takeback' : monarch && style === 'pill' ? 'data-crowntap' : ''} data-namehold="${p}">${takeBack(p) ? '<span class="bk">&#8630;</span>' : ''}${monarch && style === 'pill' ? `<span class="pillcrown">${CROWN(21, 14)}</span>` : ''}${name(p)}${extraBadge(p)}${active ? ' &#9656;' : ''}</div>
         ${monarch && style === 'corner' ? `<div class="cornercrown ${cornerSide}" data-crowntap>${CROWN(36, 24)}</div>` : ''}
         <div class="life" data-life="${p}"><span class="num">${st.life[p]}</span></div>
-        <div class="delta" data-delta="${p}"></div>
+        <div class="delta" data-delta="${p}" data-corner="${cornerSide}"></div>
         ${st.remind === p ? `<div class="remind" data-remind>${CROWN(21, 14)}Draw a card</div>` : ''}
         ${st.due[p].length ? reminderCard(p) : ''}
         <div class="chips">${st.match ? `<span class="chip matchchip" data-match="${p}">${circles(st.match[p])}</span>` : ''}${o.tax && o.commander ? `<span class="chip taxchip" data-tax="${p}"><small>TAX</small>${st.tax[p]}</span>` : ''}${st.poisonOn ? `<span class="chip" data-counters="${p}">${ICON.poison}${st.poison[p]}</span>` : ''}${crownBreak ? '<span class="brk"></span>' : ''}${monarch && style === 'chip' ? `<span class="chip crownchip" data-crowntap>${CROWN(24, 16)}</span>` : ''}${cmdChip(p)}</div>
@@ -1036,7 +1039,7 @@ function makeTable(o) {
   function showLife(p) {
     root.querySelector(`[data-life="${p}"] .num`).textContent = st.life[p];
     const d = root.querySelector(`[data-delta="${p}"]`), v = st.pending[p];
-    d.className = `delta show ${v >= 0 ? 'up' : 'down'}`;
+    d.className = `delta show ${v >= 0 ? 'up' : 'down'}${d.dataset.corner === 'l' ? ' cl' : ''}`;
     d.textContent = v >= 0 ? `+${v}` : `−${-v}`;
     clearTimeout(st.timers[p]);
     st.timers[p] = setTimeout(() => { st.pending[p] = 0; d.className = 'delta'; }, 1500);
