@@ -23,7 +23,7 @@ A life counter for Magic: The Gathering (Commander, Standard, ...) that lies in 
 - Dice (d4 to d20, up to five at once) and a coin.
 - Player colors, hold step, brightness, dim and sleep settings; English and Spanish, switched instantly.
 - With a microSD card: a CSV archive of every finished game, and a text copy of the settings and saved names that survives firmware updates (Settings → microSD card → Restore).
-- A companion page for your phone over the pad's own Wi-Fi (Settings → Wi-Fi, two QR codes): edit the saved names and every setting on the phone's keyboard, read the records, download the game archive and see the system's status and log. The network is up only while that screen is open, with a new password each time, and nothing goes to the internet.
+- A companion page for your phone over the pad's own Wi-Fi (Settings → Wi-Fi, two QR codes): edit the saved names and every setting on the phone's keyboard, read the records, download the game archive, see the system's status and log, and install a new firmware. The network is up only while that screen is open, with a new password each time, and nothing goes to the internet.
 - Optional sound on the board's buzzer: Off (the default), Alerts (reminders, players out, a fanfare for the winner) or All (also End turn, First player, holds, dice and coin).
 - The game and the settings are saved a few seconds after each change, so a game survives a power loss, and the records apart from them.
 
@@ -46,6 +46,8 @@ Install the firmware in one of three ways:
 3. **From source**, with ESP-IDF v5.5.6: see [firmware/README.md](firmware/README.md).
 
 If the board is not found, hold BOOT, press RESET, release BOOT and try again.
+
+**Updating without a cable.** Download `lifepad-esp32s3.bin` to your phone or computer, then turn on Settings → Wi-Fi on the pad, join its network, open its page and go to System → Choose a firmware file → Install. The pad checks the file, installs it, restarts by itself and keeps your games; if the new version does not start, it goes back to the previous one. A board running the v0.2.0 release or an older one needs one more install over USB first (any of the ways above), which brings the flash layout this needs.
 
 ## Build and run the simulator
 

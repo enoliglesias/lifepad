@@ -239,8 +239,8 @@
           <li lang="es">Sonido opcional con el zumbador de la placa: solo los avisos (recordatorios, eliminados y ganador) o también los turnos, las pulsaciones largas y las tiradas.</li>
           <li lang="en">With a microSD card, every finished game is added to a CSV file that opens in any spreadsheet, and the settings and names are backed up.</li>
           <li lang="es">Con una tarjeta microSD, cada partida que termina se añade a un CSV que se abre con cualquier hoja de cálculo, y se guarda una copia de los ajustes y los nombres.</li>
-          <li lang="en">A page for your phone over the pad's own Wi-Fi: names and settings on the phone's keyboard, the records, the game archive and the system's status.</li>
-          <li lang="es">Una página para el móvil por el Wi-Fi del propio pad: nombres y ajustes con el teclado del móvil, los récords, el archivo de partidas y el estado del sistema.</li>
+          <li lang="en">A page for your phone over the pad's own Wi-Fi: names and settings on the phone's keyboard, the records, the game archive, the system's status and firmware updates without a cable.</li>
+          <li lang="es">Una página para el móvil por el Wi-Fi del propio pad: nombres y ajustes con el teclado del móvil, los récords, el archivo de partidas, el estado del sistema y las actualizaciones sin cable.</li>
           <li lang="en">English and Spanish, switched instantly in Settings.</li>
           <li lang="es">En español y en inglés, y se cambia al momento en Ajustes.</li>
         </ul>
@@ -605,6 +605,9 @@ idf.py -p PORT flash monitor</code></pre>
       <details><summary><span lang="en">Will an update erase my games and records?</span><span lang="es">¿Una actualización me borra las partidas y los récords?</span></summary><div>
         <p lang="en">No, unless you choose to erase the board when installing. Saves live in their own area of the flash. If an update ever changes their format, a microSD card's copy brings back the settings and names.</p>
         <p lang="es">No, salvo que borres la placa al instalar: lo guardado está en una zona aparte de la memoria. Y si alguna actualización cambiara su formato, la copia de la microSD te devuelve los ajustes y los nombres.</p></div></details>
+      <details><summary><span lang="en">Can I update it without a cable?</span><span lang="es">¿Puedo actualizarlo sin cable?</span></summary><div>
+        <p lang="en">Yes. Download <code>lifepad-esp32s3.bin</code> from the latest release first (the pad's network has no internet). Then turn on Settings → Wi-Fi, join the network, open the page and go to System → Choose a firmware file → Install. The pad checks the file, installs it in about half a minute and restarts with your games; if the new version does not start, it goes back to the previous one by itself. A board running the v0.2.0 release or an older one needs one last install over USB first.</p>
+        <p lang="es">Sí. Primero descarga <code>lifepad-esp32s3.bin</code> de la última versión (la red del pad no tiene internet). Luego enciende Ajustes → Wi-Fi, conéctate a la red, abre la página y ve a Sistema → Elegir un archivo de firmware → Instalar. El pad comprueba el archivo, lo instala en medio minuto y se reinicia con tus partidas; si la versión nueva no arranca, el pad vuelve solo a la anterior. Si tu placa tiene la versión 0.2.0 publicada o una anterior, antes hace falta una última instalación por USB.</p></div></details>
       <details><summary><span lang="en">Can I try it without the board?</span><span lang="es">¿Puedo probarlo sin la placa?</span></summary><div>
         <p lang="en">Yes: the live demo above, the full design guide, or the simulator, which runs the real code on your computer.</p>
         <p lang="es">Sí: con la demo de aquí arriba, con la guía de diseño o con el simulador, que ejecuta el mismo código en tu ordenador.</p></div></details>
