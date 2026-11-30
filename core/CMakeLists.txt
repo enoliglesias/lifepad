@@ -9,11 +9,11 @@ function(lifepad_warnings target)
 endfunction()
 
 # Pure game logic: no LVGL, so it is unit-testable on the host.
-add_library(lifepad_core STATIC src/game.c src/format.c src/settings.c src/dice.c src/stats.c src/history.c src/match.c src/save.c src/battery.c src/records.c src/text.c src/sound.c src/archive.c src/backup.c src/wifi.c src/export.c)
+add_library(lifepad_core STATIC src/game.c src/format.c src/settings.c src/dice.c src/stats.c src/history.c src/match.c src/save.c src/battery.c src/records.c src/text.c src/sound.c src/archive.c src/backup.c src/wifi.c src/update.c src/export.c)
 target_include_directories(lifepad_core PUBLIC include)
 lifepad_warnings(lifepad_core)
 
-foreach(module game format settings dice stats history match save battery records text sound archive backup wifi export)
+foreach(module game format settings dice stats history match save battery records text sound archive backup wifi update export)
     add_executable(test_${module} tests/test_${module}.c)
     target_link_libraries(test_${module} PRIVATE lifepad_core)
     lifepad_warnings(test_${module})
