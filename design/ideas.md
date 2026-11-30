@@ -93,8 +93,9 @@ LVGL ships a QR code widget. Encode the game summary (names, winner, turns, time
 
 ## Tier 4: bigger bets
 
-### 24. Wi-Fi: companion page, updates and export (L)
+### 24. Wi-Fi: companion page, updates and export (L) — partly done
 The ESP32-S3 has 2.4 GHz Wi-Fi (and Bluetooth LE, see 30).
+- Built: **the companion page** (Settings → Wi-Fi, see `knowledge/architecture/companion.md`): the pad's own network with a new password each time and two QR codes; on the phone, the saved names and every setting, the records, the game archive and settings copy from the card, and a status page with the system's state and log. Still to do: firmware updates over Wi-Fi, the real time over SNTP and the streaming overlay.
 - **Companion page, no router needed** (the most useful): the device starts its own access point and shows a QR code (LVGL's QR widget) holding the network, a random password and the page's address. Scan it and the phone opens a small web page served by the device: type the saved names on the phone keyboard instead of the 8-letter one, change settings, see the playgroup records (19) and download the game archive as CSV (29).
 - **Firmware update** by uploading the `.bin` on that page: no cable, card or server (an update from a microSD card, 29, needs no Wi-Fi either).
 - **Real time over SNTP** when joined to a home network, to date archived games; the board's RTC (with its own cell) keeps it otherwise.

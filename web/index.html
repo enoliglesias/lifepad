@@ -239,6 +239,8 @@
           <li lang="es">Sonido opcional con el zumbador de la placa: solo los avisos (recordatorios, eliminados y ganador) o también los turnos, las pulsaciones largas y las tiradas.</li>
           <li lang="en">With a microSD card, every finished game is added to a CSV file that opens in any spreadsheet, and the settings and names are backed up.</li>
           <li lang="es">Con una tarjeta microSD, cada partida que termina se añade a un CSV que se abre con cualquier hoja de cálculo, y se guarda una copia de los ajustes y los nombres.</li>
+          <li lang="en">A page for your phone over the pad's own Wi-Fi: names and settings on the phone's keyboard, the records, the game archive and the system's status.</li>
+          <li lang="es">Una página para el móvil por el Wi-Fi del propio pad: nombres y ajustes con el teclado del móvil, los récords, el archivo de partidas y el estado del sistema.</li>
           <li lang="en">English and Spanish, switched instantly in Settings.</li>
           <li lang="es">En español y en inglés, y se cambia al momento en Ajustes.</li>
         </ul>
@@ -414,6 +416,9 @@
           <details><summary><span lang="en">Keep every game on a card</span><span lang="es">Guardar las partidas en una tarjeta</span></summary><div>
             <p lang="en">Put a microSD card (FAT16 or FAT32) in the slot before switching on. Every finished game adds a line to <code>lifepad/GAMES.CSV</code>, and the settings and saved names are copied to <code>lifepad/SETTINGS.TXT</code>. If an update resets them, the board offers to restore them when it starts. Lifepad never formats your card.</p>
             <p lang="es">Mete una microSD en FAT16 o FAT32 antes de encenderlo. Cada partida terminada se añade como una línea a <code>lifepad/GAMES.CSV</code>, y los ajustes y los nombres guardados se copian en <code>lifepad/SETTINGS.TXT</code>. Si una actualización los borra, al arrancar te ofrece recuperarlos. Lifepad nunca formatea la tarjeta.</p></div></details>
+          <details><summary><span lang="en">Use your phone</span><span lang="es">Usar el móvil</span></summary><div>
+            <p lang="en"><b>Settings → Wi-Fi → Turn on Wi-Fi</b>. Scan the first QR code to join the pad's network and the second to open its page: names, settings, records, the game archive and the system's status. Phones warn that the network has no internet; stay connected. Leaving the screen, or 10 minutes without use, turns it off.</p>
+            <p lang="es"><b>Ajustes → Wi-Fi → Encender el Wi-Fi</b>. Escanea el primer QR para conectarte a la red del pad y el segundo para abrir su página: nombres, ajustes, récords, archivo de partidas y estado del sistema. El móvil avisará de que la red no tiene internet; quédate conectado. Se apaga al salir de la pantalla o tras 10 minutos sin uso.</p></div></details>
           <details><summary><span lang="en">Turn on sound</span><span lang="es">Activar el sonido</span></summary><div>
             <p lang="en">Off by default; pick <b>Alerts</b> or <b>All</b> in <b>Settings → Table → Sound</b>. Life taps and menus stay silent, and nothing sounds while the screen sleeps.</p>
             <p lang="es">Viene apagado. En <b>Ajustes → Mesa → Sonido</b> elige <b>Avisos</b> o <b>Todo</b>. Los toques de vida y los menús no suenan, y con la pantalla apagada no suena nada.</p></div></details>
@@ -595,8 +600,8 @@ idf.py -p PORT flash monitor</code></pre>
         <p lang="en">No. It is unofficial fan content, made by a player for a playgroup, and shares no artwork or symbols that would make it look official.</p>
         <p lang="es">No. Es un proyecto no oficial, hecho por un jugador para su grupo, y no usa ilustraciones ni símbolos que puedan hacerlo pasar por oficial.</p></div></details>
       <details><summary><span lang="en">Does it need Wi-Fi, an app or an account?</span><span lang="es">¿Necesita Wi-Fi, una app o una cuenta?</span></summary><div>
-        <p lang="en">No. Everything runs on the board. It never connects to anything.</p>
-        <p lang="es">No. Todo funciona en la propia placa, que no se conecta a nada.</p></div></details>
+        <p lang="en">No. Everything runs on the board. Wi-Fi is optional: Settings → Wi-Fi opens a network of the pad's own for the companion page on your phone, only while that screen is open, and nothing goes to the internet.</p>
+        <p lang="es">No. Todo funciona en la propia placa. El Wi-Fi es opcional: en Ajustes → Wi-Fi el pad crea su propia red para usar la página del móvil, solo mientras esa pantalla está abierta, y nada sale a internet.</p></div></details>
       <details><summary><span lang="en">Will an update erase my games and records?</span><span lang="es">¿Una actualización me borra las partidas y los récords?</span></summary><div>
         <p lang="en">No, unless you choose to erase the board when installing. Saves live in their own area of the flash. If an update ever changes their format, a microSD card's copy brings back the settings and names.</p>
         <p lang="es">No, salvo que borres la placa al instalar: lo guardado está en una zona aparte de la memoria. Y si alguna actualización cambiara su formato, la copia de la microSD te devuelve los ajustes y los nombres.</p></div></details>
