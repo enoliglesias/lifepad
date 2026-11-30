@@ -16,6 +16,7 @@
 #include "esp_lvgl_port.h"
 #include "lifepad/backup.h"
 #include "lifepad/export.h"
+#include "lifepad/shots.h"
 #include "lifepad/ui.h"
 #include "logring.h"
 #include "sdcard.h"
@@ -35,8 +36,6 @@ static const char *TAG = "web";
 #define WEB_RECV_TIMEOUTS 2
 #define WEB_SOCKETS 4
 #define WEB_URI_HANDLERS 14
-/* The screenshots listed, newest first; the card may hold up to 9999. */
-#define WEB_SHOTS_MAX 100
 #define WEB_SHOT_PREFIX "/files/shots/"
 _Static_assert(WEB_BUF_SIZE >= LP_STATUS_JSON_MAX && WEB_BUF_SIZE >= LP_BACKUP_TEXT_MAX, "the buffer holds any answer");
 _Static_assert(WEB_BUF_SIZE >= WEB_CHUNK && WEB_CHUNK >= LP_UPDATE_HEADER_SIZE, "an upload's first piece holds the header");
@@ -291,52 +290,17 @@ static esp_err_t on_settings_file(httpd_req_t *req)
     return send_path(req, lp_sdcard_path(LP_SDCARD_SETTINGS), "text/plain; charset=utf-8", "SETTINGS.TXT");
 }
 
-/* The number of a screenshot's name, "SHOTnnnn.BMP" as the card task writes it, or -1 for any other name. */
-static int shot_number(const char *name)
-{
-    if (strlen(name) != 12 || strncmp(name, "SHOT", 4) != 0 || strcmp(name + 8, ".BMP") != 0) {
-        return -1;
-    }
-    int number = 0;
-    for (int i = 4; i < 8; i++) {
-        if (name[i] < '0' || name[i] > '9') {
-            return -1;
-        }
-        number = number * 10 + (name[i] - '0');
-    }
-    return number;
-}
-
-/* Keeps the WEB_SHOTS_MAX highest numbers, highest first. */
-static size_t keep_shot(int *numbers, size_t count, int number)
-{
-    size_t at = count;
-    while (at > 0 && numbers[at - 1] < number) {
-        at--;
-    }
-    if (at >= WEB_SHOTS_MAX) {
-        return count;
-    }
-    const size_t kept = count < WEB_SHOTS_MAX ? count + 1 : WEB_SHOTS_MAX;
-    memmove(numbers + at + 1, numbers + at, (kept - 1 - at) * sizeof numbers[0]);
-    numbers[at] = number;
-    return kept;
-}
-
 /* Every screenshot has the same size: no stat, which on FAT searches the folder again for each one. */
 static esp_err_t on_shots(httpd_req_t *req)
 {
-    static EXT_RAM_BSS_ATTR int numbers[WEB_SHOTS_MAX];
+    static EXT_RAM_BSS_ATTR int numbers[LP_SHOTS_MAX];
     size_t count = 0;
     const char *dir_path = lp_sdcard_path(LP_SDCARD_SHOTS);
     DIR *dir = dir_path != NULL ? opendir(dir_path) : NULL;
     if (dir != NULL) {
         const struct dirent *entry;
         while ((entry = readdir(dir)) != NULL) {
-            const int number = shot_number(entry->d_name);
-            if (number >= 0) {
-                count = keep_shot(numbers, count, number);
-            }
+            count = lp_shots_keep(numbers, count, LP_SHOTS_MAX, lp_shot_number(entry->d_name));
         }
         closedir(dir);
     }
@@ -366,7 +330,7 @@ static esp_err_t on_shot_file(httpd_req_t *req)
     }
     memcpy(name, start, len);
     name[len] = '\0';
-    if (shot_number(name) < 0) {
+    if (lp_shot_number(name) < 0) {
         return send_error(req, "404 Not Found");
     }
     /* The folder's path is short ("/sdcard/lifepad/SHOTS"); a longer one would only give a 404. */
