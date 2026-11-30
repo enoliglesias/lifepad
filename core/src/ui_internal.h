@@ -17,7 +17,7 @@
 #include "lp_assets.h"
 #include "lvgl.h"
 
-#define UI_VERSION "0.1.0"
+#define UI_VERSION "0.2.0"
 /* The table screens built at startup: one per player count (2-4) and layout. */
 #define LPUI_TABLE_COUNT ((LP_MAX_PLAYERS - 1) * LP_LAYOUT_COUNT)
 

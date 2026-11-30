@@ -1505,7 +1505,7 @@ const pages = [
       <div class="rowpair tri">
         <div class="rowi"><span class="grow">microSD<span class="sub">Up to date</span></span></div>
         <div class="rowi"><span class="grow">Wi-Fi<span class="sub">Turned off</span></span></div>
-        <div class="rowi"><span class="grow">About<span class="sub">v0.1.0</span></span></div>
+        <div class="rowi"><span class="grow">About<span class="sub">v0.2.0</span></span></div>
       </div>
     </div>${hints(5)}</div>`,
 ];
@@ -2247,7 +2247,7 @@ const wordmark = () => '<div class="wordmark">Lifepad</div>';
 figure('logo-row', 'Boot screen', [
   'The logo at 150 px, the name and the version, on <code>bg</code>, while the other screens are built and for at least 2.5 s, so it does not flash; then the main menu. It takes no touches.',
   'The name is text in the wordmark font, which holds only its letters.',
-], `<div class="boot">${logo(150)}${wordmark()}</div><div class="boot-ver">LIFE COUNTER &middot; v0.1.0</div>`);
+], `<div class="boot">${logo(150)}${wordmark()}</div><div class="boot-ver">LIFE COUNTER &middot; v0.2.0</div>`);
 {
   const page = el(pages[0]());
   page.insertAdjacentHTML('beforeend', batt(82, false, 'batt-menu'));
@@ -2258,7 +2258,7 @@ figure('logo-row', 'Boot screen', [
 }
 figure('logo-row', 'About', [
   'The logo at 64 px left of the name and version, which move right beside it; the text below keeps its place.',
-], sub('About', `<div class="about-head">${logo(64)}<div><b>Lifepad</b><span>Version 0.1.0</span></div></div>
+], sub('About', `<div class="about-head">${logo(64)}<div><b>Lifepad</b><span>Version 0.2.0</span></div></div>
   <p class="about-p">A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.</p>
   <p class="about-p">Made by Enol Iglesias. MIT License.</p>
   <p class="about-p">Built with LVGL (MIT), the Montserrat font and the Mana font&rsquo;s symbols by Andrew Gioia (both SIL Open Font License 1.1).</p>
@@ -2346,7 +2346,7 @@ const ES = new Map(Object.entries({
   'Brightness 70 %, sleep after 15 min': 'Brillo 70 %, apagar a los 15 min', 'About': 'Acerca de',
   'microSD card': 'Tarjeta microSD', 'Backup up to date': 'Copia al día', 'Version, credits': 'Versión, créditos',
   'Card': 'Tarjeta', 'Ready': 'Lista', 'Not found': 'No encontrada', 'Settings copy': 'Copia de ajustes',
-  'Up to date': 'Al día', 'Turned off': 'Apagado', 'v0.1.0': 'v0.1.0', 'microSD': 'microSD', 'Wi-Fi': 'Wi-Fi',
+  'Up to date': 'Al día', 'Turned off': 'Apagado', 'v0.2.0': 'v0.2.0', 'microSD': 'microSD', 'Wi-Fi': 'Wi-Fi',
   'Use your phone to edit names and settings, read the records, download the game archive and check the system.': 'Desde el móvil puedes editar los nombres y los ajustes, ver los récords, descargar el archivo de partidas y consultar el estado del sistema.',
   'Lifepad makes its own network: nothing goes to the internet. It stays on only while this screen is open.': 'Lifepad crea su propia red: nada sale a internet. Solo está encendida mientras esta pantalla esté abierta.',
   'Turn on Wi-Fi': 'Encender el Wi-Fi', 'Turning on…': 'Encendiendo…', 'Try again': 'Reintentar', 'Turn off': 'Apagar',
@@ -2369,7 +2369,7 @@ const ES = new Map(Object.entries({
   'Beaten most by': 'Le gana más', 'Streak': 'Racha', 'Group': 'Grupo', 'Games': 'Partidas', 'Average': 'Media',
   'Longest': 'Más larga', 'First player won': 'Gana quien empieza', 'Won by': 'Ganada por',
   'Delete last game': 'Borrar última partida', 'Reset records': 'Borrar récords',
-  'LIFE COUNTER · v0.1.0': 'CONTADOR DE VIDAS · v0.1.0', 'Version 0.1.0': 'Versión 0.1.0',
+  'LIFE COUNTER · v0.2.0': 'CONTADOR DE VIDAS · v0.2.0', 'Version 0.2.0': 'Versión 0.2.0',
   'A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.': 'Un contador de vidas para juegos de cartas en la Waveshare ESP32-S3-Touch-LCD-4.',
   'Made by Enol Iglesias. MIT License.': 'Hecho por Enol Iglesias. Licencia MIT.',
   'Built with LVGL (MIT), the Montserrat font and the Mana font’s symbols by Andrew Gioia (both SIL Open Font License 1.1).':
