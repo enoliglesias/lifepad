@@ -48,6 +48,9 @@ CONFIG_ESP_WIFI_RX_BA_WIN=6
 # CONFIG_ESP_WIFI_RX_IRAM_OPT is not set
 # Buffers marked EXT_RAM_BSS_ATTR (the web server's and the status page's) are static in PSRAM, sized at build time.
 CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
+# Both NVS partitions keep their page cache and key list in PSRAM instead of internal RAM. NVS is never used from an
+# interrupt, and flash writes keep PSRAM readable (XIP from PSRAM), so only its speed changes, which nothing notices.
+CONFIG_NVS_ALLOCATE_CACHE_IN_SPIRAM=y
 # The status page lists every task's stack left and share of CPU time.
 CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y

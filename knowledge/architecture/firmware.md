@@ -148,6 +148,7 @@ The other hooks (`read_battery`, `read_time`) are NULL, so on the board:
 | Update task | The `lp_update` task's 6 KB stack, only during an update (about 2.7 KB used, measured) | Internal RAM |
 | Log ring | 16 KB, from boot | PSRAM |
 | USB link | The USB Serial/JTAG driver's ring buffers (256 B and 1 KB) and state, in internal RAM; the screen's copy for a USB screenshot, 450 KB, allocated at boot | Internal RAM, PSRAM |
+| NVS caches | Both NVS partitions keep their page cache and key list in PSRAM (`CONFIG_NVS_ALLOCATE_CACHE_IN_SPIRAM`), which leaves about 7.5 KB more internal RAM free: 106 KB at boot with the USB link and the `nvs` partition open (measured) | PSRAM |
 | Storage queues and write buffers | One static copy of each blob as its queue's storage and one the task writes from: 2 x (1480 + 3056) bytes, about 9 KB. Internal, because the queue copies them with interrupts masked | Internal RAM |
 
 - **One draw buffer.** The RGB driver copies a strip into the frame buffer with the CPU before LVGL draws the next one, so a second buffer would never be in use.
