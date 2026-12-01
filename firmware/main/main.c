@@ -75,6 +75,7 @@ void app_main(void)
     static lp_ui_platform_t platform = {
         .set_backlight = lp_board_set_backlight,
         .play_sound = lp_board_play_sound,
+        .read_battery = lp_board_read_battery,
     };
     platform.build_date = esp_app_get_description()->date;
     if (clock_err == ESP_OK) {

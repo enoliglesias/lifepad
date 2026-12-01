@@ -314,7 +314,14 @@ size_t lp_status_json(char *out, size_t size)
     put_display(&j);
     put_storage(&j);
     put_card(&j);
-    put(&j, ",\"battery\":null");
+    lp_board_battery_t battery;
+    if (lp_board_battery(&battery)) {
+        put(&j, ",\"battery\":{\"cell\":%s,\"level\":%u,\"mv\":%u,\"raw\":%u,\"spread\":%u,\"charging\":%s,\"usb\":%s}",
+            battery.cell ? "true" : "false", (unsigned)battery.percent, (unsigned)battery.mv, (unsigned)battery.raw,
+            (unsigned)battery.spread, battery.charging ? "true" : "false", battery.usb ? "true" : "false");
+    } else {
+        put(&j, ",\"battery\":null");
+    }
     put_wifi(&j);
     put(&j, ",\"game\":%s}", ui.read && ui.game[0] != '\0' ? ui.game : "null");
     if (j.full) {

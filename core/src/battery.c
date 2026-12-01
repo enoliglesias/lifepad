@@ -2,6 +2,77 @@
 
 #include <stddef.h>
 
+#define ADC_MAX 1023u
+/* 3.3 V full scale times the 1/3 divider, in millivolts. */
+#define ADC_FULL_MV 9900u
+
+uint16_t lp_battery_mv(uint16_t raw)
+{
+    const uint32_t clamped = raw > ADC_MAX ? ADC_MAX : raw;
+    return (uint16_t)((clamped * ADC_FULL_MV + ADC_MAX / 2u) / ADC_MAX);
+}
+
+uint16_t lp_battery_smooth(uint16_t previous, uint16_t sample)
+{
+    if (previous == 0) {
+        return sample;
+    }
+    const int32_t diff = (int32_t)sample - (int32_t)previous;
+    int32_t step = diff / 4;
+    /* The last few millivolts would otherwise never close. */
+    if (step == 0 && diff != 0) {
+        step = diff > 0 ? 1 : -1;
+    }
+    return (uint16_t)((int32_t)previous + step);
+}
+
+uint8_t lp_battery_percent(uint16_t mv)
+{
+    static const struct {
+        uint16_t mv;
+        uint8_t percent;
+    } k_curve[] = {
+        {3300, 0},  {3600, 5},  {3690, 10}, {3730, 20}, {3770, 30},  {3800, 40},
+        {3840, 50}, {3870, 60}, {3950, 70}, {4020, 80}, {4110, 90}, {4200, 100},
+    };
+    const size_t count = sizeof k_curve / sizeof k_curve[0];
+    if (mv <= k_curve[0].mv) {
+        return 0;
+    }
+    for (size_t i = 1; i < count; i++) {
+        if (mv <= k_curve[i].mv) {
+            const uint32_t span_mv = k_curve[i].mv - k_curve[i - 1].mv;
+            const uint32_t span_percent = k_curve[i].percent - k_curve[i - 1].percent;
+            const uint32_t into = mv - k_curve[i - 1].mv;
+            return (uint8_t)(k_curve[i - 1].percent + (into * span_percent + span_mv / 2u) / span_mv);
+        }
+    }
+    return 100;
+}
+
+void lp_battery_spread_add(lp_battery_spreads_t *spreads, uint16_t spread)
+{
+    if (spreads == NULL) {
+        return;
+    }
+    spreads->spread[spreads->next % LP_BATTERY_SPREADS] = spread;
+    spreads->next = (uint8_t)((spreads->next + 1u) % LP_BATTERY_SPREADS);
+    if (spreads->count < LP_BATTERY_SPREADS) {
+        spreads->count++;
+    }
+    /* Whatever order they were kept in, the first `count` slots are the ones written. */
+    unsigned wide = 0;
+    for (uint8_t i = 0; i < spreads->count && i < LP_BATTERY_SPREADS; i++) {
+        wide += spreads->spread[i] > LP_BATTERY_SPREAD_MAX;
+    }
+    spreads->seen = spreads->seen ? wide < LP_BATTERY_WIDE_TO_HIDE : spreads->count == LP_BATTERY_SPREADS && wide == 0;
+}
+
+bool lp_battery_cell_seen(const lp_battery_spreads_t *spreads)
+{
+    return spreads != NULL && spreads->seen;
+}
+
 lp_battery_state_t lp_battery_state(const lp_battery_t *battery, lp_battery_state_t previous)
 {
     if (battery == NULL || !battery->present || battery->percent > 100) {

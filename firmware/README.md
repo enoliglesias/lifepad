@@ -104,14 +104,14 @@ Built: see `knowledge/architecture/firmware.md` (Clock). The companion page sets
 
 There is no SW6106 on this board, and so no light-load cut-off to work around.
 
-- **Level.** The CH32's 10-bit ADC reads the battery through a 1/3 divider: volts = raw x 3.3 / 1023 x 3. The percent has to come from a discharge curve for a 1-cell LiPo, smoothed over several readings, since the backlight's load lowers the voltage.
-- **Charging.** The ETA6098's status line (CH32 EXIO0) is low while charging. On USB with a full battery it reads the same as running on battery, so `external_power` needs another hint: the voltage, or the USB Serial/JTAG connection.
-- **Power hold.** `SYS_EN` (CH32 EXIO5) has to stay high, or the board switches off when it runs on battery. The boot raises it right after finding the CH32; check on battery that a restart (`esp_restart()`, a panic) does not switch the board off. The power key is sensed on GPIO16 (`SYS_OUT`); what a press should do is not designed yet.
-- **Reading task.** A low-priority task on core 0 (it can be `lp_board`) reads every 1-5 s and keeps the last reading.
-  - `read_battery` only copies it under a `portMUX` critical section, and never takes the LVGL lock.
-  - It keeps the last good reading through 2-3 minutes of failed reads, then returns false.
-  - Take one reading before `lp_ui_create`, so the indicators show from the start.
+Built: see `knowledge/architecture/firmware.md` (Battery) and `knowledge/domain/battery.md`. Measured with no cell: the charger's output reads about 4.1 V with bursts spreading 5 to 39 counts, and EXIO0 stays low. Still open, with a cell plugged in:
+
+- **A cell's spread.** The boot log's `Battery:` line should read `cell` with a spread of a few counts; above 10 the cell would be hidden, and `LP_BATTERY_SPREAD_MAX` needs another look.
+- **The curve.** Log a full discharge on battery (the `Battery:` lines every 5 points) and adjust `lp_battery_percent`'s points to it.
+- **Plugged in, full.** A full cell on a charger with no computer, or on a computer that suspended its USB port, reads as on battery: find another hint if it matters.
+- **Power hold.** `SYS_EN` (CH32 EXIO5) has to stay high, or the board switches off when it runs on battery. The boot raises it right after finding the CH32; check on battery that a restart (`esp_restart()`, a panic) does not switch the board off.
 - **The cells.** The main cell is an EEMB 103454, 2000 mAh, with a JST PH2.0 plug for header J1. Check both connectors' polarity against the silkscreen before plugging them in, and watch the first charge.
+- **The power key** is sensed on GPIO16 (`SYS_OUT`); what a press should do is not designed yet.
 
 ### I2C
 

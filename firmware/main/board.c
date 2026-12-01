@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #include "custom_io_expander_ch32v003.h"
+#include "driver/usb_serial_jtag.h"
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "esp_check.h"
@@ -17,6 +18,7 @@
 #include "esp_lcd_touch_gt911.h"
 #include "esp_log.h"
 #include "esp_rom_sys.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lifepad/sound.h"
@@ -42,6 +44,8 @@ static const char *TAG = "board";
  * the SDMMC host; as an input, even with the board's pull-up reading high, the card still does not answer (checked
  * on the board with two cards), so it is driven high. */
 #define CH32_SD_D3 IO_EXPANDER_PIN_NUM_4
+/* The ETA6098's status: low while it charges. */
+#define CH32_CHARGING IO_EXPANDER_PIN_NUM_0
 #define CH32_OUTPUTS (CH32_TOUCH_RESET | CH32_LCD_RESET | CH32_SYS_EN | CH32_BUZZER | CH32_SD_D3)
 /* Charge status, touch interrupt and RTC interrupt: driven by other chips, so never outputs. */
 #define CH32_INPUTS (IO_EXPANDER_PIN_NUM_0 | IO_EXPANDER_PIN_NUM_2 | IO_EXPANDER_PIN_NUM_7)
@@ -65,6 +69,22 @@ static const char *TAG = "board";
 #define LCD_BOUNCE_LINES 20
 
 #define BOARD_TASK_STACK 3072
+#define BATTERY_READ_MS 2000
+/* While the CH32 fails, reads back off from BATTERY_READ_MS up to this: a stuck bus makes each try wait out the
+ * driver's 1 s timeout holding the bus, which touch reads need. */
+#define BATTERY_BACKOFF_MAX_MS 30000
+/* A burst of about 32 ms: long enough to catch the swing of the charger's output with no cell. */
+#define BATTERY_SAMPLES 8
+#define BATTERY_SAMPLE_MS 4
+/* lp_board_init's bursts (about 0.3 s): enough for lp_battery_cell_seen to decide before the UI starts. */
+#define BATTERY_BOOT_BURSTS LP_BATTERY_SPREADS
+/* A reading this old is not shown: the CH32 stopped answering. */
+#define BATTERY_STALE_US (180LL * 1000000LL)
+/* Outside this range the ADC is not reading a LiPo (a bad reading, or a cell far from charged or empty). */
+#define BATTERY_PRESENT_MIN_MV 3000
+#define BATTERY_PRESENT_MAX_MV 4350
+/* The log notes the level again once it has moved this far. */
+#define BATTERY_LOG_STEP 5
 #define BOARD_TASK_PRIORITY 2
 #define BOARD_TASK_CORE 0
 /* A failed backlight write, or a buzzer left on by a failed write, is tried again after RETRY_FIRST_MS, then
@@ -125,6 +145,11 @@ static TaskHandle_t s_task;
 /* Written from LVGL context, read by the board task after the notification that follows each write. */
 static atomic_uint s_backlight_percent;
 static atomic_uint s_sound;
+/* Written by the board task (and lp_board_init before it), copied by the readers, under s_battery_mux. */
+static portMUX_TYPE s_battery_mux = portMUX_INITIALIZER_UNLOCKED;
+static lp_board_battery_t s_battery;
+static int64_t s_battery_at_us;
+static bool s_battery_read;
 
 /* A write the board task still owes: `pending` until it succeeds, tried at `due`, `backoff_ms` after the last
  * failure (0 until one). */
@@ -406,6 +431,86 @@ static void advance_sound(sound_play_t *play, retry_t *silence)
     }
 }
 
+typedef enum {
+    BATTERY_READ_OK,
+    BATTERY_READ_FAILED,
+    BATTERY_READ_DEFERRED, /* a request arrived mid-burst: the burst was dropped so it is served first */
+} battery_read_t;
+
+/* Reads a burst of ADC samples and the charger's status line, and keeps the reading. A failed read keeps the last
+ * one, which goes stale after BATTERY_STALE_US. Logs the first reading, then each move of the level by
+ * BATTERY_LOG_STEP and each change of charging or of the cell, to calibrate the curve. From the board task
+ * (`in_task`), it waits between samples on the task's notification without clearing it, so a sound or a backlight
+ * change asked meanwhile drops the burst instead of waiting for it. */
+static battery_read_t read_battery(bool in_task)
+{
+    static bool failing;
+    static uint8_t logged_percent;
+    static bool logged_charging;
+    static bool logged_cell;
+    static lp_battery_spreads_t spreads;
+    uint32_t sum = 0;
+    uint16_t lowest = UINT16_MAX;
+    uint16_t highest = 0;
+    uint32_t charge_line = 1;
+    esp_err_t err = ESP_OK;
+    for (int i = 0; i < BATTERY_SAMPLES && err == ESP_OK; i++) {
+        if (i > 0 && !in_task) {
+            vTaskDelay(pdMS_TO_TICKS(BATTERY_SAMPLE_MS));
+        } else if (i > 0 && xTaskNotifyWait(0, 0, NULL, pdMS_TO_TICKS(BATTERY_SAMPLE_MS)) == pdTRUE) {
+            return BATTERY_READ_DEFERRED;
+        }
+        uint16_t sample = 0;
+        err = custom_io_expander_get_adc(s_ch32, &sample);
+        sum += sample;
+        lowest = sample < lowest ? sample : lowest;
+        highest = sample > highest ? sample : highest;
+    }
+    if (err == ESP_OK) {
+        err = esp_io_expander_get_level(s_ch32, CH32_CHARGING, &charge_line);
+    }
+    if (err != ESP_OK) {
+        if (!failing) {
+            ESP_LOGW(TAG, "Battery read failed (%s)", esp_err_to_name(err));
+        }
+        failing = true;
+        return BATTERY_READ_FAILED;
+    }
+    failing = false;
+    const uint16_t raw = (uint16_t)((sum + BATTERY_SAMPLES / 2) / BATTERY_SAMPLES);
+    const uint16_t spread = (uint16_t)(highest - lowest);
+    lp_battery_spread_add(&spreads, spread);
+    /* Only this task writes the reading, so the previous one can be read without the lock. */
+    const bool first = !s_battery_read;
+    const uint16_t mv = lp_battery_smooth(first ? 0 : s_battery.mv, lp_battery_mv(raw));
+    const lp_board_battery_t now = {
+        .raw = raw,
+        .spread = spread,
+        .mv = mv,
+        .percent = lp_battery_percent(mv),
+        .cell = lp_battery_cell_seen(&spreads),
+        .charging = charge_line == 0,
+        .usb = usb_serial_jtag_is_connected(),
+    };
+    const int64_t at_us = esp_timer_get_time();
+    portENTER_CRITICAL(&s_battery_mux);
+    s_battery = now;
+    s_battery_at_us = at_us;
+    s_battery_read = true;
+    portEXIT_CRITICAL(&s_battery_mux);
+    const int moved = (int)now.percent - (int)logged_percent;
+    if (first || moved >= BATTERY_LOG_STEP || moved <= -BATTERY_LOG_STEP || now.charging != logged_charging ||
+        now.cell != logged_cell) {
+        ESP_LOGI(TAG, "Battery: %s, %u mV (raw %u, spread %u), %u %%%s%s", now.cell ? "cell" : "no cell",
+                 (unsigned)now.mv, (unsigned)now.raw, (unsigned)now.spread, (unsigned)now.percent,
+                 now.charging ? ", charging" : "", now.usb ? ", USB" : "");
+        logged_percent = now.percent;
+        logged_charging = now.charging;
+        logged_cell = now.cell;
+    }
+    return BATTERY_READ_OK;
+}
+
 /* Writes the backlight and plays sounds: every CH32 write after boot happens here, so slow I2C never blocks the
  * caller. A sound's steps and both retries are timed by the notification wait, so each request is served
  * between the others' writes. */
@@ -417,10 +522,13 @@ static void board_task(void *arg)
     retry_t silence = {0};
     bool failing = false;
     sound_play_t play = {0};
+    TickType_t battery_due = xTaskGetTickCount() + pdMS_TO_TICKS(BATTERY_READ_MS);
+    uint32_t battery_wait_ms = BATTERY_READ_MS;
     for (;;) {
         TickType_t now = xTaskGetTickCount();
-        TickType_t wait = portMAX_DELAY;
-        if (backlight.pending) {
+        /* Never in the middle of a sound: a read could stretch a step. */
+        TickType_t wait = play.active ? portMAX_DELAY : until(battery_due, now);
+        if (backlight.pending && until(backlight.due, now) < wait) {
             wait = until(backlight.due, now);
         }
         if (silence.pending && until(silence.due, now) < wait) {
@@ -452,6 +560,18 @@ static void board_task(void *arg)
         if (silence.pending && reached(silence.due, xTaskGetTickCount())) {
             retry_done(&silence, buzzer_off_forced() == ESP_OK);
         }
+        if (!play.active && reached(battery_due, xTaskGetTickCount())) {
+            const battery_read_t read = read_battery(true);
+            if (read == BATTERY_READ_DEFERRED) {
+                /* The notification is still set: the next wait returns at once and serves it first. */
+                battery_due = xTaskGetTickCount() + pdMS_TO_TICKS(BATTERY_SAMPLE_MS);
+            } else {
+                battery_wait_ms = read == BATTERY_READ_OK ? BATTERY_READ_MS
+                                  : battery_wait_ms * 2 > BATTERY_BACKOFF_MAX_MS ? BATTERY_BACKOFF_MAX_MS
+                                                                                 : battery_wait_ms * 2;
+                battery_due = xTaskGetTickCount() + pdMS_TO_TICKS(battery_wait_ms);
+            }
+        }
         if (!backlight.pending || !reached(backlight.due, xTaskGetTickCount())) {
             continue;
         }
@@ -474,6 +594,9 @@ esp_err_t lp_board_init(lp_board_t *board)
     esp_lcd_panel_handle_t panel = NULL;
     ESP_RETURN_ON_ERROR(panel_start(&panel), TAG, "display");
     esp_lcd_touch_handle_t touch = touch_start();
+    for (unsigned i = 0; i < BATTERY_BOOT_BURSTS; i++) {
+        read_battery(false);
+    }
     /* From here the board task reports CH32 failures itself, once per streak; the drivers would log every retry. */
     esp_log_level_set("custom_io", ESP_LOG_NONE);
     esp_log_level_set("io_expander", ESP_LOG_NONE);
@@ -498,6 +621,37 @@ void lp_board_set_backlight(uint8_t percent)
 uint8_t lp_board_backlight(void)
 {
     return (uint8_t)atomic_load(&s_backlight_percent);
+}
+
+bool lp_board_battery(lp_board_battery_t *out)
+{
+    if (out == NULL) {
+        return false;
+    }
+    portENTER_CRITICAL(&s_battery_mux);
+    const bool read = s_battery_read;
+    const lp_board_battery_t battery = s_battery;
+    const int64_t at_us = s_battery_at_us;
+    portEXIT_CRITICAL(&s_battery_mux);
+    if (!read || esp_timer_get_time() - at_us > BATTERY_STALE_US) {
+        return false;
+    }
+    *out = battery;
+    return true;
+}
+
+bool lp_board_read_battery(lp_battery_t *battery)
+{
+    lp_board_battery_t read;
+    if (battery == NULL || !lp_board_battery(&read)) {
+        return false;
+    }
+    *battery = (lp_battery_t){
+        .present = read.cell && read.mv >= BATTERY_PRESENT_MIN_MV && read.mv <= BATTERY_PRESENT_MAX_MV,
+        .external_power = read.charging || read.usb,
+        .percent = read.percent,
+    };
+    return true;
 }
 
 void lp_board_play_sound(lp_sound_t sound)

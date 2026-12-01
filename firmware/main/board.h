@@ -10,6 +10,7 @@
 #include "esp_err.h"
 #include "esp_lcd_touch.h"
 #include "esp_lcd_types.h"
+#include "lifepad/battery.h"
 #include "lifepad/sound.h"
 
 typedef struct {
@@ -26,7 +27,8 @@ typedef struct {
  *   through the CH32, with the backlight and buzzer off, then releases them;
  * - starts the panel;
  * - probes the touch controller;
- * - starts the task that writes the backlight.
+ * - reads the battery (enough bursts for the UI to tell a cell from the charger alone, about 0.3 s);
+ * - starts the task that writes the backlight, plays sounds and reads the battery every 2 s.
  * Returns ESP_OK and fills `board`, or returns ESP_ERR_INVALID_ARG for a NULL `board`, ESP_ERR_INVALID_STATE on a
  * second call, or the first driver error, leaving `board` untouched. A missing touch controller is not an error:
  * `touch` is then NULL. Blocks for about half a second. Cannot be retried after a failure: what it created stays. */
@@ -38,6 +40,25 @@ void lp_board_set_backlight(uint8_t percent);
 
 /* The backlight last asked for, in percent. Safe from any task. */
 uint8_t lp_board_backlight(void);
+
+/* The last battery reading, for the status page. */
+typedef struct {
+    uint16_t raw;     /* the CH32's ADC, 0..1023: the mean of the last burst */
+    uint16_t spread;  /* the last burst's highest minus lowest sample */
+    uint16_t mv;      /* smoothed */
+    uint8_t percent;  /* lp_battery_percent of `mv` */
+    bool cell;        /* lp_battery_cell_seen: a cell is plugged in */
+    bool charging;    /* the charger's status line (EXIO0) is low */
+    bool usb;         /* a computer is connected over USB */
+} lp_board_battery_t;
+
+/* The read_battery hook (lifepad/ui.h): fills `battery` from the board task's last reading and returns true, or
+ * returns false without one or once it is 3 minutes old. Copies under a spinlock: never blocks. */
+bool lp_board_read_battery(lp_battery_t *battery);
+
+/* Copies the last reading into `out` and returns true, or returns false (`out` untouched) without a fresh one. Safe
+ * from any task. */
+bool lp_board_battery(lp_board_battery_t *out);
 
 /* Plays `sound` on the buzzer (lp_sound_steps gives its rhythm), replacing one still playing. Never blocks, so it
  * can be called from LVGL context: the board task switches the buzzer over I2C. Ignored for an unknown sound and
