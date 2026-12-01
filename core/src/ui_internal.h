@@ -165,6 +165,13 @@ void lpui_apply_settings(void);
 /* The local wall-clock time from the host (platform->read_time), or 0 when it has none. */
 uint32_t lpui_local_time(void);
 bool lpui_is_sleeping(void);
+/* Puts the screen to sleep now, as the sleep timer does (the power key's tap); nothing when already asleep. */
+void lpui_sleep_now(void);
+/* Wakes the screen and restores the brightness; nothing when awake. */
+void lpui_wake(void);
+/* Asks the host to store everything at once: the game (even when only the turn clocks moved), the records and the
+ * card's backup, when they differ from what was stored. Before switching off. */
+void lpui_save_now(void);
 /* Asks the host for `sound` when lp_sound_plays allows it at the Sound setting, the hook is set and the screen
  * is awake. */
 void lpui_play_sound(lp_sound_t sound);
@@ -314,7 +321,23 @@ void lpui_card_offer_show(void);
 lv_obj_t *lpui_battery_indicator(lv_obj_t *parent);
 /* The low-battery badge, floating over the bottom edge of `hub`; a tap on it reaches the hub. */
 void lpui_battery_badge(lv_obj_t *hub);
-/* Reads the battery now and every 5 s, and redraws the indicators when the reading changed. */
+/* Reads the battery now and every 5 s, and redraws the indicators when the reading changed. Entering the low state
+ * asks for the alert; three empty readings in a row open the battery empty card, and a reading not on battery closes
+ * it. */
 void lpui_battery_start(void);
+/* Whether the last reading was on battery: the state normal or low. */
+bool lpui_battery_on_battery(void);
+
+/* ui_power.c: the power key and the cards that switch the board off (knowledge/domain/power.md). Build after the
+ * sheets, so its cards sit above them. */
+void lpui_power_create(void);
+/* Shows the Switching off card, saves at once and calls platform->power_off. Once only; nothing without the hook. */
+void lpui_power_off(void);
+/* Whether platform->power_off was called. */
+bool lpui_power_is_off(void);
+/* Opens the battery empty card (waking the screen, with the alert), which switches off after its countdown. */
+void lpui_power_battery_empty(void);
+/* Closes the battery empty card while it counts down: power arrived, or the reading was lost. */
+void lpui_power_battery_ok(void);
 
 #endif

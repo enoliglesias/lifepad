@@ -9,7 +9,7 @@ status: active
 
 | Sound | Steps (ms) | Length | Plays from | When |
 |---|---|---|---|---|
-| `LP_SOUND_ALERT` | 150 on, 150 off, 150 on | 0.45 s | Alerts | A reminder shows at End turn; a player goes out; Alerts or All is picked in Settings → Table → Sound |
+| `LP_SOUND_ALERT` | 150 on, 150 off, 150 on | 0.45 s | Alerts | A reminder shows at End turn; a player goes out; Alerts or All is picked in Settings → Table → Sound; the battery becomes low; the battery empty card shows |
 | `LP_SOUND_FANFARE` | A drum roll (25 on, 25 off, twelve times, the last gap 175), then 90 on, 70 off three times, 450 on, 150 off, 120 on, 70 off, 700 on | 2.72 s | Alerts | The winner card opens |
 | `LP_SOUND_TURN` | 60 on | 60 ms | All | End turn with no reminder to show; First player |
 | `LP_SOUND_TICK` | 20 on | 20 ms | All | Each step of a held life half; each dice flicker; each half turn of the coin |
@@ -30,7 +30,8 @@ status: active
 - **First player.** The turn beep with the flash of the chosen player.
 - **Holding a life half.** A tick at each step of the hold that changes the life (the first one at the long press, then every 0.4 s; none at the life limit), so the steps can be counted without looking. A step that puts the player out asks for the alert after its tick, which replaces it.
 - **Dice and coin.** A tick at each flicker of the rolling dice (every 70 ms for 0.9 s) and at each half turn of the flipping coin, and the land beep when the result shows.
-- Nothing else sounds: no life taps, menu buttons, keyboard, turn timer or battery.
+- **Battery.** The alert once when the battery state becomes low ([battery](battery.md); silent if the screen is asleep then, and not replayed), and when the battery empty card shows ([power](power.md)), which wakes the screen first, so it sounds.
+- Nothing else sounds: no life taps, menu buttons, keyboard, turn timer or power key.
 
 ## Hosts
 

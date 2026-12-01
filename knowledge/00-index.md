@@ -28,7 +28,8 @@ Living snapshot of the current state of `lifepad`, structured with C4 and Diatax
   - [`backup.md`](domain/backup.md): `lp_backup_write` / `lp_backup_read`: the settings and saved names as text that later builds still read, the automatic copy, Restore and the offer at boot.
   - [`sound.md`](domain/sound.md): `lp_sound_t`: the buzzer's sounds as on/off rhythms, the Sound levels (Off, Alerts, All) and when the UI plays each one.
   - [`export.md`](domain/export.md): `lp_export_records` / `lp_export_game`: the records and the current game as JSON for the companion page.
-  - [`battery.md`](domain/battery.md): `lp_battery_t`: the battery reading from the host, the level and cell detection from the voltage (`lp_battery_mv`, `lp_battery_percent`, `lp_battery_cell_seen`), and what the screens show (hidden, normal, charging, low).
+  - [`battery.md`](domain/battery.md): `lp_battery_t`: the battery reading from the host, the level and cell detection from the voltage (`lp_battery_mv`, `lp_battery_percent`, `lp_battery_cell_seen`), an empty cell (`lp_battery_empty`), and what the screens show (hidden, normal, charging, low).
+  - [`power.md`](domain/power.md): `lp_power_key_t`: the power key's tap and hold, switching off (by the key, at an empty battery, after a long sleep on battery) and what each host does.
 - **`adr/`**
   - [`0001-use-c-and-lvgl.md`](adr/0001-use-c-and-lvgl.md)
   - [`0002-hardware-independent-core.md`](adr/0002-hardware-independent-core.md)

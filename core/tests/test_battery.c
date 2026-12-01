@@ -198,6 +198,55 @@ static void conversions_hold_at_the_extremes(void)
     CHECK(lp_battery_smooth(65535, 65535) == 65535);
 }
 
+static bool empty_after(uint8_t *reads, bool present, bool external_power, uint8_t percent)
+{
+    const lp_battery_t battery = {.present = present, .external_power = external_power, .percent = percent};
+    return lp_battery_empty(reads, &battery);
+}
+
+static void empty_takes_readings_in_a_row(void)
+{
+    uint8_t reads = 0;
+    for (unsigned i = 1; i < LP_BATTERY_EMPTY_READS; i++) {
+        CHECK(!empty_after(&reads, true, false, 0));
+        CHECK(reads == i);
+    }
+    CHECK(empty_after(&reads, true, false, 0));
+    CHECK(empty_after(&reads, true, false, 0));
+}
+
+static void any_other_reading_starts_the_count_again(void)
+{
+    uint8_t reads = 0;
+    CHECK(!empty_after(&reads, true, false, 0));
+    CHECK(!empty_after(&reads, true, false, 1));
+    CHECK(reads == 0);
+    CHECK(!empty_after(&reads, true, false, 0));
+    CHECK(!empty_after(&reads, true, true, 0)); /* a charger arrived */
+    CHECK(reads == 0);
+    CHECK(!empty_after(&reads, true, false, 0));
+    CHECK(!empty_after(&reads, false, false, 0)); /* no cell */
+    CHECK(reads == 0);
+    CHECK(!empty_after(&reads, true, false, 0));
+    CHECK(!lp_battery_empty(&reads, NULL)); /* no reading */
+    CHECK(reads == 0);
+}
+
+static void empty_stops_counting_at_its_limit(void)
+{
+    uint8_t reads = 254;
+    CHECK(empty_after(&reads, true, false, 0));
+    CHECK(reads == 255);
+    CHECK(empty_after(&reads, true, false, 0));
+    CHECK(reads == 255);
+}
+
+static void empty_ignores_null(void)
+{
+    const lp_battery_t battery = {.present = true, .external_power = false, .percent = 0};
+    CHECK(!lp_battery_empty(NULL, &battery));
+}
+
 int main(void)
 {
     no_reading_hides_it();
@@ -216,6 +265,10 @@ int main(void)
     a_wide_first_burst_delays_it();
     spreads_ignore_null();
     conversions_hold_at_the_extremes();
+    empty_takes_readings_in_a_row();
+    any_other_reading_starts_the_count_again();
+    empty_stops_counting_at_its_limit();
+    empty_ignores_null();
     printf("battery: all tests passed\n");
     return 0;
 }

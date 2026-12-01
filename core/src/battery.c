@@ -84,3 +84,19 @@ lp_battery_state_t lp_battery_state(const lp_battery_t *battery, lp_battery_stat
     const uint8_t low_until = previous == LP_BATTERY_LOW ? LP_BATTERY_LOW_CLEAR_PERCENT : LP_BATTERY_LOW_PERCENT + 1;
     return battery->percent < low_until ? LP_BATTERY_LOW : LP_BATTERY_NORMAL;
 }
+
+bool lp_battery_empty(uint8_t *reads, const lp_battery_t *battery)
+{
+    if (reads == NULL) {
+        return false;
+    }
+    const bool empty = battery != NULL && battery->present && !battery->external_power && battery->percent == 0;
+    if (!empty) {
+        *reads = 0;
+        return false;
+    }
+    if (*reads < UINT8_MAX) {
+        (*reads)++;
+    }
+    return *reads >= LP_BATTERY_EMPTY_READS;
+}

@@ -300,6 +300,24 @@ static bool read_wifi(lp_wifi_status_t *status)
     return true;
 }
 
+/* F9 stands for the board's power key (F12 breaks into an attached debugger on Windows). */
+static bool read_power_key(void)
+{
+    return SDL_GetKeyboardState(NULL)[SDL_SCANCODE_F9] != 0;
+}
+
+/* The saves are written as they are asked for, so the window only has to show the card for a moment. */
+#define POWER_OFF_SHOW_MS 1500u
+static uint32_t s_power_off_at;
+static bool s_power_off;
+
+static void power_off(void)
+{
+    SDL_Log("Switching off");
+    s_power_off = true;
+    s_power_off_at = SDL_GetTicks();
+}
+
 int main(void)
 {
     lv_init();
@@ -329,6 +347,8 @@ int main(void)
         .save_records = save_records,
         .read_time = read_time,
         .play_sound = play_sound,
+        .read_power_key = read_power_key,
+        .power_off = power_off,
         .wifi_start = wifi_start,
         .wifi_stop = wifi_stop,
         .read_wifi = read_wifi,
@@ -346,8 +366,9 @@ int main(void)
         return 1;
     }
 
-    for (;;) {
+    while (!s_power_off || SDL_GetTicks() - s_power_off_at < POWER_OFF_SHOW_MS) {
         const uint32_t wait_ms = lv_timer_handler();
         SDL_Delay(wait_ms);
     }
+    return 0;
 }

@@ -475,7 +475,15 @@
     X(LP_TEXT_TAILS, "TAILS", "CRUZ")                                                                                \
     X(LP_TEXT_HEADS_SHORT, "H", "C")                                                                                 \
     X(LP_TEXT_TAILS_SHORT, "T", "X")                                                                                 \
-    X(LP_TEXT_TAP_TO_FLIP, "TAP TO FLIP", "TOCA PARA LANZAR")
+    X(LP_TEXT_TAP_TO_FLIP, "TAP TO FLIP", "TOCA PARA LANZAR")                                                        \
+    X(LP_TEXT_POWER_HOLD, "Hold to switch off", "Mantén para apagar")                                                \
+    X(LP_TEXT_POWER_HOLD_SUB, "Let go to keep playing.", "Suelta para seguir jugando.")                              \
+    X(LP_TEXT_POWER_OFF, "Switching off", "Apagando")                                                                \
+    X(LP_TEXT_POWER_OFF_SUB, "The game is saved. Press the key to switch on.",                                       \
+      "La partida está guardada. Pulsa la tecla para encender.")                                                     \
+    X(LP_TEXT_BATTERY_EMPTY, "Battery empty", "Batería agotada")                                                     \
+    X(LP_TEXT_BATTERY_EMPTY_SUB, "Switching off in %u s to keep the game. Plug it in to keep playing.",              \
+      "Se apaga en %u s para guardar la partida. Enchúfalo para seguir jugando.")
 
 typedef enum {
 #define LP_TEXT_ID(id, english, spanish) id,

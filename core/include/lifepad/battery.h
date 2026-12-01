@@ -28,6 +28,10 @@ typedef struct {
     bool seen; /* the decision so far */
 } lp_battery_spreads_t;
 
+/* Readings in a row that say the cell is empty (on battery at 0 %) before lp_battery_empty says so: the UI reads every
+ * 5 s, so about 10 s, and a burst of load does not switch the board off. */
+#define LP_BATTERY_EMPTY_READS 3u
+
 typedef struct {
     bool present;        /* a battery is connected and was read */
     bool external_power; /* USB or DC is plugged in: charging, or already full */
@@ -64,5 +68,10 @@ bool lp_battery_cell_seen(const lp_battery_spreads_t *spreads);
  * NULL, no battery or a percent above 100 give LP_BATTERY_HIDDEN, so a bad reading shows nothing rather than
  * a wrong level. */
 lp_battery_state_t lp_battery_state(const lp_battery_t *battery, lp_battery_state_t previous);
+
+/* Counts in `*reads` the readings in a row that say the cell is empty: present, not on external power, at 0 %. Any
+ * other reading, or NULL, sets it back to 0; it stops at 255. True once there were LP_BATTERY_EMPTY_READS of them.
+ * False for a NULL `reads`, which is left alone. */
+bool lp_battery_empty(uint8_t *reads, const lp_battery_t *battery);
 
 #endif

@@ -58,6 +58,14 @@ typedef struct {
      * is awake: it must not
      * block (on the board, a task switches the buzzer). May be NULL: nothing sounds. */
     void (*play_sound)(lp_sound_t sound);
+    /* Whether the power key is pressed now. Called from LVGL context every 30 ms: it must not block (on the board, a
+     * GPIO read). May be NULL: no key (knowledge/domain/power.md). */
+    bool (*read_power_key)(void);
+    /* Switches the board off and returns at once. Called from LVGL context once, after the UI asked for its last
+     * saves (`save`, `save_records`, `save_backup`) and drew the Switching off card; the host lets those saves
+     * finish, then cuts the power, or, when it cannot (on USB), sleeps until the power key is pressed and starts
+     * again from the beginning. The UI changes nothing after it. May be NULL: nothing switches off. */
+    void (*power_off)(void);
     /* Appends `line` (from lp_archive_line: one finished game, ending in "\r\n") to the game archive, writing
      * lp_archive_header() first when the archive is new, and returns whether it took the line. Called from LVGL
      * context when a game ends and after its winner is fixed: it must not block (on the board, a task writes the

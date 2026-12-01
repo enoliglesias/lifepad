@@ -107,18 +107,18 @@ The ESP32-S3 has 2.4 GHz Wi-Fi (and Bluetooth LE, see 30).
 Each player with their own small screen, synced over ESP-NOW (radio between boards, no router) or Wi-Fi, with the big one as the table view. A different product, really; listed for completeness.
 
 ### 26. Sound (M) — partly done
-The board has a buzzer, switched by `BEE_EN` on the CH32V003 helper (EXIO6) through a transistor, with an oscillator of its own (a DC008 in the schematic, one fixed pitch on the board): no volume, no melodies, so sounds are on/off rhythms. Built: a Sound setting (Settings → Table: Off by default, Alerts, All), an alert (two 150 ms beeps) for reminders at End turn and players going out, a fanfare with the winner card, and at All a short beep at End turn when no reminder shows and at First player, a tick per hold step, ticks while the dice roll or the coin flips and a beep when they land (see `knowledge/domain/sound.md`). Items 2, 3 and 5 below are built; the rest is still open. Haptics would need extra hardware.
+The board has a buzzer, switched by `BEE_EN` on the CH32V003 helper (EXIO6) through a transistor, with an oscillator of its own (a DC008 in the schematic, one fixed pitch on the board): no volume, no melodies, so sounds are on/off rhythms. Built: a Sound setting (Settings → Table: Off by default, Alerts, All), an alert (two 150 ms beeps) for reminders at End turn and players going out, a fanfare with the winner card, and at All a short beep at End turn when no reminder shows and at First player, a tick per hold step, ticks while the dice roll or the coin flips and a beep when they land (see `knowledge/domain/sound.md`). Items 2, 3, 4 and 5 below are built (with the battery empty card's alert, see `knowledge/domain/power.md`); the rest is still open. Haptics would need extra hardware.
 
 Where it helps, most useful first:
 1. **Timers**: a beep when a turn runs past a set time; for the round timer (17), warnings before the end of the round and at its end. The most useful one: it tells people what happens while nobody looks at the screen.
 2. **Reminders** (built: the alert at End turn): a short beep with the Monarch's "Draw a card" banner and the players' own reminders (11), which are easy to miss.
 3. **Players out and the end of the game** (built: the alert and the fanfare): one pattern when a player goes out (life 0, 10 poison, 21 commander damage), another with the winner card.
-4. **Low battery**: one beep when the level becomes low, not repeated while it stays low.
+4. **Low battery** (built: the alert once when the state becomes low, and with the battery empty card): one beep when the level becomes low, not repeated while it stays low.
 5. **Tools** (built at All: ticks while they spin, a 120 ms beep when they land, the turn beep with the First player flash): a tick when the dice land or the coin falls, a beep with the First player flash.
 6. **A click on every life tap**: least advisable, since it tires a table of four quickly and adds an expander write per tap; at most a separate option. Holds tick once per step at All.
 
 How:
-- Silent while the screen sleeps, except perhaps the low-battery beep.
+- Silent while the screen sleeps, the low-battery beep included (it is dropped, not replayed); the battery empty card wakes the screen first, so its alert sounds.
 - Built as a non-blocking `play_sound` hook in `lp_ui_platform_t`, with the rhythms in `core/` (`lp_sound_steps`); the simulator logs them.
 
 ### 27. Accessibility (S/M)

@@ -50,9 +50,12 @@ extern const lv_image_dsc_t lp_icon_play_24;
 extern const lv_image_dsc_t lp_icon_layout_24;
 extern const lv_image_dsc_t lp_icon_gear_24;
 extern const lv_image_dsc_t lp_icon_pages_22;
-/* Battery outline and nub (26x14; the UI draws the fill) and a charging bolt (10x14). */
+/* Battery outline and nub (26x14; the UI draws the fill), a charging bolt (10x14), the battery empty card's battery
+ * with its sliver of fill (78x42) and the power symbol (40x40). */
 extern const lv_image_dsc_t lp_icon_battery_26;
 extern const lv_image_dsc_t lp_icon_bolt_14;
+extern const lv_image_dsc_t lp_icon_battery_empty_78;
+extern const lv_image_dsc_t lp_icon_power_40;
 
 /* Coin parts: the ring of beads (180x180) and the black and white mana symbols (Mana font, SIL OFL
  * 1.1; the symbols are (c) Wizards of the Coast). */

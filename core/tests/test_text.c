@@ -135,6 +135,7 @@ static const struct {
     {LP_TEXT_DICE_N_ONE,            "%u"},
     {LP_TEXT_DICE_N_MANY,           "%u"},
     {LP_TEXT_CARD_OFFER,            "%s"},
+    {LP_TEXT_BATTERY_EMPTY_SUB,     "%u"},
 };
 
 static const char *expected_args(lp_text_t id)

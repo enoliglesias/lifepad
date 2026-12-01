@@ -164,6 +164,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .batt-badge { position: absolute; left: 50%; bottom: -18px; transform: translateX(-50%); width: 40px; height: 22px; justify-content: center; border-radius: 11px; background: var(--surface); border: 2px solid var(--loss); display: flex; align-items: center; color: var(--loss); }
 .batt-states { display: grid; gap: 10px; margin-top: 6px; }
 .batt-states .rowi { cursor: default; }
+.powercard { position: absolute; left: 60px; top: 110px; width: 360px; height: 260px; z-index: 7; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px 24px; text-align: center; }
+.powercard b { font-size: 28px; font-weight: 800; margin-top: 8px; }
+.powercard span { font-size: 14px; font-weight: 700; color: var(--text-2); line-height: 1.35; }
+.powercard.empty svg { color: var(--loss); }
+.powerkey { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 16px; border-radius: 28px; background: var(--surface-2); border: 2px solid var(--line); color: var(--text); font-weight: 700; font-size: 14px; cursor: pointer; user-select: none; }
+.powerkey.down { border-color: var(--accent); }
 
 /* Dice and coin */
 .dice-row.v2 .die { display: flex; flex-direction: column; gap: 1px; font-size: 12px; padding-top: 2px; }
@@ -449,7 +455,8 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>See who is out</td><td>A player at 0 life or less, with 10 or more poison, or with 21 or more commander damage from one commander fades out behind <b>OUT</b> and the reason. End turn skips them. If a card keeps them alive, tap the panel: it lights up again and stays in until that reason clears and comes back, or a different one appears. First player never picks someone who is out. Gaining life above 0 or lowering the counter also brings them back.</td></tr>
     <tr><td>Time turns</td><td>On by default: a gold clock under the turn number on the hub (switch it off in Settings &rarr; Table &rarr; <b>Turn timer</b>). It restarts at every End turn, First player, restart, rematch or new game (taking an End turn back gives the turn its time back), and counts while the table is shown and the screen is awake.</td></tr>
     <tr><td>Name the players</td><td>Settings &rarr; <b>Players</b> &rarr; pick a seat &rarr; <b>Name</b>. Choose one of up to 8 saved names (your playgroup) or keep "Player N". Add or change a saved name with the on-screen keyboard (up to 8 letters). Names replace "Player N" on the panels and in the sheets.</td></tr>
-    <tr><td>Turn it off</td><td>Just switch it off. The game and the settings are saved a few seconds after every change, so after power returns <b>Resume game</b> is still on the Play page. The turn timer, the summary statistics and the history (so Undo still works) are kept too (the times to within about 30 s).</td></tr>
+    <tr><td>Switch it on or off</td><td>On battery, press the power key on the board&rsquo;s edge to switch on. Hold it 2 s to switch off: a ring fills from 0.5 s, and letting go before it is full keeps playing. A short press puts the screen to sleep. On USB, switching off leaves the screen dark until the next press. After 30 minutes asleep on battery the board switches off by itself, and at 0 % it warns and switches off before the battery is empty.</td></tr>
+    <tr><td>Turn it off</td><td>Or just switch it off. The game and the settings are saved a few seconds after every change, so after power returns <b>Resume game</b> is still on the Play page. The turn timer, the summary statistics and the history (so Undo still works) are kept too (the times to within about 30 s).</td></tr>
     <tr><td>Keep every game on a card</td><td>Put a microSD card (FAT16 or FAT32) in the slot before switching on. Every finished game adds a line to <code>lifepad/GAMES.CSV</code>, which opens in a spreadsheet: format, players, winner, length and how each player went out. The settings and saved names are copied to <code>lifepad/SETTINGS.TXT</code> after each change. If an update resets them, the board offers to restore them when it starts; Settings &rarr; <b>microSD card</b> &rarr; <b>Restore settings</b> does it too (two taps).</td></tr>
     <tr><td>Use your phone</td><td>Settings &rarr; <b>Wi-Fi</b> &rarr; <b>Turn on Wi-Fi</b>. Scan the first QR code to join the pad&rsquo;s own network (a new password each time, unless <b>Same password every time</b> is on) and the second to open its page: the saved names and every setting on the phone&rsquo;s keyboard, the playgroup records, the game archive and settings copy from the microSD card, and the system&rsquo;s status and log. Phones warn that the network has no internet: stay connected. Leaving the screen, or 10 minutes without use, turns Wi-Fi off; nothing goes to the internet.</td></tr>
     <tr><td>Track poison</td><td>Off by default. Settings &rarr; Game rules &rarr; <b>Poison counters</b> adds a poison chip to each panel and a Poison row to the counters sheet.</td></tr>
@@ -460,11 +467,11 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Play again</td><td>Final summary &rarr; <b>Rematch</b>: same format, players, names and colors, everything reset, and a new random first player (in a best of three: <b>Next game</b> or <b>New match</b>). <b>Main menu</b> keeps the summary: the Play page shows <b>Last game</b> until a new game starts.</td></tr>
     <tr><td>Restart</td><td>Game menu &rarr; <b>Restart</b>, then tap it again within 3 s. Life, counters, the Monarch, turns, the statistics and the history reset; format and players stay.</td></tr>
     <tr><td>See the playgroup&rsquo;s records</td><td>Main menu &rarr; <b>Records</b> (between Layout and Settings). Games count when they end with a winner, for the players with a saved name; a best of three counts once. Tap a player for their detail, or the row on top for the group, where you can delete the last game or reset the records.</td></tr>
-    <tr><td>Check the battery</td><td>The main menu shows the level at the top right and the game menu next to its title, with a bolt while it charges. During a game, a red battery on the hub means 15 % or less: plug it in. With no battery nothing shows.</td></tr>
+    <tr><td>Check the battery</td><td>The main menu shows the level at the top right and the game menu next to its title, with a bolt while it charges. During a game, a red battery on the hub means 15 % or less: plug it in (with sound on, it also beeps once). With no battery nothing shows.</td></tr>
     <tr><td>Dice or coin mid-game</td><td>Game menu &rarr; <b>Dice</b> or <b>Coin</b>. The tool opens with a Back button that returns to the table.</td></tr>
     <tr><td>Read the game menu from your seat</td><td>It opens facing the bottom edge; the &#8635; button turns it 90&deg; per tap.</td></tr>
     <tr><td>Move between menu pages</td><td>Swipe up or down: the hints at the top and bottom name the previous and next page, and the dots on the right show where you are. To jump, tap <b>&#9638;</b> at the top right and pick any page. Back from a game or a sub-screen, the menu shows the page you left.</td></tr>
-    <tr><td>Wake the screen</td><td>Touch it anywhere. That first touch only wakes the screen; it never changes a life total.</td></tr>
+    <tr><td>Wake the screen</td><td>Touch it anywhere, or press the power key. That first touch only wakes the screen; it never changes a life total.</td></tr>
   </table>
   <h3>Seats</h3>
   <p>Players are numbered clockwise from the bottom-left, so their numbers follow the turn order. Panels in the top row are flipped for the players sitting across, unless the layout is "Same side".</p>
@@ -489,8 +496,14 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <section>
   <h2>Battery</h2>
-  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The board takes a 3.7 V lithium battery on its PH2.0 connector; its SW6106 charger reports the level over I2C. The level shows where people already look between turns (the main menu and the game menu), never on the player panels, and the table only warns when it runs low. Nothing here is a control: it only shows state. Without a battery (USB or DC power only) every indicator stays hidden.</p>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The board takes a 3.7 V lithium battery on its PH2.0 connector; its ETA6098 charger reports no level, so the firmware estimates one from the battery&rsquo;s voltage. The level shows where people already look between turns (the main menu and the game menu), never on the player panels, and the table only warns when it runs low. Nothing here is a control: it only shows state. Without a battery (USB or DC power only) every indicator stays hidden.</p>
   <div class="row" id="battery-row"></div>
+</section>
+
+<section>
+  <h2>Power key</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The key on the board&rsquo;s edge. On battery, pressing it switches the board on and holding it switches it off; on USB the board cannot cut its own power, so switching off leaves it asleep with the screen dark until the key is pressed again (unplugging then switches it off for good). The game is saved before the power goes, as after any change. These cards are shared, so they face the bottom edge, over everything, like the sleep overlay.</p>
+  <div class="row" id="power-row"></div>
 </section>
 
 <section>
@@ -2289,6 +2302,63 @@ figure('battery-row', 'States', [
   ${[[82, false, 'On battery'], [47, true, 'Charging'], [12, false, 'Low (15 % or less)'], [9, true, 'Charging from low']].map(([l, c, s]) => `<div class="rowi"><span class="grow">${s}</span>${batt(l, c)}</div>`).join('')}
 </div></div>`);
 
+/* ================= Power key ================= */
+/* The power glyph in a 96 px ring whose accent arc fills with the hold (0..1). */
+function powerRing(fill) {
+  const r = 42, c = 2 * Math.PI * r;
+  return `<svg viewBox="0 0 96 96" width="96" height="96"><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--line)" stroke-width="8"/>
+    <circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(c * fill).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 48 48)" data-arc/>
+    <path d="M48 30v18" stroke="var(--text)" stroke-width="5" stroke-linecap="round"/><path d="M38 35.5a16 16 0 1 0 20 0" fill="none" stroke="var(--text)" stroke-width="5" stroke-linecap="round"/></svg>`;
+}
+function powerCard(html, cls = '') {
+  const table = makeTable({ ...DEMO4 });
+  table.insertAdjacentHTML('beforeend', `<div class="scrim"></div><div class="powercard${cls ? ' ' + cls : ''}">${html}</div>`);
+  return table;
+}
+{
+  const table = powerCard(`${powerRing(0.47)}<b>Hold to switch off</b><span>Let go to keep playing.</span>`);
+  const screen = figure('power-row', 'Holding the power key', [
+    'A tap on the key puts the screen to sleep at once, as the sleep timer would (the next touch or press wakes it). Held, nothing shows for the first 0.5 s, so a tap never flashes a card; then this card appears and the ring fills over 1.5 s. Letting go before it is full closes the card and changes nothing.',
+    'Live: hold the key under the screen.',
+    'A press that switched the board on is ignored until the key is released, so holding it a little longer while it starts never switches it off again.',
+  ], table, true);
+  const key = el('<div class="powerkey">&#x23FB; Power key</div>');
+  screen.parentElement.querySelector('figcaption').append(key);
+  const card = table.querySelector('.powercard'), scrim = table.querySelector('.scrim'), arc = card.querySelector('[data-arc]');
+  const c = 2 * Math.PI * 42;
+  let t0 = 0, raf = 0;
+  const show = (on) => { card.style.display = scrim.style.display = on ? '' : 'none'; };
+  const setFill = (f) => arc.setAttribute('stroke-dasharray', `${(c * f).toFixed(1)} ${c.toFixed(1)}`);
+  const offHtml = card.innerHTML;
+  show(false);
+  const tick = () => {
+    const held = Date.now() - t0;
+    if (held >= 500) { show(true); setFill(Math.min(1, (held - 500) / 1500)); }
+    if (held >= 2000) {
+      card.innerHTML = `${powerRing(1)}<b>Switching off</b><span>The game is saved.<br>Press the key to switch on.</span>`;
+      setTimeout(() => { card.innerHTML = offHtml; show(false); }, 2500);
+      t0 = 0; key.classList.remove('down'); return;
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  const down = (e) => { e.preventDefault(); t0 = Date.now(); key.classList.add('down'); raf = requestAnimationFrame(tick); };
+  const up = () => { if (!t0) return; cancelAnimationFrame(raf); t0 = 0; key.classList.remove('down'); show(false); setFill(0); };
+  key.addEventListener('pointerdown', down);
+  key.addEventListener('pointerup', up);
+  key.addEventListener('pointerleave', up);
+}
+figure('power-row', 'Switching off', [
+  'After 2 s of holding. The current state is saved at once (even if only the turn clock moved), Wi-Fi goes off, and the card stays while the saves finish (up to 3 s). Then the backlight goes off and the board lets go of its power: on battery it switches off as soon as the key is released.',
+  'On USB the power stays, so the board sleeps with the screen dark and the radio off until the key is pressed; that press starts it as from off: the logo, then the Play page with <b>Resume game</b>.',
+], powerCard(`${powerRing(1)}<b>Switching off</b><span>The game is saved.<br>Press the key to switch on.</span>`));
+figure('power-row', 'Battery empty', [
+  'On battery at 0 % (about 3.3 V) for three readings in a row (about 10 s), the board warns with this card and the alert (when Sound is Alerts or All), counts down 10 s and switches off as above, before the voltage gets low enough to cut a save short. Plugging in a charger during the countdown closes the card. Nothing to tap: the card closes only when power arrives (or the reading is lost).',
+  'At 15 % the badge on the hub appears as before, now with the alert once (with sound on), never repeated while the level stays low.',
+], powerCard(`<svg viewBox="0 0 26 14" width="78" height="42" style="color:var(--loss)"><rect x="1" y="1" width="21" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="23" y="4.5" width="2.5" height="5" rx="1" fill="currentColor"/><rect x="4" y="4" width="2" height="6" rx="1" fill="currentColor"/></svg><b>Battery empty</b><span>Switching off in 8 s to keep the game.<br>Plug it in to keep playing.</span>`, 'empty'));
+figure('power-row', 'Asleep on battery', [
+  'Nothing new to see: when the screen has been asleep for 30 minutes on battery, the board switches off on its own, so a pad left on the table does not run flat overnight. Waking it before that is a touch or the key, as now. On USB it just stays asleep.',
+], (() => { const t = makeTable({ ...DEMO4 }); t.insertAdjacentHTML('beforeend', '<div style="position:absolute;inset:0;background:#000;z-index:8"></div>'); return t; })());
+
 /* ================= Logo ================= */
 /* The four-player table from above: the four default seat colors in their seats (blue and green on top, red and violet below), dark gaps, a gold hub, and crossed signs: − top
    left and bottom right, + in the other two. At 16 px, the copy on whole pixels without the signs. */
@@ -2446,6 +2516,10 @@ const ES = new Map(Object.entries({
     'Hecho con LVGL (MIT), la fuente Montserrat y los símbolos de la fuente Mana de Andrew Gioia (ambas con SIL Open Font License 1.1).',
   'TURN': 'TURNO', 'Game': 'Partida', 'Turn': 'Turno', 'First player': 'Quién empieza', 'Monarch': 'Monarca', 'Drain': 'Drenar',
   'History': 'Historial', 'Restart': 'Reiniciar', 'Main menu': 'Menú principal', 'BATTERY': 'BATERÍA', 'States': 'Estados',
+  'Hold to switch off': 'Mantén para apagar', 'Let go to keep playing.': 'Suelta para seguir jugando.',
+  'Switching off': 'Apagando', 'The game is saved.': 'La partida está guardada.', 'Press the key to switch on.': 'Pulsa la tecla para encender.',
+  'Battery empty': 'Batería agotada', 'Switching off in 8 s to keep the game.': 'Se apaga en 8 s para guardar la partida.',
+  'Plug it in to keep playing.': 'Enchúfalo para seguir jugando.',
   'On battery': 'Con batería', 'Charging': 'Cargando', 'Low (15 % or less)': 'Baja (15 % o menos)',
   'Charging from low': 'Cargando desde baja', 'ALL DICE': 'TODOS', 'Shapes': 'Formas', 'OUT': 'FUERA',
   'Tap to keep playing': 'Toca para seguir jugando', 'Draw a card': 'Roba una carta', 'life': 'vida', 'Back': 'Atrás',

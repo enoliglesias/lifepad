@@ -17,9 +17,9 @@ status: active
 | `language` | `LP_LANGUAGE_ENGLISH` | The language of every screen (`lp_language_t`): English or Spanish. `lp_settings_set_language` accepts only those. English by default; Spanish is one tap away in Settings → Display. |
 | `hold_step` | 5 | Life change per repeat while a life zone is held: one of 1, 5, 10 (`lp_settings_hold_step_option(index)` lists them, `lp_settings_set_hold_step` accepts only those). |
 | `brightness` | 70 | Percent, `LP_BRIGHTNESS_MIN` (10) .. `LP_BRIGHTNESS_MAX` (100). |
-| `sleep_minutes` | 15 | One of 0 (never), 5, 15, 30 (`lp_settings_sleep_option(index)` lists them). |
+| `sleep_minutes` | 15 | One of 0 (never), 5, 15, 30 (`lp_settings_sleep_option(index)` lists them). A tap of the power key sleeps the screen whatever it says; after 30 minutes asleep on battery the board switches off ([power](power.md)). |
 | `dim_when_idle` | true | Lower the backlight after 1 min without touches. |
-| `stay_awake_in_game` | false | Never sleep while a table is shown. |
+| `stay_awake_in_game` | false | Never sleep by the timer while a table is shown (a tap of the power key still sleeps the screen). |
 | `match_play` | false | The Play page's **Best of 3** switch for Standard: Start begins a best-of-three match ([match](match.md)). Kept between games, so the last choice stays. |
 | `names[8]` | all empty | The playgroup's saved names, `LP_NAME_SLOTS` (8) slots. |
 | `seat_name[4]` | `LP_NO_NAME` | Saved-name slot shown for each seat, or `LP_NO_NAME` for the default "Player N". |

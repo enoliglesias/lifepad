@@ -256,6 +256,19 @@ def battery_icon(c):
     c.rect(23, 4.5, 2.5, 5, radius=1)
 
 
+def battery_empty_icon(c):
+    # The battery empty card's: the outline with the sliver of fill the indicators show at 0 %.
+    battery_icon(c)
+    c.rect(4, 4, 2, 6, radius=1)
+
+
+def power_icon(c):
+    # The usual power symbol: a ring open at the top and a bar through the gap.
+    arc = [(12 + 8 * math.cos(math.radians(a)), 13 + 8 * math.sin(math.radians(a))) for a in range(-55, 236, 5)]
+    c.line(arc, width=2.6)
+    c.line([(12, 3), (12, 12)], width=2.6)
+
+
 def bolt_icon(c):
     c.polygon([(6.5, 0), (0.5, 8), (4.5, 8), (3.5, 14), (9.5, 5.5), (5.5, 5.5)])
 
@@ -450,6 +463,8 @@ ICONS = [
     ("lp_icon_pages_22", pages_icon, 22, 22, 24, 24),
     ("lp_icon_battery_26", battery_icon, 26, 14, 26, 14),
     ("lp_icon_bolt_14", bolt_icon, 10, 14, 10, 14),
+    ("lp_icon_battery_empty_78", battery_empty_icon, 78, 42, 26, 14),
+    ("lp_icon_power_40", power_icon, 40, 40, 24, 24),
     ("lp_coin_beads", coin_beads, 180, 180, 180, 180),
     ("lp_mana_b_88", mana(MANA_B), 88, 88, 32, 32),
     ("lp_mana_w_88", mana(MANA_W), 88, 88, 32, 32),

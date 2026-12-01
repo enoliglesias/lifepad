@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "lifepad/power.h"
+
 #define IDLE_CHECK_MS 1000
 #define DIM_AFTER_MS 60000u
 #define LONG_PRESS_MS 500
@@ -20,6 +22,8 @@ lpui_state_t lpui_state;
 
 static lv_obj_t *s_sleep_overlay;
 static bool s_sleeping;
+/* When the screen started sleeping on battery: reset while the board is on external power. */
+static uint32_t s_asleep_on_battery_since;
 static bool s_dimmed;
 
 static lp_stats_t s_stats;
@@ -177,19 +181,46 @@ void lpui_show_settings(lpui_settings_screen_t screen)
     lv_screen_load(lpui_settings_screen(screen));
 }
 
+void lpui_sleep_now(void)
+{
+    if (s_sleeping) {
+        return;
+    }
+    s_sleeping = true;
+    s_asleep_on_battery_since = lv_tick_get();
+    lv_obj_remove_flag(s_sleep_overlay, LV_OBJ_FLAG_HIDDEN);
+    set_backlight(0);
+}
+
+void lpui_wake(void)
+{
+    if (!s_sleeping) {
+        return;
+    }
+    s_sleeping = false;
+    lv_obj_add_flag(s_sleep_overlay, LV_OBJ_FLAG_HIDDEN);
+    /* A wake by the power key or a card is activity too, or the idle check would put the screen back to sleep. */
+    lv_display_trigger_activity(NULL);
+    lpui_apply_brightness();
+}
+
 /* The touch that wakes the screen lands on this overlay, so it never reaches the game below. */
 static void on_wake(lv_event_t *e)
 {
     (void)e;
-    s_sleeping = false;
-    lv_obj_add_flag(s_sleep_overlay, LV_OBJ_FLAG_HIDDEN);
-    lpui_apply_brightness();
+    lpui_wake();
 }
 
 static void on_idle_check(lv_timer_t *timer)
 {
     (void)timer;
     if (s_sleeping) {
+        /* A pad left asleep on battery would run flat: it switches off instead, its game saved. */
+        if (!lpui_battery_on_battery()) {
+            s_asleep_on_battery_since = lv_tick_get();
+        } else if (lv_tick_elaps(s_asleep_on_battery_since) >= LP_POWER_SLEEP_OFF_MIN * MS_PER_MINUTE) {
+            lpui_power_off();
+        }
         return;
     }
     const lp_settings_t *settings = lpui_state.settings;
@@ -205,9 +236,7 @@ static void on_idle_check(lv_timer_t *timer)
     const uint32_t sleep_ms = (uint32_t)settings->sleep_minutes * MS_PER_MINUTE;
 
     if (sleep_ms > 0 && !keep_awake && inactive >= sleep_ms) {
-        s_sleeping = true;
-        lv_obj_remove_flag(s_sleep_overlay, LV_OBJ_FLAG_HIDDEN);
-        set_backlight(0);
+        lpui_sleep_now();
     } else if (settings->dim_when_idle && inactive >= DIM_AFTER_MS) {
         if (!s_dimmed) {
             s_dimmed = true;
@@ -233,7 +262,8 @@ static bool only_clocks_differ(const lp_save_t *a, const lp_save_t *b)
     return memcmp(&s_a, &s_b, sizeof s_a) == 0;
 }
 
-static void save_game_check(void)
+/* `now`: also when only the clocks moved, however recent the last save. */
+static void save_game_check(bool now)
 {
     static lp_save_t s_current;
     if (lpui_state.platform->save == NULL ||
@@ -242,7 +272,7 @@ static void save_game_check(void)
         memcmp(&s_current, &s_saved, sizeof s_current) == 0) {
         return;
     }
-    if (only_clocks_differ(&s_current, &s_saved) && lv_tick_elaps(s_saved_at) < CLOCK_SAVE_MS) {
+    if (!now && only_clocks_differ(&s_current, &s_saved) && lv_tick_elaps(s_saved_at) < CLOCK_SAVE_MS) {
         return;
     }
     /* Remembered only once stored, so a failed save is retried on the next check. */
@@ -255,7 +285,21 @@ static void save_game_check(void)
 static void on_save_check(lv_timer_t *timer)
 {
     (void)timer;
-    save_game_check();
+    /* Switching off saved everything once; a later write could be cut by the power. */
+    if (lpui_power_is_off()) {
+        return;
+    }
+    save_game_check(false);
+    lpui_records_save_check();
+    lpui_card_save_check();
+}
+
+void lpui_save_now(void)
+{
+    if (lpui_state.platform == NULL) {
+        return;
+    }
+    save_game_check(true);
     lpui_records_save_check();
     lpui_card_save_check();
 }
@@ -382,6 +426,7 @@ bool lp_ui_create(lp_game_t *game, lp_settings_t *settings, const lp_ui_platform
     lpui_records_create();
     lpui_sheets_create();
     lpui_card_offer_create();
+    lpui_power_create();
     lpui_battery_start();
 
     s_sleep_overlay = lpui_box(lv_layer_sys(), LP_SCREEN_W, LP_SCREEN_H);

@@ -1,5 +1,5 @@
 /* The Waveshare ESP32-S3-Touch-LCD-4 Rev 4.0: the I2C bus, the CH32V003 helper, the ST7701 RGB panel, the GT911
- * touch controller, the backlight and the buzzer. The only module that knows pins and addresses, apart from the microSD card's
+ * touch controller, the backlight, the buzzer, the battery and the power key and hold. The only module that knows pins and addresses, apart from the microSD card's
  * three SDMMC pins (sdcard.c) and the clock chip's address (rtc.c), which uses the bus made here. */
 #ifndef LP_BOARD_H
 #define LP_BOARD_H
@@ -25,6 +25,7 @@ typedef struct {
  * - frees and creates the I2C bus;
  * - raises SYS_EN (the power hold on battery) and the microSD card's DAT3, and holds the panel and touch in reset
  *   through the CH32, with the backlight and buzzer off, then releases them;
+ * - sets up the power key's line;
  * - starts the panel;
  * - probes the touch controller;
  * - reads the battery (enough bursts for the UI to tell a cell from the charger alone, about 0.3 s);
@@ -64,5 +65,18 @@ bool lp_board_battery(lp_board_battery_t *out);
  * can be called from LVGL context: the board task switches the buzzer over I2C. Ignored for an unknown sound and
  * until lp_board_init has succeeded. */
 void lp_board_play_sound(lp_sound_t sound);
+
+/* The read_power_key hook (lifepad/ui.h): whether the power key is pressed now. A GPIO read: never blocks. */
+bool lp_board_power_key(void);
+
+/* Asks the board task to turn the backlight and the buzzer off, hold the panel and touch in reset and drop SYS_EN,
+ * and waits for the outcome (8 s at most, longer than the task's worst case); from then on the task writes nothing more
+ * to the CH32, even when it failed. Returns whether it was done. On battery the power goes at once, or once the key
+ * is released; on USB it stays. Blocks: call it from a task of its own, never from LVGL context. */
+bool lp_board_release_power(void);
+
+/* Deep sleep until the power key is pressed, which starts the app from the beginning; call it with the key released,
+ * or it wakes at once. Without a wake by the key it restarts instead. Does not return. */
+void lp_board_sleep_until_key(void);
 
 #endif

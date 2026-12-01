@@ -15,6 +15,7 @@
 #include "freertos/task.h"
 #include "lifepad/ui.h"
 #include "logring.h"
+#include "power.h"
 #include "rtc.h"
 #include "lvgl.h"
 #include "sdcard.h"
@@ -76,6 +77,7 @@ void app_main(void)
         .set_backlight = lp_board_set_backlight,
         .play_sound = lp_board_play_sound,
         .read_battery = lp_board_read_battery,
+        .read_power_key = lp_board_power_key,
     };
     platform.build_date = esp_app_get_description()->date;
     if (clock_err == ESP_OK) {
@@ -111,6 +113,13 @@ void app_main(void)
     err = lp_usblink_init(board.panel);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "No USB link (%s); no screenshots or clock setting over USB", esp_err_to_name(err));
+    }
+    /* Without it the key still sleeps and wakes the screen, but nothing switches the board off. */
+    err = lp_power_init();
+    if (err == ESP_OK) {
+        platform.power_off = lp_power_off;
+    } else {
+        ESP_LOGE(TAG, "Power task did not start (%s); the board cannot switch itself off", esp_err_to_name(err));
     }
     lp_settings_defaults(&settings);
     const uint32_t seed = hardware_seed();

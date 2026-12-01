@@ -84,7 +84,7 @@ The simulator keeps its game in `lifepad.sav` and `lifepad_records.sav`, and a f
 
 - `core/`: hardware-independent game logic and LVGL screens, plus unit tests. `core/assets/` holds generated fonts, icons and the dice and coin images.
 - `sim/`: desktop simulator (SDL2 window, mouse acts as touch).
-- `firmware/`: ESP-IDF project for the board (Rev 4.0): display, touch, backlight, buzzer, saving in NVS, the microSD card and the LVGL port; the clock and the battery are still to come. See [firmware/README.md](firmware/README.md).
+- `firmware/`: ESP-IDF project for the board (Rev 4.0): display, touch, backlight, buzzer, saving in NVS, the microSD card, the clock, the battery, the power key and the LVGL port. See [firmware/README.md](firmware/README.md).
 - `web/`: the project page. `python scripts/build_site.py` assembles it with the design guide (and the firmware, once built) into `build/site`.
 - `tools/`: Python scripts that regenerate `core/assets/`.
 - `design/`: screen sketches and user guide (`mockups.html`), the design rules (`design-rules.md`), brand files and the ideas for what comes next (`ideas.md`).

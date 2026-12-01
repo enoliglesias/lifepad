@@ -111,7 +111,7 @@ Built: see `knowledge/architecture/firmware.md` (Battery) and `knowledge/domain/
 - **Plugged in, full.** A full cell on a charger with no computer, or on a computer that suspended its USB port, reads as on battery: find another hint if it matters.
 - **Power hold.** `SYS_EN` (CH32 EXIO5) has to stay high, or the board switches off when it runs on battery. The boot raises it right after finding the CH32; check on battery that a restart (`esp_restart()`, a panic) does not switch the board off.
 - **The cells.** The main cell is an EEMB 103454, 2000 mAh, with a JST PH2.0 plug for header J1. Check both connectors' polarity against the silkscreen before plugging them in, and watch the first charge.
-- **The power key** is sensed on GPIO16 (`SYS_OUT`); what a press should do is not designed yet.
+- **The power key** (GPIO16, `SYS_OUT`) is built: see `knowledge/architecture/firmware.md` (Power) and `knowledge/domain/power.md`. Checked on USB (tap, hold, deep sleep, wake by the key). Still to check on battery: that the power goes on the key's release, how long the boot takes to raise `SYS_EN` after a press, the battery empty card at 0 % and the switch-off after 30 minutes asleep.
 
 ### I2C
 

@@ -33,6 +33,8 @@ static indicator_t s_indicators[INDICATORS_MAX];
 static uint8_t s_count;
 /* What the indicators show now. */
 static lp_battery_state_t s_state = LP_BATTERY_HIDDEN;
+/* Empty readings in a row (lp_battery_empty). */
+static uint8_t s_empty_reads;
 static uint8_t s_percent;
 
 static indicator_t *add_indicator(void)
@@ -131,6 +133,11 @@ static void show(indicator_t *ind)
     }
 }
 
+bool lpui_battery_on_battery(void)
+{
+    return s_state == LP_BATTERY_NORMAL || s_state == LP_BATTERY_LOW;
+}
+
 static void read_and_show(void)
 {
     const lp_ui_platform_t *platform = lpui_state.platform;
@@ -138,6 +145,14 @@ static void read_and_show(void)
     const bool have_reading = platform != NULL && platform->read_battery != NULL && platform->read_battery(&reading);
     const lp_battery_state_t state = lp_battery_state(have_reading ? &reading : NULL, s_state);
     const uint8_t percent = state == LP_BATTERY_HIDDEN ? 0 : reading.percent;
+    if (lp_battery_empty(&s_empty_reads, have_reading ? &reading : NULL)) {
+        lpui_power_battery_empty();
+    } else if (state != LP_BATTERY_NORMAL && state != LP_BATTERY_LOW) {
+        lpui_power_battery_ok();
+    }
+    if (state == LP_BATTERY_LOW && s_state != LP_BATTERY_LOW) {
+        lpui_play_sound(LP_SOUND_ALERT);
+    }
     if (state == s_state && percent == s_percent) {
         return;
     }

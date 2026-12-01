@@ -7,6 +7,7 @@
 #include "custom_io_expander_ch32v003.h"
 #include "driver/usb_serial_jtag.h"
 #include "driver/gpio.h"
+#include "driver/rtc_io.h"
 #include "driver/i2c_master.h"
 #include "esp_check.h"
 #include "esp_io_expander.h"
@@ -18,6 +19,8 @@
 #include "esp_lcd_touch_gt911.h"
 #include "esp_log.h"
 #include "esp_rom_sys.h"
+#include "esp_system.h"
+#include "esp_sleep.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -98,6 +101,21 @@ _Static_assert(configTICK_RATE_HZ >= 1000, "sound steps are timed in ticks and n
 /* What the board task's notification bits ask for; the values themselves wait in the atomics below. */
 #define NOTIFY_BACKLIGHT (1u << 0)
 #define NOTIFY_SOUND (1u << 1)
+#define NOTIFY_RELEASE (1u << 2)
+/* The power key's sense line (SYS_OUT): pulled up on the board, low while the key is pressed. */
+#define POWER_KEY GPIO_NUM_16
+/* The board task tries the release this many times, this far apart. Each CH32 transfer can wait out the driver's 1 s
+ * timeout, so lp_board_release_power waits longer than the worst case (3 tries of two transfers). */
+#define RELEASE_ATTEMPTS 3
+#define RELEASE_RETRY_MS 20
+#define RELEASE_WAIT_MS 8000
+#define RELEASE_STEP_MS 10
+
+typedef enum {
+    RELEASE_PENDING,
+    RELEASE_DONE,
+    RELEASE_FAILED,
+} release_t;
 
 /* ST7701 init commands for this panel, from Waveshare's board support package for this board
  * (waveshare/esp32_s3_touch_lcd_4 3.0.0, Apache License 2.0). */
@@ -145,6 +163,10 @@ static TaskHandle_t s_task;
 /* Written from LVGL context, read by the board task after the notification that follows each write. */
 static atomic_uint s_backlight_percent;
 static atomic_uint s_sound;
+/* Set by the board task once it tried to let go of the power (a release_t), read by lp_board_release_power. */
+static atomic_uint s_release;
+/* Whether GPIO16 was set up: without it the key reads as never pressed. */
+static bool s_key_ready;
 /* Written by the board task (and lp_board_init before it), copied by the readers, under s_battery_mux. */
 static portMUX_TYPE s_battery_mux = portMUX_INITIALIZER_UNLOCKED;
 static lp_board_battery_t s_battery;
@@ -241,7 +263,13 @@ static esp_err_t ch32_start(void)
         vTaskDelay(pdMS_TO_TICKS(20 * (attempt + 1)));
     }
     ESP_RETURN_ON_ERROR(err, TAG, "CH32V003 not found at 0x%02X", CUSTOM_IO_EXPANDER_I2C_CH32V003_ADDRESS);
-    ESP_RETURN_ON_ERROR(esp_io_expander_set_level(s_ch32, CH32_SYS_EN | CH32_SD_D3, 1), TAG, "power hold");
+    /* After a brownout the cell is likely empty: holding the power would only restart the board again and again
+     * under load. Without the hold it switches off on battery, and runs on as usual on USB. */
+    const bool hold = esp_reset_reason() != ESP_RST_BROWNOUT;
+    if (!hold) {
+        ESP_LOGW(TAG, "Started after a brownout: not holding the power");
+    }
+    ESP_RETURN_ON_ERROR(esp_io_expander_set_level(s_ch32, (hold ? CH32_SYS_EN : 0) | CH32_SD_D3, 1), TAG, "power hold");
     ESP_RETURN_ON_ERROR(esp_io_expander_set_dir(s_ch32, CH32_INPUTS, IO_EXPANDER_INPUT), TAG, "CH32 inputs");
     ESP_RETURN_ON_ERROR(custom_io_expander_set_pwm(s_ch32, CH32_PWM_MAX), TAG, "backlight off");
     ESP_RETURN_ON_ERROR(esp_io_expander_set_dir(s_ch32, CH32_OUTPUTS, IO_EXPANDER_OUTPUT), TAG, "CH32 outputs");
@@ -253,6 +281,38 @@ static esp_err_t ch32_start(void)
     vTaskDelay(pdMS_TO_TICKS(RESET_SETTLE_MS));
     check_outputs();
     return ESP_OK;
+}
+
+/* The power key as a plain input. A wake from the power-off sleep leaves it an RTC pin, which gpio_config does not
+ * undo. */
+static esp_err_t power_key_start(void)
+{
+    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0) {
+        ESP_LOGI(TAG, "Woke by the power key");
+    }
+    rtc_gpio_deinit(POWER_KEY);
+    const gpio_config_t config = {
+        .pin_bit_mask = 1ULL << POWER_KEY,
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    return gpio_config(&config);
+}
+
+/* Turns the backlight off, then drops SYS_EN, the buzzer and both resets in one write of the outputs, from the
+ * driver's copy like buzzer_off_forced. The panel and the touch controller held in reset draw little and keep no
+ * image while the board sleeps on USB; the boot pulses both resets anyway. The outputs are written even when the
+ * backlight write failed: SYS_EN is what matters. */
+static esp_err_t release_power(void)
+{
+    const esp_err_t backlight = custom_io_expander_set_pwm(s_ch32, CH32_PWM_MAX);
+    uint32_t outputs = 0;
+    ESP_RETURN_ON_ERROR(s_ch32->read_output_reg(s_ch32, &outputs), TAG, "outputs");
+    const uint32_t off = CH32_BUZZER | CH32_SYS_EN | CH32_LCD_RESET | CH32_TOUCH_RESET;
+    const esp_err_t err = s_ch32->write_output_reg(s_ch32, outputs & ~off);
+    return err != ESP_OK ? err : backlight;
 }
 
 static esp_err_t panel_start(esp_lcd_panel_handle_t *panel)
@@ -540,6 +600,23 @@ static void board_task(void *arg)
         uint32_t bits = 0;
         xTaskNotifyWait(0, UINT32_MAX, &bits, wait);
         now = xTaskGetTickCount();
+        if (bits & NOTIFY_RELEASE) {
+            esp_err_t err = ESP_FAIL;
+            for (int attempt = 0; attempt < RELEASE_ATTEMPTS && err != ESP_OK; attempt++) {
+                if (attempt > 0) {
+                    vTaskDelay(pdMS_TO_TICKS(RELEASE_RETRY_MS));
+                }
+                err = release_power();
+            }
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "Could not let go of the power (%s)", esp_err_to_name(err));
+            }
+            atomic_store(&s_release, err == ESP_OK ? RELEASE_DONE : RELEASE_FAILED);
+            /* Nothing more goes to the CH32: a sound or the backlight would undo the release. */
+            for (;;) {
+                vTaskDelay(portMAX_DELAY);
+            }
+        }
         if (bits & NOTIFY_BACKLIGHT) {
             percent = atomic_load(&s_backlight_percent);
             backlight.pending = true;
@@ -591,6 +668,12 @@ esp_err_t lp_board_init(lp_board_t *board)
     ESP_RETURN_ON_FALSE(s_i2c == NULL, ESP_ERR_INVALID_STATE, TAG, "board already started");
     ESP_RETURN_ON_ERROR(i2c_start(), TAG, "I2C bus");
     ESP_RETURN_ON_ERROR(ch32_start(), TAG, "CH32V003");
+    /* Optional: without it the key reads as never pressed. */
+    const esp_err_t key_err = power_key_start();
+    s_key_ready = key_err == ESP_OK;
+    if (!s_key_ready) {
+        ESP_LOGW(TAG, "No power key (%s)", esp_err_to_name(key_err));
+    }
     esp_lcd_panel_handle_t panel = NULL;
     ESP_RETURN_ON_ERROR(panel_start(&panel), TAG, "display");
     esp_lcd_touch_handle_t touch = touch_start();
@@ -652,6 +735,35 @@ bool lp_board_read_battery(lp_battery_t *battery)
         .percent = read.percent,
     };
     return true;
+}
+
+bool lp_board_power_key(void)
+{
+    return s_key_ready && gpio_get_level(POWER_KEY) == 0;
+}
+
+bool lp_board_release_power(void)
+{
+    if (s_task == NULL) {
+        return false;
+    }
+    xTaskNotify(s_task, NOTIFY_RELEASE, eSetBits);
+    for (int waited = 0; waited < RELEASE_WAIT_MS && atomic_load(&s_release) == RELEASE_PENDING;
+         waited += RELEASE_STEP_MS) {
+        vTaskDelay(pdMS_TO_TICKS(RELEASE_STEP_MS));
+    }
+    return atomic_load(&s_release) == RELEASE_DONE;
+}
+
+void lp_board_sleep_until_key(void)
+{
+    const esp_err_t err = s_key_ready ? esp_sleep_enable_ext0_wakeup(POWER_KEY, 0) : ESP_ERR_INVALID_STATE;
+    if (err != ESP_OK) {
+        /* Asleep with no way to wake but unplugging: start again instead. */
+        ESP_LOGW(TAG, "No wake by the power key (%s): restarting", esp_err_to_name(err));
+        esp_restart();
+    }
+    esp_deep_sleep_start();
 }
 
 void lp_board_play_sound(lp_sound_t sound)

@@ -35,7 +35,8 @@ The visual and interaction specification is `design/mockups.html` (1:1 sketches 
 | `ui_records.c` | The Records page of the pager and its Player and Group sub-screens. |
 | `ui_card.c` | The microSD card: the settings backup it reads, writes and restores, the game archive line it hands over when a game ends, the microSD card sub-screen and the restore offer at boot. |
 | `ui_wifi.c` | The Wi-Fi sub-screen (its states, the two QR codes, the timeout) and the functions the companion page's server calls under the LVGL lock. |
-| `ui_battery.c` | The battery indicators (main menu, game menu, the low-battery badge on each table's hub), the 5 s reading timer and their refresh. |
+| `ui_battery.c` | The battery indicators (main menu, game menu, the low-battery badge on each table's hub), the 5 s reading timer and their refresh, the low-battery alert, and the empty-battery check that hands over to `ui_power.c`. |
+| `ui_power.c` | The power key (polled every 30 ms), the hold card, the Switching off card and the battery empty card on `lv_layer_top()`, and switching off ([power](../domain/power.md)). |
 | `ui_internal.h` | Declarations shared by those files only. |
 
 Symbols shared between these files use the `lpui_` prefix (`lpui_state`, `lpui_button`, ...), never `ui_`, because the board vendor's demos and SquareLine Studio exports define global `ui_*` symbols that would collide at link time. Generated assets live in `core/assets/` ([ADR 0003](../adr/0003-generated-fonts-and-icons.md)).
@@ -167,14 +168,37 @@ Indicators only, never controls; the rule is in [battery](../domain/battery.md).
 - **Main menu**: top right of the screen, left of the Go to button (`TOP_RIGHT`, -92, 38: right edge 92 px in, centered on the status line, across from the logo), on the menu screen itself, outside the pager, so it stays still while the pages scroll.
 - **Game menu**: in the title row (`TOP_RIGHT`, -(20 + 48 + 14), 31: left of the rotate button and centered on it), so it turns with the menu.
 - **Hub badge**: when low, a 40x22 pill in `surface` with a 2 px `loss` border and the battery centered in `loss`, floating (outside the hub's column layout) from the bottom of the hub of every table: `BOTTOM_MID`, 0, 18, so it sits 4 px inside the hub's border and stays clear of the clock when the hub grows. The hub is overflow-visible, and while the badge shows it gets an 18 px ext draw size (0 otherwise, so a press on the hub does not redraw a larger area), since LVGL 9.2 draws and hit-tests an overflow-visible object's children only that far beyond its edges. The badge is clickable and bubbles its click to the hub, so a tap on it, even on the part over the panels, acts as a tap on the hub (game menu; cancel while picking; summary after the end) and never changes a life.
-- When `platform->read_battery` is set, the UI reads it at startup and every 5 s (it only copies a cached value), and redraws the indicators only when the state or the percentage changed; without it there is no timer and every indicator stays hidden. There are no pop-ups, and the battery never sounds ([sound](../domain/sound.md)).
+- When `platform->read_battery` is set, the UI reads it at startup and every 5 s (it only copies a cached value), and redraws the indicators only when the state or the percentage changed; without it there is no timer and every indicator stays hidden. Entering the low state asks for the alert once ([sound](../domain/sound.md)); each reading also feeds `lp_battery_empty`, which opens the battery empty card (see Power), and a reading that is not on battery closes it.
 - The pool holds the two menu indicators plus one badge per table (`LPUI_TABLE_COUNT`); past it, an indicator is not built and LVGL logs a warning.
 
 ## Brightness, dim and sleep
 
 - Brightness goes to `platform->set_backlight` at startup and on every change.
 - While Wi-Fi is starting or on (`lpui_wifi_is_on`), the idle check neither dims nor sleeps, and undoes a dim, so the QR codes stay readable.
-- A 1 s UI timer reads `lv_display_get_inactive_time`. After 60 s it dims to a quarter of the brightness (at least 5 %) if enabled; the next touch restores it within a second and, unlike sleep, reaches the screen. After the sleep time (unless "never", or a table is shown with "stay awake during a game" on) it sets the backlight to 0 and shows a black, clickable overlay on `lv_layer_sys()`. The first touch only removes the overlay and restores the brightness; it never reaches the screen below.
+- A 1 s UI timer reads `lv_display_get_inactive_time`. After 60 s it dims to a quarter of the brightness (at least 5 %) if enabled; the next touch restores it within a second and, unlike sleep, reaches the screen. After the sleep time (unless "never", or a table is shown with "stay awake during a game" on) it sets the backlight to 0 and shows a black, clickable overlay on `lv_layer_sys()` (`lpui_sleep_now`, which a tap of the power key also calls, whatever the settings). The first touch only removes the overlay and restores the brightness (`lpui_wake`, also a tap of the key); it never reaches the screen below. Asleep on battery for 30 minutes, the board switches off (see Power).
+
+## Power
+
+Shared cards, so they face the bottom edge. One 360x260 card on `lv_layer_top()`, centered and reused for all three, over one full-screen scrim (`#050608` at 72 %, clickable, so no touch reaches what is below). It sits above any sheet and below the sleep overlay on `lv_layer_sys()`:
+- `surface`, radius 22, 1 px `line` border;
+- the title in ExtraBold 28 (`lp_font_value_28`, `TOP_MID` y 136) and the caption in Bold 14 (`text-2`, centered, wrapping at 312 px, `TOP_MID` y 180).
+
+They are built once at startup, so only one shows at a time. The rules are in [power](../domain/power.md).
+
+- **Key.** When `platform->read_power_key` is set, a 30 ms timer samples it into `lp_power_key_update`.
+  - A tap sleeps the screen (`lpui_sleep_now`) or wakes it (`lpui_wake`, which also restarts LVGL's inactivity time, so the idle timer does not put it back to sleep). While the battery empty card shows, a tap on an awake screen does nothing.
+  - `HOLD_SHOW` wakes the screen if needed and opens the hold card; each sample then sets its ring from `lp_power_key_progress`. While the battery empty card shows, it stays in place (no ring).
+  - `HOLD_CANCEL` closes the hold card. `HOLD_OFF` wakes the screen and switches off; without `platform->power_off` it closes the hold card instead.
+- **Hold card.** A 96x96 `lv_arc` at `TOP_MID` y 24: 8 px wide, track in `line`, indicator in `accent` with round ends, from the top, clockwise, 0..100. Centered in it, the 40 px power icon (`lp_icon_power_40`) in `text`. Title "Hold to switch off", caption "Let go to keep playing."
+- **Switching off.** The same arc full, title "Switching off", caption "The game is saved. Press the key to switch on." The steps, in `lpui_power_off`, once:
+  1. it stops the key timer and the countdown, and shows the card with the arc full;
+  2. it saves at once (`lpui_save_now`: the game even if only the clocks moved, the records and the card's backup);
+  3. it draws the frame (`lv_refr_now`) and calls `platform->power_off`.
+
+  The card stays. Called by the asleep-on-battery check, it does not wake the screen: the card is drawn under the sleep overlay and the screen stays dark.
+- **Battery empty.** A 78x42 battery (`lp_icon_battery_empty_78`, the indicator's drawing at 3x with a 6x18 px sliver of fill) in `loss` at `TOP_MID` y 51, title "Battery empty", caption "Switching off in N s to keep the game. Plug it in to keep playing.", counting down from 10 once a second, then switching off as above. `lpui_power_battery_empty` opens it, waking the screen and asking for the alert. `lpui_power_battery_ok` closes it while it counts. It replaces an open hold card (that hold can then only switch off sooner); it does not open after switching off or without `platform->power_off`.
+- **Asleep on battery.** The 1 s idle timer switches off after 30 minutes asleep while `lpui_battery_on_battery` (the state normal or low); while asleep off battery it keeps restarting the count. After `lpui_power_off` (`lpui_power_is_off`) the 3 s save check writes nothing more.
+- Without `platform->power_off` the hold card still opens and closes (a hold that reaches 2 s closes it), but nothing switches off and the automatic rules do nothing.
 
 ## Sound
 
