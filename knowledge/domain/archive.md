@@ -17,7 +17,7 @@ Every finished game as one line of a CSV file the host keeps (on the board, `lif
 | Column | Value |
 |---|---|
 | `id` | `lp_records_game_key` of the statistics as 8 hex digits: the same game keeps it after a winner fix |
-| `date` | when the game ended (for a winner fix, when it was fixed), from `platform->read_time`; empty when the clock is not set (always, on the board for now) |
+| `date` | when the game ended (for a winner fix, when it was fixed), from `platform->read_time`; empty when the clock is not set (on the board, until the companion page or the USB link sets it) |
 | `format` | `commander` or `standard` |
 | `players` | 2 to 4 |
 | `match_game` | in a best-of-three match, which game this was (1 to 3); otherwise empty |

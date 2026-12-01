@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Serves companion/index.html with a fake API, to work on the companion page without the board.
 
-    python scripts/companion_mock.py [--port 8080] [--update-error CODE] [--rolled-back VERSION]
+    python scripts/companion_mock.py [--port 8080] [--update-error CODE] [--rolled-back VERSION] [--clock-unset]
 
 Open http://localhost:8080/ (add ?lang=es for a pad in Spanish). The answers follow
 knowledge/architecture/companion.md; what the page sends is printed here. A firmware upload is checked like the
 board checks its first bytes and written nowhere; --update-error makes it fail with that answer, and --rolled-back
-shows a version that did not start.
+shows a version that did not start. The pad's clock follows this computer's until the page sets it; --clock-unset
+starts it unset, as a board without a backup cell after a power cut.
 """
 import argparse
+import datetime
 import http.server
 import json
 import pathlib
@@ -93,6 +95,7 @@ for i, (date, fmt, n, w, name, length) in enumerate([
 GAMES_CSV = "\r\n".join(GAMES) + "\r\n"
 
 state = {"lang": "en", "settings": SETTINGS, "requests": 0, "update_error": None, "rolled_back": None,
+         "clock_offset": 0.0,
          "log": [f"I ({i * 37}) lifepad: boot step {i}" for i in range(1, 40)]}
 SLOT_SIZE = 4 * 1048576
 # lp_update_check: the image header's magic byte and chip id (ESP32-S3), the app description's magic and project.
@@ -144,7 +147,7 @@ def status():
                      "rolled_back": state["rolled_back"]},
         "chip": {"model": "ESP32-S3", "revision": "0.2", "cores": 2, "mhz": 240, "flash": 16 * 1048576,
                  "psram": 8 * 1048576, "mac": "44:bd:8d:f8:15:79", "temp_c": 41.5 + random.random()},
-        "running": {"uptime_s": int(up) + 5400, "reset": "power on"},
+        "running": {"uptime_s": int(up) + 5400, "reset": "power on", "clock": pad_clock()},
         "memory": {"internal": {"free": 33_100 + random.randint(-900, 900), "min": 17_800, "largest": 16_384},
                    "psram": {"free": 4_267_408, "min": 4_250_112, "largest": 4_128_768},
                    "lvgl": {"used": 463_848, "free": 522_120, "largest": 522_120, "frag": 0}},
@@ -186,8 +189,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                               for l in state["settings"].split("\n"))
             return self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         if url.path == "/api/info":
-            return self.send(200, json.dumps({"version": "0.3.0", "lang": state["lang"], "network": "Lifepad-7F3A", "card": True}),
-                             "application/json")
+            return self.send(200, json.dumps({"version": "0.3.0", "lang": state["lang"], "network": "Lifepad-7F3A", "card": True,
+                                              "clock": pad_clock()}), "application/json")
         if url.path == "/api/settings":
             return self.send(200, state["settings"])
         if url.path == "/api/records":
@@ -239,7 +242,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return self.send(200, json.dumps({"version": version}), "application/json")
 
     def do_PUT(self):
-        if urllib.parse.urlparse(self.path).path != "/api/settings":
+        path = urllib.parse.urlparse(self.path).path
+        if path == "/api/time":
+            return self.put_time()
+        if path != "/api/settings":
             return self.send(404, "Not found")
         text = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8", "replace")
         lines = text.replace("\r\n", "\n").split("\n")
@@ -256,8 +262,30 @@ class Handler(http.server.BaseHTTPRequestHandler):
             state["lang"] = new["language"]
         return self.send(204)
 
+    def put_time(self):
+        text = self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 64)).decode("ascii", "replace")
+        try:
+            if not re.fullmatch(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d", text):
+                raise ValueError(text)
+            when = datetime.datetime.strptime(text.replace("T", " "), "%Y-%m-%d %H:%M:%S")
+            if not 2000 <= when.year <= 2099:
+                raise ValueError(text)
+        except ValueError:
+            print(f"PUT /api/time refused: {text!r}")
+            return self.send(400, "Bad time")
+        state["clock_offset"] = (when - datetime.datetime.now()).total_seconds()
+        print(f"PUT /api/time: {text}")
+        return self.send(204)
+
     def log_message(self, fmt, *args):
         pass
+
+
+def pad_clock():
+    """The pad's local time as the board sends it, or None while it is not set."""
+    if state["clock_offset"] is None:
+        return None
+    return (datetime.datetime.now() + datetime.timedelta(seconds=state["clock_offset"])).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def main():
@@ -266,7 +294,10 @@ def main():
     parser.add_argument("--update-error", choices=["bad-image", "too-big", "busy", "flash"],
                         help="answer a good firmware upload with this error")
     parser.add_argument("--rolled-back", metavar="VERSION", help="report an update to VERSION that did not start")
+    parser.add_argument("--clock-unset", action="store_true", help="start with the pad's clock not set")
     args = parser.parse_args()
+    if args.clock_unset:
+        state["clock_offset"] = None
     state["update_error"] = args.update_error
     state["rolled_back"] = args.rolled_back
     server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler)

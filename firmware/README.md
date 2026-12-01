@@ -94,10 +94,11 @@ Built: see `knowledge/domain/persistence.md` and the storage notes in `knowledge
 
 ### Clock
 
-- **The chip.** The PCF85063 is at 0x51 on the shared I2C bus. Its backup cell is rechargeable (an ML1220) and plugs into the 1.25 mm `BAT1` header.
-- **Local time.** Keep the clock in local time, since the UI shows dates with no time zone. At boot, read it from a task (not from LVGL) and set the system clock.
-- **`read_time`.** It returns that wall clock, or false while the clock has never been set (the chip's oscillator-stop flag), so games show as "Game N" until then.
-- **Setting it.** Setting the time needs a screen or the serial console; to be designed.
+Built: see `knowledge/architecture/firmware.md` (Clock). The companion page sets it when it opens, and `scripts/board_time.py COM3` over the cable. Still open:
+
+- **The chip.** The PCF85063 is at 0x51 on the shared I2C bus. Its backup cell must be rechargeable (lithium manganese, such as an ML2032 in a Raspberry Pi 5 battery holder): the board charges it. It plugs into the `RTC` header (`BAT1`, + on the left), the same 2-pin JST SH connector as the Raspberry Pi 5's RTC battery, which the Waveshare wiki links. The official Raspberry Pi RTC battery (a Panasonic ML-2020) fits as it comes. Waveshare's version has the same plug, but its 25 mAh cell is lithium-ion (LIR2025, which a lithium manganese charge leaves half full) and its 180 mAh one is not rechargeable. Laptop CMOS cells use other connectors.
+- **Holding the time.** With a backup cell in, set the clock, unplug the board for a few minutes (battery out too) and plug it back: the boot log should read `Clock: <the time>`, not `Clock not set`.
+- **Drift.** Compare the pad's time on the status page with a phone after a few days; the chip's offset register can correct a steady drift.
 
 ### Battery
 

@@ -37,13 +37,14 @@ Install ESP-IDF v5.5.6 (Espressif's offline installer on Windows, opening its "E
 - `idf.py merge-bin -o lifepad-esp32s3.bin` joins bootloader, partition table, `otadata` and app into one image for address 0 (`build/lifepad-esp32s3.bin`), which ends before the `lp_state` partition and so keeps the saves. The companion page's update takes the same file ([companion](../architecture/companion.md), Updating the firmware).
 - Updating over Wi-Fi: Settings → Wi-Fi on the board, join from a phone or a computer, System → Choose a firmware file, then Install. `lifepad.bin` from `build/` works as well as the merged image. A change to `partitions.csv` or the bootloader's options still needs a USB flash. `idf.py app-flash` writes only `ota_0` and leaves `otadata`: on a board running `ota_1` the old app keeps booting, so use `idf.py flash`.
 - A screenshot of the board over the cable: `python scripts/board_shot.py COM3 shot.png` with ESP-IDF's Python (it needs pyserial), while nothing else holds the port (close `idf.py monitor`). It is the screen as it is, at 480x480, to compare with `design/mockups.html` and the simulator.
+- Setting the board's clock over the cable: `python scripts/board_time.py COM3` sends the computer's local time (the companion page also sets it when it opens).
 - If the port disappears (a crash loop on the USB pins), hold BOOT, press RESET and release BOOT: the board waits in download mode.
 
 After changing `sdkconfig.defaults`, delete `firmware/sdkconfig` (or run `idf.py fullclean`) so the new defaults apply; `idf.py menuconfig` changes only the local `sdkconfig`.
 
 ## The companion page
 
-- `companion/index.html` is the page the board serves over Wi-Fi ([companion](../architecture/companion.md)). To work on it without the board, run `python scripts/companion_mock.py` and open `http://localhost:8080/`: it serves the page with a fake API (sample settings, records, status and log) and prints what the page sends. `?lang=es` switches the fake pad to Spanish. A firmware upload is checked like the board's first bytes and written nowhere; `--update-error bad-image` (or `too-big`, `busy`, `flash`) makes a good one fail, and `--rolled-back 0.3.1` shows the rollback notice.
+- `companion/index.html` is the page the board serves over Wi-Fi ([companion](../architecture/companion.md)). To work on it without the board, run `python scripts/companion_mock.py` and open `http://localhost:8080/`: it serves the page with a fake API (sample settings, records, status and log) and prints what the page sends. `?lang=es` switches the fake pad to Spanish. A firmware upload is checked like the board's first bytes and written nowhere; `--update-error bad-image` (or `too-big`, `busy`, `flash`) makes a good one fail, and `--rolled-back 0.3.1` shows the rollback notice. The fake pad's clock follows the computer's until the page sets it; `--clock-unset` starts it unset, so the page sets it when it opens.
 - The firmware build gzips and embeds it, so a change to the page needs a firmware build to reach the board.
 
 ## Releases and the project page

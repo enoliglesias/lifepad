@@ -3,7 +3,7 @@
 
     python scripts/board_shot.py COM3 shot.png
 
-The board must run firmware with the USB link (knowledge/architecture/firmware.md, USB screenshots) and nothing
+The board must run firmware with the USB link (knowledge/architecture/firmware.md, USB link) and nothing
 else may hold the port (close idf.py monitor). The board is not reset: DTR and RTS stay low. Needs pyserial, which
 ESP-IDF's Python has.
 """

@@ -15,10 +15,12 @@
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
 #include "lifepad/backup.h"
+#include "lifepad/clock.h"
 #include "lifepad/export.h"
 #include "lifepad/shots.h"
 #include "lifepad/ui.h"
 #include "logring.h"
+#include "rtc.h"
 #include "sdcard.h"
 #include "status.h"
 #include "update.h"
@@ -92,10 +94,16 @@ static esp_err_t on_info(httpd_req_t *req)
     lvgl_port_unlock();
     lp_wifi_status_t wifi = {0};
     lp_wifi_read(&wifi);
+    char clock[LP_CLOCK_TEXT_SIZE + 2] = "null";
+    char text[LP_CLOCK_TEXT_SIZE];
+    if (lp_rtc_text(text)) {
+        snprintf(clock, sizeof clock, "\"%s\"", text);
+    }
     /* The version (UI_VERSION) and the network name hold no quotes or backslashes. */
-    const int len = snprintf(s_buf, WEB_BUF_SIZE, "{\"version\":\"%s\",\"lang\":\"%s\",\"network\":\"%s\",\"card\":%s}",
+    const int len = snprintf(s_buf, WEB_BUF_SIZE,
+                             "{\"version\":\"%s\",\"lang\":\"%s\",\"network\":\"%s\",\"card\":%s,\"clock\":%s}",
                              esp_app_get_description()->version, language == LP_LANGUAGE_SPANISH ? "es" : "en",
-                             wifi.name, lp_sdcard_path(LP_SDCARD_GAMES) != NULL ? "true" : "false");
+                             wifi.name, lp_sdcard_path(LP_SDCARD_GAMES) != NULL ? "true" : "false", clock);
     if (len <= 0 || len >= WEB_BUF_SIZE) {
         return send_error(req, "500 Internal Server Error");
     }
@@ -219,6 +227,35 @@ static esp_err_t on_put_settings(httpd_req_t *req)
         return send_error(req, "400 Bad Request");
     }
     ESP_LOGI(TAG, "Settings applied from the page");
+    begin(req, "text/plain");
+    httpd_resp_set_status(req, "204 No Content");
+    return httpd_resp_send(req, NULL, 0);
+}
+
+/* The body is the phone's local time; a little room past its 19 characters lets a stray line end be refused by the
+ * parser rather than cut off. */
+static esp_err_t on_put_time(httpd_req_t *req)
+{
+    char body[LP_CLOCK_TEXT_SIZE + 4];
+    if (req->content_len == 0 || req->content_len >= sizeof body) {
+        return send_error(req, "400 Bad Request");
+    }
+    size_t got = 0;
+    while (got < req->content_len) {
+        const int n = recv_some(req, body + got, req->content_len - got);
+        if (n < 0) {
+            return ESP_FAIL;
+        }
+        got += (size_t)n;
+    }
+    body[got] = '\0';
+    lp_clock_t clock;
+    if (!lp_clock_parse(body, &clock)) {
+        return send_error(req, "400 Bad Request");
+    }
+    if (lp_rtc_set(&clock) != ESP_OK) {
+        return send_error(req, "500 Internal Server Error");
+    }
     begin(req, "text/plain");
     httpd_resp_set_status(req, "204 No Content");
     return httpd_resp_send(req, NULL, 0);
@@ -361,6 +398,7 @@ esp_err_t lp_web_start(void)
         {.uri = "/api/info", .method = HTTP_GET, .handler = on_info},
         {.uri = "/api/settings", .method = HTTP_GET, .handler = on_get_settings},
         {.uri = "/api/settings", .method = HTTP_PUT, .handler = on_put_settings},
+        {.uri = "/api/time", .method = HTTP_PUT, .handler = on_put_time},
         {.uri = "/api/update", .method = HTTP_POST, .handler = on_update},
         {.uri = "/api/records", .method = HTTP_GET, .handler = on_records},
         {.uri = "/api/status", .method = HTTP_GET, .handler = on_status},

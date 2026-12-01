@@ -27,6 +27,7 @@
 #include "lifepad/export.h"
 #include "lifepad/ui.h"
 #include "lvgl.h"
+#include "rtc.h"
 #include "sdcard.h"
 #include "storage.h"
 #include "update.h"
@@ -292,8 +293,11 @@ size_t lp_status_json(char *out, size_t size)
     put(&j, "{");
     put_firmware(&j);
     put_chip(&j);
-    put(&j, ",\"running\":{\"uptime_s\":%llu,\"reset\":\"%s\"}", (unsigned long long)(esp_timer_get_time() / 1000000),
-        reset_reason());
+    char clock[LP_CLOCK_TEXT_SIZE];
+    const bool clock_set = lp_rtc_text(clock);
+    put(&j, ",\"running\":{\"uptime_s\":%llu,\"reset\":\"%s\",\"clock\":%s%s%s}",
+        (unsigned long long)(esp_timer_get_time() / 1000000), reset_reason(), clock_set ? "\"" : "",
+        clock_set ? clock : "null", clock_set ? "\"" : "");
     ui_state_t ui;
     read_ui(&ui);
     put(&j, ",\"memory\":{");

@@ -15,8 +15,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
 #include "freertos/task.h"
+#include "lifepad/clock.h"
 #include "lifepad/ui.h"
 #include "logring.h"
+#include "rtc.h"
 
 static const char *TAG = "usb";
 
@@ -30,10 +32,12 @@ static const char *TAG = "usb";
 /* A computer that stops reading for this long ends the answer. */
 #define USB_WRITE_WAIT_MS 1000
 #define USB_LOCK_MS 2000
-#define USB_LINE_MAX 32
+/* The longest command, "lifepad time YYYY-MM-DD HH:MM:SS", is 32 characters. */
+#define USB_LINE_MAX 48
 #define SHOT_BYTES (LP_SCREEN_W * LP_SCREEN_H * 2)
 
 static const char k_shot_command[] = "lifepad shot";
+static const char k_time_command[] = "lifepad time ";
 
 static bool s_started;
 static esp_lcd_panel_handle_t s_panel;
@@ -97,6 +101,14 @@ static void send_shot(void)
     }
 }
 
+/* `text` is what follows the command: a local time as lp_clock_parse reads it. */
+static void set_time(const char *text)
+{
+    lp_clock_t clock;
+    const bool set = lp_clock_parse(text, &clock) && lp_rtc_set(&clock) == ESP_OK;
+    send_text(set ? "\nLPTIME OK\n" : "\nLPTIME FAILED\n");
+}
+
 static void usb_task(void *arg)
 {
     (void)arg;
@@ -120,6 +132,8 @@ static void usb_task(void *arg)
         line[len] = '\0';
         if (!too_long && strcmp(line, k_shot_command) == 0) {
             send_shot();
+        } else if (!too_long && strncmp(line, k_time_command, sizeof k_time_command - 1) == 0) {
+            set_time(line + sizeof k_time_command - 1);
         }
         len = 0;
         too_long = false;

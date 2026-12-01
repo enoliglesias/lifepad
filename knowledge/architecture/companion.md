@@ -13,9 +13,11 @@ The board can open its own Wi-Fi network and serve a small web page to a phone: 
 - **Settings**: every setting of the Settings screens (table, rules, display, sound, language, layouts).
 - **Records**: the playgroup records ([records](../domain/records.md)), read only.
 - **Games**: downloads `lifepad/GAMES.CSV` (the game archive, [archive](../domain/archive.md)) and `lifepad/SETTINGS.TXT` from the microSD card, when there is one, lists the last 10 games of the archive, and shows the screenshots the BOOT key saved (`lifepad/SHOTS`), newest first, to open or download.
-- **System**: a status page with everything the board knows about itself, refreshed every 2 s, and its log (see Status), and the firmware update (see Updating the firmware).
+- **System**: a status page with everything the board knows about itself, refreshed every 2 s, and its log (see Status), the pad's clock with **Set from this phone**, and the firmware update (see Updating the firmware).
 
 The page shows the pad's language: it reads it when it loads and after each save, so a change made on the pad shows after a reload.
+
+The page also sets the pad's clock: when it loads, if the pad's clock is not set or is more than 2 minutes away from the phone's, it sends the phone's local time (`PUT /api/time`) without asking. A phone keeps its own clock right, so opening the page is enough to fix a pad whose backup cell ran out or a change of daylight saving time.
 
 ## Turning it on
 
@@ -34,7 +36,8 @@ Served by ESP-IDF's `esp_http_server` on port 80, at most four open connections 
 | Request | Answer |
 |---|---|
 | `GET /` | The page, gzipped (`Content-Encoding: gzip`). |
-| `GET /api/info` | JSON: `version`, `lang` (`en` / `es`), `network`, `card` (whether a card is in use). Takes the LVGL lock for the language (`503` without it). |
+| `GET /api/info` | JSON: `version`, `lang` (`en` / `es`), `network`, `card` (whether a card is in use), `clock` (the pad's local time, `"YYYY-MM-DD HH:MM:SS"`, or `null` while it is not set). Takes the LVGL lock for the language (`503` without it). |
+| `PUT /api/time` | Body: a local time, `YYYY-MM-DD HH:MM:SS` (or with a `T` between date and time), from 2000 to 2099. Sets the clock (`204`); `400` for any other body, `500` when the chip did not take it (the old time stays). |
 | `GET /api/settings` | The settings and saved names as the backup text ([backup](../domain/backup.md)), `text/plain`; `500` if it cannot be written. |
 | `PUT /api/settings` | Body: a backup text of 1 to `LP_BACKUP_TEXT_MAX` - 1 bytes. Applied like Restore when `lp_backup_read` accepts it (`204`); otherwise `400` and nothing changes. A body that stops arriving is dropped after two 5 s receive timeouts, so a phone that locks mid-upload never holds the server. |
 | `GET /api/records` | JSON from `lp_export_records` ([export](../domain/export.md)); `500` if it does not fit. |
@@ -45,7 +48,7 @@ Served by ESP-IDF's `esp_http_server` on port 80, at most four open connections 
 | `GET /files/shots/SHOTnnnn.BMP` | One screenshot (`image/bmp`, no `Content-Disposition`, so it shows in the page; the page's link downloads it), read like the files below. A query after the name is ignored; any other name under `/files/shots/` is `404`. Sending stops when Wi-Fi is turning off, so a slow phone does not hold the shutdown up. |
 | `GET /files/games.csv`, `GET /files/settings.txt` | The card's files (`lp_sdcard_path`), sent as downloads (`Content-Disposition: attachment; filename="GAMES.CSV"` or `"SETTINGS.TXT"`) in 4 KB chunks; `404` without a card or file. They are read with the POSIX calls, which FatFs serializes with the card task's writes one operation at a time: a download that meets a write may get the file as it was mid-write (the reader never writes, so the card is safe). The server's one open file and the card task's one fill the card's two (`SD_MAX_FILES`): a second reader would make an archive write fail. |
 
-- **The UI's state is touched only under the LVGL lock.** The handlers for the info, settings and records take it (1 s at most, else `503`), copy or apply what they need through the `lp_ui_*` functions of `ui.h` and release it; nothing slow happens while it is held.
+- **The UI's state is touched only under the LVGL lock.** The handlers for the info, settings and records take it (1 s at most, else `503`), copy or apply what they need through the `lp_ui_*` functions of `ui.h` and release it; nothing slow happens while it is held. The time handler does not take it: the clock is the firmware's, not the UI's ([firmware](firmware.md), Clock).
 - **Settings reuse the backup text.** The page edits the `key=value` lines and sends the whole text back, so the board validates it with the same reader the card uses: an unknown key or a bad value is skipped as on Restore, and the setters check every value. Changes apply at once: the language, brightness and sound follow, and a game in progress keeps going with the new names and colors (the table shows them when it is next shown, since the Wi-Fi screen is the one open). The last write wins; the page reloads the settings after saving.
 - **Names** follow the pad's keyboard rules: up to 8 characters, A–Z, Ñ, space and `-`, upper case; the page converts and checks before sending, and the setters check again.
 
@@ -63,7 +66,7 @@ Served by ESP-IDF's `esp_http_server` on port 80, at most four open connections 
 
 - **Firmware**: version (`UI_VERSION`, see Updating the firmware), build date, ESP-IDF and LVGL versions, the running slot (`ota_0` or `ota_1`) and its size, the app's ELF SHA-256 as 16 hex characters, whether this app is still waiting for its first 10 s (`pending`), and the version of an update that did not start and was rolled back (`rolled_back`, `null` when none).
 - **Chip**: model and revision, cores, CPU frequency, flash and PSRAM sizes, MAC address, internal temperature (the chip's temperature sensor, installed at the first request; -1000 when it cannot be read, shown as a dash).
-- **Running**: uptime and the last reset's reason.
+- **Running**: uptime, the last reset's reason and the pad's clock (`clock`, as in `/api/info`).
 - **Memory**: internal RAM and PSRAM (free, lowest since boot, largest block), the LVGL pool (used, free, largest block, fragmentation) and every task's priority, stack left and share of one core's time since the previous refresh.
 - **Display and touch**: frames drawn per second (LVGL draws only when something changes, so 0 at rest), the backlight level last asked for, asleep when that is 0, and the touch points the controller tracks (5).
 - **Storage**: the `lp_state` NVS partition's entries (used, free, total) and the saves done and failed since boot.
@@ -71,7 +74,7 @@ Served by ESP-IDF's `esp_http_server` on port 80, at most four open connections 
 - **Battery**: none yet (`null`): the board does not read its battery.
 - **Wi-Fi**: network, channel, requests served and the phones connected, each with its signal strength and the first and last byte of its MAC address.
 - **Game**: the current game as `lp_export_game` writes it, or `null` without one. The records have their own tab.
-- **Log**: the board's log since boot, kept in a 16 KB ring in PSRAM (the oldest lines drop first; a line over 255 bytes is cut there, keeping its line end) as well as on the serial port (except while a USB screenshot is sent, [firmware](firmware.md), USB screenshots).
+- **Log**: the board's log since boot, kept in a 16 KB ring in PSRAM (the oldest lines drop first; a line over 255 bytes is cut there, keeping its line end) as well as on the serial port (except while a USB screenshot is sent, [firmware](firmware.md), USB link).
 
 ## Updating the firmware
 
@@ -122,6 +125,12 @@ The last row comes from a test build that turned Wi-Fi on and off 50 times in a 
   - `lp_update_check(data, len, version)`: checks the first `LP_UPDATE_HEADER_SIZE` (288) bytes of an app image (the image header's magic byte and chip id, the app description's magic word and project name) and copies its version, NUL-terminated; returns `LP_UPDATE_OK`, `LP_UPDATE_TOO_OLD` for a version that does not start with "X.Y.Z" (an optional "v" first) at least `LP_UPDATE_MIN_VERSION` ("0.3.0"), or `LP_UPDATE_NOT_LIFEPAD`, which a short or NULL buffer and a version that is empty, not printable ASCII or holding `"` or `\` (it goes into JSON as is) also give; `version` is written only on `LP_UPDATE_OK`, and a version of 32 characters is cut to 31.
   - `lp_update_error_code(error)`: the API's word for an error (`ok`, `not-lifepad`, `bad-image`, `too-big`, `busy`, `too-old`, `lost`, `flash`).
   - `lp_update_build_date(date, months, out, size)`: a `__DATE__`-style date ("Dec  4 2026") as "4 Dec 2026", with the month from a list of twelve names (`LP_TEXT_MONTHS` in the UI's language); false and `out` untouched when it cannot read it or the text does not fit.
+- `core/include/lifepad/clock.h` (pure, tested on the host), for the pad's clock:
+  - `lp_clock_t`: a local date and time (year, month, day, hour, minute, second).
+  - `lp_clock_valid(clock)`: a real date and time from 2000-01-01 00:00:00 to 2099-12-31 23:59:59, the range the PCF85063 keeps.
+  - `lp_clock_to_seconds(clock, seconds)` and `lp_clock_from_seconds(seconds, clock)`: to and from seconds since 1970-01-01 00:00 of the same clock, as `read_time` gives them; false outside that range.
+  - `lp_clock_parse(text, clock)`: exactly `YYYY-MM-DD HH:MM:SS` (or `T` between date and time) and a valid time; `clock` is written only on success.
+  - `lp_clock_format(clock, out, size)`: the same text, NUL-terminated (`LP_CLOCK_TEXT_SIZE`, 20 bytes); 0 and `out` untouched for an invalid clock or a short buffer.
 - `core/include/lifepad/shots.h` (pure, tested on the host), for the screenshot list:
   - `lp_shot_number(name)`: the number of `SHOTnnnn.BMP` exactly as the board writes it (upper case, four digits), 0..9999, or -1 for any other name, so only those names are listed or served.
   - `lp_shots_keep(numbers, count, max, number)`: adds a number to a list in descending order and keeps the `max` highest (`LP_SHOTS_MAX`, 100, for `/api/shots`); returns the new count, and leaves the list as it is for a number lower than a full list's, a negative number or invalid arguments.
@@ -131,4 +140,4 @@ The last row comes from a test build that turned Wi-Fi on and off 50 times in a 
 
 ## In the simulator
 
-The simulator has no network. Its `wifi_start` turns "on" after half a second with a fixed network name and password, so the Wi-Fi screen and its QR codes can be designed and checked; `LIFEPAD_WIFI_PHONES` sets the phones it reports (0 by default). Its idle time counts from when it came on, so its screen also turns off after 10 minutes. Its `wifi_same` keeps the option in memory until the simulator closes, and `LIFEPAD_WIFI_SAME=1` starts with it on. `LIFEPAD_WIFI_UPDATE` set to a percent (0..100), `restart` or `failed` shows the update's states on the Wi-Fi screen. The page itself is developed with `scripts/companion_mock.py`, which also takes an upload on `/api/update` (checked like the board's first bytes, written nowhere).
+The simulator has no network. Its `wifi_start` turns "on" after half a second with a fixed network name and password, so the Wi-Fi screen and its QR codes can be designed and checked; `LIFEPAD_WIFI_PHONES` sets the phones it reports (0 by default). Its idle time counts from when it came on, so its screen also turns off after 10 minutes. Its `wifi_same` keeps the option in memory until the simulator closes, and `LIFEPAD_WIFI_SAME=1` starts with it on. Its `read_time` is the computer's local time. `LIFEPAD_WIFI_UPDATE` set to a percent (0..100), `restart` or `failed` shows the update's states on the Wi-Fi screen. The page itself is developed with `scripts/companion_mock.py`, which also takes an upload on `/api/update` (checked like the board's first bytes, written nowhere).

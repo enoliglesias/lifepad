@@ -482,7 +482,7 @@ esp_err_t lp_board_init(lp_board_t *board)
                                                 &task, BOARD_TASK_CORE) == pdPASS,
                         ESP_ERR_NO_MEM, TAG, "board task");
     s_task = task;
-    *board = (lp_board_t){.panel = panel, .touch = touch};
+    *board = (lp_board_t){.panel = panel, .touch = touch, .i2c = s_i2c};
     return ESP_OK;
 }
 

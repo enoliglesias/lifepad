@@ -15,6 +15,7 @@
 #include "freertos/task.h"
 #include "lifepad/ui.h"
 #include "logring.h"
+#include "rtc.h"
 #include "lvgl.h"
 #include "sdcard.h"
 #include "storage.h"
@@ -58,6 +59,11 @@ void app_main(void)
         ESP_LOGE(TAG, "The board did not start (%s); stopping", esp_err_to_name(err));
         return;
     }
+    /* Optional: without a clock, games are numbered instead of dated. */
+    const esp_err_t clock_err = lp_rtc_init(board.i2c);
+    if (clock_err != ESP_OK) {
+        ESP_LOGW(TAG, "No clock (%s); games are numbered", esp_err_to_name(clock_err));
+    }
     err = lp_display_start(&board);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "LVGL did not start (%s); stopping", esp_err_to_name(err));
@@ -71,6 +77,9 @@ void app_main(void)
         .play_sound = lp_board_play_sound,
     };
     platform.build_date = esp_app_get_description()->date;
+    if (clock_err == ESP_OK) {
+        platform.read_time = lp_rtc_read;
+    }
     /* Without storage the board still plays; it only forgets everything when switched off. */
     err = lp_storage_init();
     if (err == ESP_OK) {
@@ -100,7 +109,7 @@ void app_main(void)
     /* Optional too: without it there are no screenshots over USB. */
     err = lp_usblink_init(board.panel);
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "No USB link (%s); no screenshots over USB", esp_err_to_name(err));
+        ESP_LOGW(TAG, "No USB link (%s); no screenshots or clock setting over USB", esp_err_to_name(err));
     }
     lp_settings_defaults(&settings);
     const uint32_t seed = hardware_seed();

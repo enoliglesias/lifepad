@@ -149,6 +149,8 @@ const T = {
     storage: 'Storage', card: 'microSD', battery: 'Battery', wifi: 'Wi-Fi', game: 'Game', log: 'Log',
     version: 'Version', built: 'Built', idf: 'ESP-IDF', lvgl: 'LVGL', appSize: 'App partition', sha: 'SHA-256',
     model: 'Model', cores: 'Cores', cpu: 'CPU', flash: 'Flash', psram: 'PSRAM', mac: 'MAC', temp: 'Temperature',
+    clockH: 'Clock', clock: "Pad's time", notSet: 'Not set', setClock: 'Set from this phone', clockDone: 'Clock set',
+    clockFailed: 'The clock could not be set',
     uptime: 'Uptime', reset: 'Last reset', internal: 'Internal RAM', lvglPool: 'LVGL pool', free: 'free', lowest: 'lowest',
     largest: 'largest', used: 'used', frag: 'fragmented', task: 'Task', stackLeft: 'Stack left', cpuShare: 'CPU',
     fps: 'Frames drawn per second', backlight: 'Backlight', screen: 'Screen', awakeS: 'awake', dimmed: 'dimmed', asleep: 'asleep', touchPoints: 'Touch points',
@@ -202,6 +204,8 @@ const T = {
     storage: 'Guardado', card: 'microSD', battery: 'Batería', wifi: 'Wi-Fi', game: 'Partida', log: 'Registro',
     version: 'Versión', built: 'Compilado', idf: 'ESP-IDF', lvgl: 'LVGL', appSize: 'Partición de la app', sha: 'SHA-256',
     model: 'Modelo', cores: 'Núcleos', cpu: 'CPU', flash: 'Flash', psram: 'PSRAM', mac: 'MAC', temp: 'Temperatura',
+    clockH: 'Reloj', clock: 'Hora del pad', notSet: 'Sin poner en hora', setClock: 'Poner en hora con este móvil', clockDone: 'Hora puesta',
+    clockFailed: 'No se ha podido poner en hora',
     uptime: 'Encendido', reset: 'Último reinicio', internal: 'RAM interna', lvglPool: 'Memoria de LVGL', free: 'libre', lowest: 'mínimo',
     largest: 'bloque mayor', used: 'usada', frag: 'fragmentada', task: 'Tarea', stackLeft: 'Pila libre', cpuShare: 'CPU',
     fps: 'Imágenes dibujadas por segundo', backlight: 'Retroiluminación', screen: 'Pantalla', awakeS: 'encendida', dimmed: 'atenuada', asleep: 'apagada', touchPoints: 'Puntos táctiles',
@@ -455,7 +459,9 @@ const kvs = rows => `<div class="card kv">${rows.filter(Boolean).map(([k, v, cls
 let lastStatus = null, lastLog = '';
 function renderSystem() {
   return `<h1>${t('system')}</h1><p class="lead">${t('systemLead')}</p>
-    <h2>${t('update')}</h2><div class="card upd" style="padding:14px 16px" id="upd"></div><div id="sys"></div>
+    <h2>${t('update')}</h2><div class="card upd" style="padding:14px 16px" id="upd"></div>
+    <h2>${t('clockH')}</h2><div id="clock">${kvs([[t('clock'), clockText(info.clock)]])}</div><button class="btn" id="setclock">${t('setClock')}</button>
+    <div id="sys"></div>
     <h2 style="display:flex;align-items:center">${t('log')}<button class="seg" id="logpause" style="margin-left:auto;border:0;padding:6px 12px;color:var(--text)">${t(logPaused ? 'resume' : 'pause')}</button></h2>
     <pre class="log" id="log"></pre>
     <button class="btn primary" id="report">${t('report')}</button>`;
@@ -485,6 +491,8 @@ function fillSystem(s) {
       ...s.game.seats.map((p, i) => [`<span style="color:${COLORS[p.color]}">●</span> ${esc(p.name || t('noName', i + 1))}`, `${p.life}${p.poison ? ` · ☠ ${p.poison}` : ''}${p.out ? ` · ${t(OUT_KEYS[p.out])}` : ''}`])]) : kvs([[t('game'), t('notStarted')]])}`;
   const el = $('#sys');
   if (el) el.innerHTML = html;
+  const ck = $('#clock');
+  if (ck) ck.innerHTML = kvs([[t('clock'), clockText(s.running.clock), s.running.clock ? '' : 'warn']]);
   const rb = $('#rolled');
   if (rb) { rb.hidden = !s.firmware.rolled_back; rb.textContent = t('rolledBack', s.firmware.rolled_back); }
 }
@@ -509,6 +517,9 @@ function wireSystem() {
     a.download = `lifepad-report-${Date.now()}.txt`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('#setclock').onclick = async () => {
+    try { await setClock(); toast(t('clockDone')); pollSystem(); } catch (e) { toast(t('clockFailed'), true); }
   };
   drawUpdate();
   pollSystem();
@@ -601,6 +612,33 @@ function drawUpdate() {
   if (go) go.onclick = install;
 }
 
+/* ---------- The pad's clock: a local "YYYY-MM-DD HH:MM:SS", with no time zone ---------- */
+const pad2 = n => String(n).padStart(2, '0');
+function phoneTime() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+}
+function clockDate(text) {
+  const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)$/.exec(text || '');
+  return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null;
+}
+function clockText(text) {
+  const d = clockDate(text);
+  return d ? esc(d.toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })) : t('notSet');
+}
+async function setClock() { await api('/api/time', { method: 'PUT', body: phoneTime() }); }
+/* A pad whose clock is not set or is more than 2 minutes off takes the phone's, without asking. */
+async function syncClock() {
+  const d = clockDate(info.clock);
+  if (d && Math.abs(d - new Date()) <= 120000) return;
+  try {
+    await setClock();
+    await refreshInfo();
+  } catch (e) {
+    /* System still shows the clock and offers to set it. */
+  }
+}
+
 /* ---------- Shell ---------- */
 async function render() {
   clearInterval(timer);
@@ -630,6 +668,7 @@ addEventListener('beforeunload', e => {
 (async () => {
   if (TABS.includes(location.hash.slice(1))) tab = location.hash.slice(1);
   try { await refreshInfo(); await loadSettings(); } catch (e) { lost(); return; }
+  await syncClock();
   render();
 })();
 </script>
