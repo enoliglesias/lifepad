@@ -290,16 +290,26 @@ static void sound_is_saved(void)
     CHECK(out.settings.sound == LP_SOUND_ALL);
 }
 
-/* A version 12 blob: the same layout, with whatever its padding held where `sound` now is. */
-static void version_12(lp_save_t *save, unsigned char sound_byte, bool in_game)
+/* A version 12 or 13 blob: the same layout, with whatever its padding held where `sound` (version 12 only) and
+ * `battery_fitted` now are. */
+static void old_version(lp_save_t *save, uint32_t version, unsigned char sound_byte, unsigned char battery_byte,
+                        bool in_game)
 {
     state_t in;
     sample(&in);
     in.in_game = in_game;
     CHECK(lp_save_pack(save, &in.settings, &in.game, &in.stats, &in.history, &in.match, in.format, in.in_game));
-    save->version = 12;
-    save->settings.sound = sound_byte;
+    save->version = version;
+    if (version == 12) {
+        save->settings.sound = sound_byte;
+    }
+    memset(&save->settings.battery_fitted, battery_byte, 1);
     save->checksum = lp_save_checksum(save);
+}
+
+static void version_12(lp_save_t *save, unsigned char sound_byte, bool in_game)
+{
+    old_version(save, 12, sound_byte, sound_byte, in_game);
 }
 
 static void a_version_12_save_loads_with_sound_off(void)
@@ -313,6 +323,7 @@ static void a_version_12_save_loads_with_sound_off(void)
         CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.stats, &out.history, &out.match, &out.format,
                              &out.in_game));
         CHECK(out.settings.sound == LP_SOUND_OFF);
+        CHECK(!out.settings.battery_fitted);
         CHECK(out.in_game);
         CHECK(out.settings.hold_step == 10);
         CHECK(strcmp(lp_settings_seat_name(&out.settings, 2), "ANA") == 0);
@@ -355,6 +366,78 @@ static void a_current_save_with_a_bad_sound_byte_is_rejected(void)
     lp_save_t save;
     CHECK(lp_save_pack(&save, &in.settings, &in.game, &in.stats, &in.history, &in.match, in.format, in.in_game));
     save.settings.sound = 0x5A;
+    save.checksum = lp_save_checksum(&save);
+    expect_rejected(&save);
+}
+
+static void battery_fitted_is_saved(void)
+{
+    state_t in;
+    sample(&in);
+    in.settings.battery_fitted = true;
+    lp_save_t save;
+    CHECK(lp_save_pack(&save, &in.settings, &in.game, &in.stats, &in.history, &in.match, in.format, in.in_game));
+    state_t out;
+    memset(&out, 0, sizeof out);
+    CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.stats, &out.history, &out.match, &out.format,
+                         &out.in_game));
+    CHECK(out.settings.battery_fitted);
+}
+
+/* Version 13 kept `sound` and had padding where `battery_fitted` is: whatever that byte held, it loads off. */
+static void a_version_13_save_loads_with_the_battery_off(void)
+{
+    const unsigned char bytes[] = {0, 1, 0x5A};
+    for (size_t i = 0; i < sizeof bytes; i++) {
+        lp_save_t save;
+        old_version(&save, 13, 0, bytes[i], true);
+        save.settings.sound = LP_SOUND_ALL;
+        save.checksum = lp_save_checksum(&save);
+        state_t out;
+        memset(&out, 0, sizeof out);
+        CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.stats, &out.history, &out.match, &out.format,
+                             &out.in_game));
+        CHECK(!out.settings.battery_fitted);
+        CHECK(out.settings.sound == LP_SOUND_ALL);
+        CHECK(out.in_game);
+        CHECK(lp_game_life(&out.game, 1) == 27);
+    }
+}
+
+static void a_version_13_save_without_a_game_keeps_its_settings(void)
+{
+    lp_save_t save;
+    old_version(&save, 13, 0, 1, false);
+    save.settings.sound = LP_SOUND_ALERTS;
+    save.checksum = lp_save_checksum(&save);
+    state_t out;
+    memset(&out, 0x5A, sizeof out);
+    CHECK(lp_save_unpack(&save, &out.settings, &out.game, &out.stats, &out.history, &out.match, &out.format,
+                         &out.in_game));
+    CHECK(!out.in_game);
+    CHECK(!out.settings.battery_fitted);
+    CHECK(out.settings.sound == LP_SOUND_ALERTS);
+    CHECK(out.settings.crown == LP_CROWN_CORNER);
+    CHECK(lp_history_count(&out.history) == 0);
+}
+
+static void a_version_13_save_is_still_checked(void)
+{
+    lp_save_t save;
+    old_version(&save, 13, 0, 0, true);
+    save.settings.sound = 0x5A;
+    save.checksum = lp_save_checksum(&save);
+    expect_rejected(&save);
+}
+
+/* Only older versions have the byte overwritten: in a current blob a bad byte is corruption. */
+static void a_current_save_with_a_bad_battery_byte_is_rejected(void)
+{
+    state_t in;
+    sample(&in);
+    lp_save_t save;
+    CHECK(lp_save_pack(&save, &in.settings, &in.game, &in.stats, &in.history, &in.match, in.format, in.in_game));
+    memset(&save.settings.battery_fitted, 0x5A, 1);
     save.checksum = lp_save_checksum(&save);
     expect_rejected(&save);
 }
@@ -527,6 +610,11 @@ int main(void)
     a_version_12_save_without_a_game_keeps_its_settings();
     a_version_12_save_is_still_checked();
     a_current_save_with_a_bad_sound_byte_is_rejected();
+    battery_fitted_is_saved();
+    a_version_13_save_loads_with_the_battery_off();
+    a_version_13_save_without_a_game_keeps_its_settings();
+    a_version_13_save_is_still_checked();
+    a_current_save_with_a_bad_battery_byte_is_rejected();
     versions_before_12_are_rejected();
     puts("save tests passed");
     return 0;

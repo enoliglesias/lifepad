@@ -11,32 +11,29 @@
 #define LP_BATTERY_LOW_PERCENT 15
 #define LP_BATTERY_LOW_CLEAR_PERCENT 18
 
-/* Whether a cell is plugged in, from how much the ADC swings within a quick burst of samples: with no cell the
- * charger's output alone swings by hundreds of millivolts (5 to 39 counts per burst, measured), a cell holds its
- * voltage. A burst is wide when it spreads by more than LP_BATTERY_SPREAD_MAX counts (about 100 mV). With
- * hysteresis: a cell is first seen after LP_BATTERY_SPREADS calm bursts in a row, and stops being seen once
- * LP_BATTERY_WIDE_TO_HIDE of the last LP_BATTERY_SPREADS bursts are wide, so neither a lucky calm run of the charger
- * alone nor one burst of load on a cell flips it. */
-#define LP_BATTERY_SPREAD_MAX 10u
-#define LP_BATTERY_SPREADS 8u
-#define LP_BATTERY_WIDE_TO_HIDE 2u
-
-typedef struct {
-    uint16_t spread[LP_BATTERY_SPREADS]; /* the latest bursts' spreads, oldest overwritten first */
-    uint8_t next;
-    uint8_t count;
-    bool seen; /* the decision so far */
-} lp_battery_spreads_t;
-
 /* Readings in a row that say the cell is empty (on battery at 0 %) before lp_battery_empty says so: the UI reads every
  * 5 s, so about 10 s, and a burst of load does not switch the board off. */
 #define LP_BATTERY_EMPTY_READS 3u
 
 typedef struct {
     bool present;        /* a battery is connected and was read */
-    bool external_power; /* USB or DC is plugged in: charging, or already full */
+    bool external_power; /* a computer is connected over USB: charging, or already full */
     uint8_t percent;     /* 0..100 */
+    uint16_t mv;         /* the voltage, for Settings -> Battery; 0 when the host has none */
 } lp_battery_t;
+
+/* From this many samples on, lp_battery_smooth moves 1/LP_BATTERY_SMOOTH_SAMPLES of the way: about 32 s at one
+ * reading every 2 s. */
+#define LP_BATTERY_SMOOTH_SAMPLES 16u
+/* The shown level's step, in percent. */
+#define LP_BATTERY_STEP_PERCENT 5u
+
+/* The level the indicators show (lp_battery_shown). Start from a zeroed one. */
+typedef struct {
+    uint8_t percent; /* the level held, valid while `held` */
+    bool held;
+    bool external;   /* the last reading was on external power */
+} lp_battery_held_t;
 
 typedef enum {
     LP_BATTERY_HIDDEN,   /* no battery or no valid reading: show nothing */
@@ -49,20 +46,25 @@ typedef enum {
  * raw x 9900 / 1023. Readings above 1023 count as 1023. */
 uint16_t lp_battery_mv(uint16_t raw);
 
-/* The next smoothed voltage: a quarter of the way from `previous` to `sample`, both in millivolts. With `previous` 0
- * (no reading yet) it is `sample`. */
-uint16_t lp_battery_smooth(uint16_t previous, uint16_t sample);
+/* The next smoothed voltage, in millivolts: from `previous` towards `sample` by 1/(`count` + 1) of the gap, rounded,
+ * but never less than 1/LP_BATTERY_SMOOTH_SAMPLES of it, where `count` is the number of samples smoothed before this
+ * one. So the first samples make a plain running mean (with `count` 0 it is `sample`), and later ones a slow filter
+ * that a burst of load (the backlight, Wi-Fi) barely moves. A gap of a few millivolts always closes by at least 1. */
+uint16_t lp_battery_smooth(uint16_t previous, uint16_t sample, uint8_t count);
 
 /* The level of a one-cell LiPo, 0..100, from its voltage in millivolts, interpolated along a typical discharge curve
  * under light load (knowledge/domain/battery.md): 3300 mV and below is 0, 4200 mV and above is 100. */
 uint8_t lp_battery_percent(uint16_t mv);
 
-/* Keeps `spread` (a burst's highest minus lowest ADC reading), dropping the oldest past LP_BATTERY_SPREADS, and
- * updates the decision. Does nothing for NULL. Start from a zeroed lp_battery_spreads_t. */
-void lp_battery_spread_add(lp_battery_spreads_t *spreads, uint16_t spread);
+/* `battery` as the UI uses it: unchanged when `fitted`, with `present` false otherwise (the user says no battery is
+ * plugged in, and the board cannot tell on USB). An all-zero reading for NULL. */
+lp_battery_t lp_battery_as_fitted(const lp_battery_t *battery, bool fitted);
 
-/* True while a cell is seen, by the rule above; false for NULL. */
-bool lp_battery_cell_seen(const lp_battery_spreads_t *spreads);
+/* The level to show for `battery`, kept steady in `held`: on battery, its percent rounded to LP_BATTERY_STEP_PERCENT
+ * and never above the level held before, except at the first reading and the first after external power, which
+ * start again from it. On external power the voltage is the charger's, so the held level is kept and returned (100
+ * when nothing is held). NULL, no battery or a percent above 100 hold nothing and give 0. 0 for a NULL `held`. */
+uint8_t lp_battery_shown(lp_battery_held_t *held, const lp_battery_t *battery);
 
 /* The state to show for `battery`, given `previous`, the state shown before (LP_BATTERY_HIDDEN at first).
  * NULL, no battery or a percent above 100 give LP_BATTERY_HIDDEN, so a bad reading shows nothing rather than

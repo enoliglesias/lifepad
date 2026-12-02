@@ -8,11 +8,16 @@ What changed in each release of Lifepad. Each release on GitHub carries `lifepad
   - The board keeps the time in its PCF85063 real-time clock, so archived games are dated.
   - A phone sets the clock when it opens the companion page, and the page also has a button for it.
   - With a rechargeable backup cell in the `RTC` header, the time survives switching off.
-- **Battery.** The level now comes from the battery's voltage, and a board with no cell plugged in no longer shows a false level from the charger.
+- **Battery.**
+  - The level comes from the battery's voltage, averaged over about 30 s and shown in steps of 5 %. On battery it only goes down, so the screen's or Wi-Fi's load does not make it jump.
+  - While a computer is connected, a bolt replaces the number: the board then reads the charger, not the battery.
+  - Settings → **Battery** says whether a battery is fitted, since the board cannot tell while USB is plugged in. It is off by default, so a board on USB alone shows nothing about a battery. The screen also shows the level and the voltage, and the companion page can change the setting.
+  - Unplugging USB switches the board off, battery or not: press the key to start it on the battery.
+- **About** moved to the **i** button beside the Settings title.
 - **Power key.**
   - A tap puts the screen to sleep or wakes it.
   - A 2 s hold saves the game and switches the board off. On USB, where the board cannot cut its own power, it sleeps until the key is pressed again.
-- **Low battery.**
+- **Low battery**, with Settings → Battery on.
   - The alert sounds once at 15 %.
   - At 0 % a card counts down 10 s and switches the board off before the battery is empty.
   - After 30 minutes asleep on battery, the board switches off by itself.

@@ -12,13 +12,15 @@ uint16_t lp_battery_mv(uint16_t raw)
     return (uint16_t)((clamped * ADC_FULL_MV + ADC_MAX / 2u) / ADC_MAX);
 }
 
-uint16_t lp_battery_smooth(uint16_t previous, uint16_t sample)
+uint16_t lp_battery_smooth(uint16_t previous, uint16_t sample, uint8_t count)
 {
-    if (previous == 0) {
+    if (count == 0) {
         return sample;
     }
+    const int32_t divisor = count + 1u < LP_BATTERY_SMOOTH_SAMPLES ? (int32_t)count + 1 : (int32_t)LP_BATTERY_SMOOTH_SAMPLES;
     const int32_t diff = (int32_t)sample - (int32_t)previous;
-    int32_t step = diff / 4;
+    /* Rounded to the nearest millivolt, halves away from zero. */
+    int32_t step = (diff + (diff >= 0 ? divisor / 2 : -(divisor / 2))) / divisor;
     /* The last few millivolts would otherwise never close. */
     if (step == 0 && diff != 0) {
         step = diff > 0 ? 1 : -1;
@@ -50,27 +52,37 @@ uint8_t lp_battery_percent(uint16_t mv)
     return 100;
 }
 
-void lp_battery_spread_add(lp_battery_spreads_t *spreads, uint16_t spread)
+lp_battery_t lp_battery_as_fitted(const lp_battery_t *battery, bool fitted)
 {
-    if (spreads == NULL) {
-        return;
+    if (battery == NULL) {
+        return (lp_battery_t){0};
     }
-    spreads->spread[spreads->next % LP_BATTERY_SPREADS] = spread;
-    spreads->next = (uint8_t)((spreads->next + 1u) % LP_BATTERY_SPREADS);
-    if (spreads->count < LP_BATTERY_SPREADS) {
-        spreads->count++;
-    }
-    /* Whatever order they were kept in, the first `count` slots are the ones written. */
-    unsigned wide = 0;
-    for (uint8_t i = 0; i < spreads->count && i < LP_BATTERY_SPREADS; i++) {
-        wide += spreads->spread[i] > LP_BATTERY_SPREAD_MAX;
-    }
-    spreads->seen = spreads->seen ? wide < LP_BATTERY_WIDE_TO_HIDE : spreads->count == LP_BATTERY_SPREADS && wide == 0;
+    lp_battery_t out = *battery;
+    out.present = out.present && fitted;
+    return out;
 }
 
-bool lp_battery_cell_seen(const lp_battery_spreads_t *spreads)
+uint8_t lp_battery_shown(lp_battery_held_t *held, const lp_battery_t *battery)
 {
-    return spreads != NULL && spreads->seen;
+    if (held == NULL) {
+        return 0;
+    }
+    if (battery == NULL || !battery->present || battery->percent > 100) {
+        *held = (lp_battery_held_t){0};
+        return 0;
+    }
+    if (battery->external_power) {
+        held->external = true;
+        return held->held ? held->percent : 100;
+    }
+    const uint8_t step = (uint8_t)((battery->percent + LP_BATTERY_STEP_PERCENT / 2u) / LP_BATTERY_STEP_PERCENT *
+                                   LP_BATTERY_STEP_PERCENT);
+    if (!held->held || held->external || step < held->percent) {
+        held->percent = step;
+    }
+    held->held = true;
+    held->external = false;
+    return held->percent;
 }
 
 lp_battery_state_t lp_battery_state(const lp_battery_t *battery, lp_battery_state_t previous)

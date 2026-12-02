@@ -118,7 +118,6 @@ static const struct {
     {LP_TEXT_LETTERS_LEFT_ONE,      "%d"},
     {LP_TEXT_LETTERS_LEFT_MANY,     "%d"},
     {LP_TEXT_VERSION,               "%s"},
-    {LP_TEXT_VERSION_SHORT,         "%s"},
     {LP_TEXT_VERSION_BUILT,         "%s %s"},
     {LP_TEXT_WIFI_PHONE_ONE,        "%u"},
     {LP_TEXT_WIFI_PHONE_MANY,       "%u"},
@@ -136,6 +135,8 @@ static const struct {
     {LP_TEXT_DICE_N_MANY,           "%u"},
     {LP_TEXT_CARD_OFFER,            "%s"},
     {LP_TEXT_BATTERY_EMPTY_SUB,     "%u"},
+    {LP_TEXT_BATTERY_PERCENT,       "%u"},
+    {LP_TEXT_BATTERY_VOLTS,         "%u %u"},
 };
 
 static const char *expected_args(lp_text_t id)

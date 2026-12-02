@@ -45,11 +45,8 @@ uint8_t lp_board_backlight(void);
 /* The last battery reading, for the status page. */
 typedef struct {
     uint16_t raw;     /* the CH32's ADC, 0..1023: the mean of the last burst */
-    uint16_t spread;  /* the last burst's highest minus lowest sample */
     uint16_t mv;      /* smoothed */
     uint8_t percent;  /* lp_battery_percent of `mv` */
-    bool cell;        /* lp_battery_cell_seen: a cell is plugged in */
-    bool charging;    /* the charger's status line (EXIO0) is low */
     bool usb;         /* a computer is connected over USB */
 } lp_board_battery_t;
 

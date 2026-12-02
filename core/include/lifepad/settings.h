@@ -89,9 +89,12 @@ typedef struct {
     bool match_play;          /* Standard games start a best-of-three match (the Play page's switch) */
     char names[LP_NAME_SLOTS][LP_NAME_SIZE];
     uint8_t seat_name[LP_MAX_PLAYERS]; /* slot in `names`, or LP_NO_NAME */
-    /* lp_sound_level_t. Last, in what was padding: a version 12 save has the same layout and loads with it off
-     * (save.c). */
+    /* lp_sound_level_t. In what was padding: a version 12 save has the same layout and loads with it off (save.c). */
     uint8_t sound;
+    /* A battery is plugged into the board, which cannot tell while USB is (knowledge/domain/battery.md). Off by
+     * default. After `sound`, in what was padding: version 12 and 13 saves have the same layout and load with it
+     * off (save.c). */
+    bool battery_fitted;
 } lp_settings_t;
 
 /* Fills `settings` with the defaults (English, the crown in the name pill). Does nothing if `settings` is NULL. */

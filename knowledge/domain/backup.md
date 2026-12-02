@@ -28,11 +28,12 @@ dim-when-idle=on
 stay-awake-in-game=off
 match-play=off
 sound=alerts
+battery=off
 name1=ANA
 name2=
 ```
 
-- Keys: `version`; `language` (`en`, `es`); `seatN.color` (N 1 to 4: `blue`, `red`, `green`, `violet`, `amber`, `teal`, `pink`, `slate`) and `seatN.name` (the saved-name slot 1 to 8, or empty for "Player N"); `layout.two` and `layout.multi` (`facing`, `same-side`); `crown` (`chip`, `name`, `corner`); `rule.poison`, `rule.commander-damage`, `rule.damage-lowers-life`, `rule.turn-counter`, `rule.monarch`, `rule.turn-timer`, `rule.commander-tax`, `dim-when-idle`, `stay-awake-in-game`, `match-play` (`on`, `off`); `hold-step`, `brightness`, `sleep-minutes` (numbers); `sound` (`off`, `alerts`, `all`); `nameN` (N 1 to 8: the saved name, may be empty).
+- Keys: `version`; `language` (`en`, `es`); `seatN.color` (N 1 to 4: `blue`, `red`, `green`, `violet`, `amber`, `teal`, `pink`, `slate`) and `seatN.name` (the saved-name slot 1 to 8, or empty for "Player N"); `layout.two` and `layout.multi` (`facing`, `same-side`); `crown` (`chip`, `name`, `corner`); `rule.poison`, `rule.commander-damage`, `rule.damage-lowers-life`, `rule.turn-counter`, `rule.monarch`, `rule.turn-timer`, `rule.commander-tax`, `dim-when-idle`, `stay-awake-in-game`, `match-play`, `battery` (`on`, `off`); `hold-step`, `brightness`, `sleep-minutes` (numbers); `sound` (`off`, `alerts`, `all`); `nameN` (N 1 to 8: the saved name, may be empty).
 - Lines end in `\n`; a reader also accepts `\r\n` and a UTF-8 byte order mark before the header (editors on a PC may add one), skips lines of 64 bytes or more and ignores lines after `# end`. `LP_BACKUP_TEXT_MAX` bytes hold any settings.
 - `# end` is there for power losses: a copy cut short while the host wrote it lacks it and is refused.
 
@@ -47,6 +48,6 @@ name2=
 
 - `lp_ui_create` reads the host's copy once (`platform->load_backup`) and keeps what it holds, if it reads, as the card's settings.
 - **Automatic copy.** The save timer (every 3 s) writes the current settings as text and hands it to `platform->save_backup` when it differs from the reference: the text of the settings the board started with, then of each copy handed over. So a card that holds a copy is not written at boot, and the copy of another pad is not overwritten before it can be restored; the first change made on this pad writes it. A card with a copy this build cannot read (a newer firmware's, or a damaged one) keeps it the same way: the screens say it cannot be read, and the first change made here replaces it. A card without a copy has no reference, so it gets one at the first check. A copy the host does not take (false) is tried again 3 s later.
-- **Restore** (Settings → microSD card): available when the card's settings differ from the current ones. It replaces every setting and saved name with the card's, as if each was set by hand: the language, brightness, sound, layouts and the table follow at once, and a game in progress keeps going with the new colors and names.
+- **Restore** (Settings → microSD card): available when the card's settings differ from the current ones. It replaces every setting and saved name with the card's, as if each was set by hand: the language, brightness, sound, Battery fitted, layouts and the table follow at once, and a game in progress keeps going with the new colors and names.
 - **At boot.** When the game save did not load (none, or from another version) and the card's settings differ from the defaults the pad started with, the main menu opens with a sheet that offers to restore them (Keep or Restore). Either answer closes it; Keep leaves the defaults, and the first change then overwrites the card's copy.
 - The playgroup records are not part of the copy.

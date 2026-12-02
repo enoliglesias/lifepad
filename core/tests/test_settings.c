@@ -419,6 +419,20 @@ static void bool_bytes_other_than_0_or_1_are_invalid(void)
     lp_settings_defaults(&s);
     poke(&s.match_play, 2);
     CHECK(!lp_settings_is_valid(&s));
+
+    lp_settings_defaults(&s);
+    poke(&s.battery_fitted, 2);
+    CHECK(!lp_settings_is_valid(&s));
+}
+
+/* The board cannot tell a battery from none on USB, so nothing claims one until the user says so. */
+static void the_battery_defaults_to_not_fitted(void)
+{
+    lp_settings_t s;
+    lp_settings_defaults(&s);
+    CHECK(!s.battery_fitted);
+    s.battery_fitted = true;
+    CHECK(lp_settings_is_valid(&s));
 }
 
 static void sound_defaults_to_off_and_accepts_only_levels(void)
@@ -542,6 +556,7 @@ int main(void)
     renaming_keeps_the_seat();
     corrupted_new_fields_are_invalid();
     bool_bytes_other_than_0_or_1_are_invalid();
+    the_battery_defaults_to_not_fitted();
     sound_defaults_to_off_and_accepts_only_levels();
     corrupted_sound_is_invalid();
     overlong_name_input_is_rejected();

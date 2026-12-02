@@ -73,6 +73,7 @@ typedef enum {
     UI_SETTINGS_ABOUT,
     UI_SETTINGS_CARD,
     UI_SETTINGS_WIFI,
+    UI_SETTINGS_BATTERY,
     UI_SETTINGS_NAMES,    /* saved names, opened from Players */
     UI_SETTINGS_KEYBOARD, /* name keyboard, opened from the saved names */
     UI_SETTINGS_COUNT
@@ -325,8 +326,15 @@ void lpui_battery_badge(lv_obj_t *hub);
  * asks for the alert; three empty readings in a row open the battery empty card, and a reading not on battery closes
  * it. */
 void lpui_battery_start(void);
-/* Whether the last reading was on battery: the state normal or low. */
+/* Whether the last reading was on battery: the state normal or low (never with Battery fitted off). */
 bool lpui_battery_on_battery(void);
+/* Redraws the indicators, the tile and the Battery screen from the last reading, as Battery fitted now says: after
+ * the setting or the language changed. It does not read again. */
+void lpui_battery_refresh(void);
+/* Builds Settings -> Battery on `screen`: the Battery fitted switch, the reading and a note. */
+void lpui_battery_build(lv_obj_t *screen, lv_event_cb_t on_back);
+/* The Settings page's Battery tile caption: the level, No reading, or Not fitted. */
+void lpui_battery_set_status_label(lv_obj_t *label);
 
 /* ui_power.c: the power key and the cards that switch the board off (knowledge/domain/power.md). Build after the
  * sheets, so its cards sit above them. */

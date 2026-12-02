@@ -188,7 +188,16 @@ static bool read_time(uint32_t *seconds)
 
 /* The computer's own battery, if it has one. LIFEPAD_BATTERY replaces it to show any state: a whole percent
  * from 0 to 100 with a trailing "+" for external power ("12", "47+"; a leading sign, as in "+47", is just
- * the number's sign), or anything else (such as "none") for no battery. */
+ * the number's sign), or anything else (such as "none") for no battery. LIFEPAD_BATTERY_MV sets the voltage the
+ * Battery screen shows, in millivolts (none without it). */
+static uint16_t forced_mv(void)
+{
+    const char *value = SDL_getenv("LIFEPAD_BATTERY_MV");
+    char *end = NULL;
+    const long mv = value != NULL ? strtol(value, &end, 10) : 0;
+    return value != NULL && end != value && *end == '\0' && mv > 0 && mv <= UINT16_MAX ? (uint16_t)mv : 0;
+}
+
 static bool read_battery(lp_battery_t *battery)
 {
     const char *forced = SDL_getenv("LIFEPAD_BATTERY");
@@ -198,7 +207,8 @@ static bool read_battery(lp_battery_t *battery)
         if (end == forced || percent < 0 || percent > 100 || (*end != '\0' && strcmp(end, "+") != 0)) {
             return false;
         }
-        *battery = (lp_battery_t){.present = true, .external_power = *end == '+', .percent = (uint8_t)percent};
+        *battery = (lp_battery_t){
+            .present = true, .external_power = *end == '+', .percent = (uint8_t)percent, .mv = forced_mv()};
         return true;
     }
     int percent = -1;

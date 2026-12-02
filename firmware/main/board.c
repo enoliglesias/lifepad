@@ -47,10 +47,9 @@ static const char *TAG = "board";
  * the SDMMC host; as an input, even with the board's pull-up reading high, the card still does not answer (checked
  * on the board with two cards), so it is driven high. */
 #define CH32_SD_D3 IO_EXPANDER_PIN_NUM_4
-/* The ETA6098's status: low while it charges. */
-#define CH32_CHARGING IO_EXPANDER_PIN_NUM_0
 #define CH32_OUTPUTS (CH32_TOUCH_RESET | CH32_LCD_RESET | CH32_SYS_EN | CH32_BUZZER | CH32_SD_D3)
-/* Charge status, touch interrupt and RTC interrupt: driven by other chips, so never outputs. */
+/* The charger's status (never read: with no pull-up it reads low whatever the charger does), touch interrupt and
+ * RTC interrupt: driven by other chips, so never outputs. */
 #define CH32_INPUTS (IO_EXPANDER_PIN_NUM_0 | IO_EXPANDER_PIN_NUM_2 | IO_EXPANDER_PIN_NUM_7)
 #define CH32_ATTEMPTS 3
 /* The backlight duty is inverted: 0 is the brightest and CH32_PWM_MAX is off (checked on the board; Waveshare's
@@ -76,11 +75,9 @@ static const char *TAG = "board";
 /* While the CH32 fails, reads back off from BATTERY_READ_MS up to this: a stuck bus makes each try wait out the
  * driver's 1 s timeout holding the bus, which touch reads need. */
 #define BATTERY_BACKOFF_MAX_MS 30000
-/* A burst of about 32 ms: long enough to catch the swing of the charger's output with no cell. */
+/* A burst of about 32 ms, averaged: single samples swing by up to about 50 counts, with a cell or without. */
 #define BATTERY_SAMPLES 8
 #define BATTERY_SAMPLE_MS 4
-/* lp_board_init's bursts (about 0.3 s): enough for lp_battery_cell_seen to decide before the UI starts. */
-#define BATTERY_BOOT_BURSTS LP_BATTERY_SPREADS
 /* A reading this old is not shown: the CH32 stopped answering. */
 #define BATTERY_STALE_US (180LL * 1000000LL)
 /* Outside this range the ADC is not reading a LiPo (a bad reading, or a cell far from charged or empty). */
@@ -497,22 +494,19 @@ typedef enum {
     BATTERY_READ_DEFERRED, /* a request arrived mid-burst: the burst was dropped so it is served first */
 } battery_read_t;
 
-/* Reads a burst of ADC samples and the charger's status line, and keeps the reading. A failed read keeps the last
- * one, which goes stale after BATTERY_STALE_US. Logs the first reading, then each move of the level by
- * BATTERY_LOG_STEP and each change of charging or of the cell, to calibrate the curve. From the board task
- * (`in_task`), it waits between samples on the task's notification without clearing it, so a sound or a backlight
- * change asked meanwhile drops the burst instead of waiting for it. */
+/* Reads a burst of ADC samples and keeps their mean. A failed read keeps the last reading, which goes stale after
+ * BATTERY_STALE_US. Logs the first reading, then each move of the level by BATTERY_LOG_STEP and each time a computer
+ * comes or goes, to calibrate the curve. From the board task (`in_task`), it waits between samples on the task's
+ * notification without clearing it, so a sound or a backlight change asked meanwhile drops the burst instead of
+ * waiting for it. */
 static battery_read_t read_battery(bool in_task)
 {
     static bool failing;
     static uint8_t logged_percent;
-    static bool logged_charging;
-    static bool logged_cell;
-    static lp_battery_spreads_t spreads;
+    static bool logged_usb;
+    /* Readings smoothed so far, for lp_battery_smooth; it stops where the filter stops changing. */
+    static uint8_t smoothed;
     uint32_t sum = 0;
-    uint16_t lowest = UINT16_MAX;
-    uint16_t highest = 0;
-    uint32_t charge_line = 1;
     esp_err_t err = ESP_OK;
     for (int i = 0; i < BATTERY_SAMPLES && err == ESP_OK; i++) {
         if (i > 0 && !in_task) {
@@ -523,11 +517,6 @@ static battery_read_t read_battery(bool in_task)
         uint16_t sample = 0;
         err = custom_io_expander_get_adc(s_ch32, &sample);
         sum += sample;
-        lowest = sample < lowest ? sample : lowest;
-        highest = sample > highest ? sample : highest;
-    }
-    if (err == ESP_OK) {
-        err = esp_io_expander_get_level(s_ch32, CH32_CHARGING, &charge_line);
     }
     if (err != ESP_OK) {
         if (!failing) {
@@ -538,18 +527,16 @@ static battery_read_t read_battery(bool in_task)
     }
     failing = false;
     const uint16_t raw = (uint16_t)((sum + BATTERY_SAMPLES / 2) / BATTERY_SAMPLES);
-    const uint16_t spread = (uint16_t)(highest - lowest);
-    lp_battery_spread_add(&spreads, spread);
     /* Only this task writes the reading, so the previous one can be read without the lock. */
     const bool first = !s_battery_read;
-    const uint16_t mv = lp_battery_smooth(first ? 0 : s_battery.mv, lp_battery_mv(raw));
+    const uint16_t mv = lp_battery_smooth(s_battery.mv, lp_battery_mv(raw), smoothed);
+    if (smoothed < LP_BATTERY_SMOOTH_SAMPLES) {
+        smoothed++;
+    }
     const lp_board_battery_t now = {
         .raw = raw,
-        .spread = spread,
         .mv = mv,
         .percent = lp_battery_percent(mv),
-        .cell = lp_battery_cell_seen(&spreads),
-        .charging = charge_line == 0,
         .usb = usb_serial_jtag_is_connected(),
     };
     const int64_t at_us = esp_timer_get_time();
@@ -559,14 +546,11 @@ static battery_read_t read_battery(bool in_task)
     s_battery_read = true;
     portEXIT_CRITICAL(&s_battery_mux);
     const int moved = (int)now.percent - (int)logged_percent;
-    if (first || moved >= BATTERY_LOG_STEP || moved <= -BATTERY_LOG_STEP || now.charging != logged_charging ||
-        now.cell != logged_cell) {
-        ESP_LOGI(TAG, "Battery: %s, %u mV (raw %u, spread %u), %u %%%s%s", now.cell ? "cell" : "no cell",
-                 (unsigned)now.mv, (unsigned)now.raw, (unsigned)now.spread, (unsigned)now.percent,
-                 now.charging ? ", charging" : "", now.usb ? ", USB" : "");
+    if (first || moved >= BATTERY_LOG_STEP || moved <= -BATTERY_LOG_STEP || now.usb != logged_usb) {
+        ESP_LOGI(TAG, "Battery: %u mV (raw %u), %u %%%s", (unsigned)now.mv, (unsigned)now.raw, (unsigned)now.percent,
+                 now.usb ? ", USB" : "");
         logged_percent = now.percent;
-        logged_charging = now.charging;
-        logged_cell = now.cell;
+        logged_usb = now.usb;
     }
     return BATTERY_READ_OK;
 }
@@ -677,9 +661,7 @@ esp_err_t lp_board_init(lp_board_t *board)
     esp_lcd_panel_handle_t panel = NULL;
     ESP_RETURN_ON_ERROR(panel_start(&panel), TAG, "display");
     esp_lcd_touch_handle_t touch = touch_start();
-    for (unsigned i = 0; i < BATTERY_BOOT_BURSTS; i++) {
-        read_battery(false);
-    }
+    read_battery(false);
     /* From here the board task reports CH32 failures itself, once per streak; the drivers would log every retry. */
     esp_log_level_set("custom_io", ESP_LOG_NONE);
     esp_log_level_set("io_expander", ESP_LOG_NONE);
@@ -730,9 +712,11 @@ bool lp_board_read_battery(lp_battery_t *battery)
         return false;
     }
     *battery = (lp_battery_t){
-        .present = read.cell && read.mv >= BATTERY_PRESENT_MIN_MV && read.mv <= BATTERY_PRESENT_MAX_MV,
-        .external_power = read.charging || read.usb,
+        /* No upper bound on USB: the charger's output alone can read above it. */
+        .present = read.mv >= BATTERY_PRESENT_MIN_MV && (read.usb || read.mv <= BATTERY_PRESENT_MAX_MV),
+        .external_power = read.usb,
         .percent = read.percent,
+        .mv = read.mv,
     };
     return true;
 }

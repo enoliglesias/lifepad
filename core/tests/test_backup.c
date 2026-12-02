@@ -36,7 +36,8 @@ static bool same(const lp_settings_t *a, const lp_settings_t *b)
     return a->layout_two == b->layout_two && a->layout_multi == b->layout_multi && a->crown == b->crown &&
            a->language == b->language && a->hold_step == b->hold_step && a->brightness == b->brightness &&
            a->sleep_minutes == b->sleep_minutes && a->dim_when_idle == b->dim_when_idle &&
-           a->stay_awake_in_game == b->stay_awake_in_game && a->match_play == b->match_play && a->sound == b->sound;
+           a->stay_awake_in_game == b->stay_awake_in_game && a->match_play == b->match_play && a->sound == b->sound &&
+           a->battery_fitted == b->battery_fitted;
 }
 
 /* Every setting away from its default. */
@@ -61,6 +62,7 @@ static void changed(lp_settings_t *s)
     s->stay_awake_in_game = true;
     s->match_play = true;
     CHECK(lp_settings_set_sound(s, LP_SOUND_ALL));
+    s->battery_fitted = true;
     CHECK(lp_settings_set_name(s, 0, "ANA"));
     CHECK(lp_settings_set_name(s, 2, "LA \xC3\x91U"));
     CHECK(lp_settings_set_name(s, 7, "JO-LUIS"));
@@ -82,6 +84,7 @@ static void the_defaults_read_back(void)
     CHECK(strstr(text, "\nseat1.name=\n") != NULL);
     CHECK(strstr(text, "\nrule.poison=off\n") != NULL);
     CHECK(strstr(text, "\nsound=off\n") != NULL);
+    CHECK(strstr(text, "\nbattery=off\n") != NULL);
     CHECK(len > 7 && strcmp(text + len - 7, "\n# end\n") == 0);
     CHECK(strstr(text, "\nname8=\n# end\n") != NULL);
 
@@ -103,6 +106,7 @@ static void every_setting_reads_back(void)
     CHECK(strstr(text, "\ncrown=corner\n") != NULL);
     CHECK(strstr(text, "\nname3=LA \xC3\x91U\n") != NULL);
     CHECK(strstr(text, "\nsound=all\n") != NULL);
+    CHECK(strstr(text, "\nbattery=on\n") != NULL);
 
     lp_settings_t read;
     CHECK(lp_backup_read(text, &read));
@@ -159,6 +163,7 @@ static void a_hand_edited_text_is_read_as_far_as_it_makes_sense(void)
                        "seat1.color=blue\r\n"      /* seat 2 had it: they swap */
                        "language=fr\r\n"
                        "sound=all\r\n"
+                       "battery=maybe\r\n"         /* not on or off: default */
                        "favourite=blue\r\n"        /* unknown key */
                        "no equals sign\r\n"
                        "\r\n"

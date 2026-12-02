@@ -16,8 +16,8 @@
 #define LP_SAVE_MAGIC 0x5653504Cu
 /* Bump by hand whenever lp_save_t, lp_settings_t, lp_game_t, lp_stats_t, lp_history_t or lp_match_t change layout
  * (save.c fails to build until the expected size is updated): older blobs are then rejected, settings
- * included, unless save.c migrates them (version 12 loads with `sound` off). */
-#define LP_SAVE_VERSION 13u
+ * included, unless save.c migrates them (versions 12 and 13 load with the settings they lacked off). */
+#define LP_SAVE_VERSION 14u
 
 /* Stored as raw bytes (sizeof(lp_save_t)) and read back by a build with the same layout, or one that migrates
  * it (lp_save_unpack). */

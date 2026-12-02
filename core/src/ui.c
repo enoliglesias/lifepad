@@ -130,6 +130,7 @@ void lpui_set_language(lp_language_t language)
 
 void lpui_apply_settings(void)
 {
+    /* The retext also redraws the battery, for Battery fitted. */
     retext_all();
     lpui_apply_brightness();
 }

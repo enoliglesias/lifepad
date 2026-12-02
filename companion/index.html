@@ -132,6 +132,7 @@ const T = {
     monarch: 'Monarch', tax: 'Commander tax', matchPlay: 'Best of three for Standard 1v1',
     display: 'Display', brightness: 'Brightness', sleep: 'Sleep after', never: 'Never', min: '%d min',
     dim: 'Dim when idle', awake: 'Stay awake during a game', language: 'Language',
+    batteryFitted: 'Battery fitted', batteryFittedSub: 'The pad cannot tell by itself while USB is plugged in',
     layout: 'Layout', twoPlayers: '2 players', multi: '3–4 players', facing: 'Around the table', sameSide: 'Same side',
     recordsLead: 'Games that ended with a winner, for players with a saved name.',
     gamesCounted: 'Games', firstWon: 'First player won', avgGame: 'Average game', noRecords: 'No games counted yet.',
@@ -156,7 +157,7 @@ const T = {
     fps: 'Frames drawn per second', backlight: 'Backlight', screen: 'Screen', awakeS: 'awake', dimmed: 'dimmed', asleep: 'asleep', touchPoints: 'Touch points',
     nvs: 'Saved state (NVS)', entries: '%d of %d entries', saves: 'Saves since boot', failed: 'failed',
     mounted: 'Card', cardName: 'Name', size: 'Size', freeSpace: 'Free', lastWrite: 'Last write', ok: 'OK', notFound: 'Not found',
-    present: 'Battery', level: 'Level', voltage: 'Voltage', charging: 'Charging', yes: 'Yes', no: 'No', noBattery: 'No reading',
+    present: 'Battery', level: 'Level', voltage: 'Voltage', computer: 'Computer on USB', yes: 'Yes', no: 'No', noBattery: 'No reading',
     network: 'Network', channel: 'Channel', phones: 'Phones', requests: 'Requests served', signal: 'signal',
     format: 'Format', turn: 'Turn', round: 'Round', time: 'Time', notStarted: 'No game in progress', ended: 'Ended',
     pause: 'Pause', resume: 'Resume', lost: 'Lifepad is not answering. Is the Wi-Fi screen still open on the pad?',
@@ -187,6 +188,7 @@ const T = {
     monarch: 'Monarca', tax: 'Impuesto de comandante', matchPlay: 'Al mejor de tres en Standard 1v1',
     display: 'Pantalla', brightness: 'Brillo', sleep: 'Apagar tras', never: 'Nunca', min: '%d min',
     dim: 'Atenuar en reposo', awake: 'No apagar durante la partida', language: 'Idioma',
+    batteryFitted: 'Batería puesta', batteryFittedSub: 'Con el USB enchufado, el pad no puede detectarla',
     layout: 'Disposición', twoPlayers: '2 jugadores', multi: '3–4 jugadores', facing: 'Alrededor', sameSide: 'Del mismo lado',
     recordsLead: 'Partidas que acabaron con ganador, de los jugadores con nombre guardado.',
     gamesCounted: 'Partidas', firstWon: 'Gana quien empieza', avgGame: 'Partida media', noRecords: 'Aún no hay partidas.',
@@ -211,7 +213,7 @@ const T = {
     fps: 'Imágenes dibujadas por segundo', backlight: 'Retroiluminación', screen: 'Pantalla', awakeS: 'encendida', dimmed: 'atenuada', asleep: 'apagada', touchPoints: 'Puntos táctiles',
     nvs: 'Estado guardado (NVS)', entries: '%d de %d entradas', saves: 'Guardados desde el arranque', failed: 'fallidos',
     mounted: 'Tarjeta', cardName: 'Nombre', size: 'Tamaño', freeSpace: 'Libre', lastWrite: 'Última escritura', ok: 'Bien', notFound: 'No encontrada',
-    present: 'Batería', level: 'Carga', voltage: 'Tensión', charging: 'Cargando', yes: 'Sí', no: 'No', noBattery: 'Sin lectura',
+    present: 'Batería', level: 'Nivel', voltage: 'Tensión', computer: 'Ordenador por USB', yes: 'Sí', no: 'No', noBattery: 'Sin lectura',
     network: 'Red', channel: 'Canal', phones: 'Móviles', requests: 'Peticiones atendidas', signal: 'señal',
     format: 'Formato', turn: 'Turno', round: 'Ronda', time: 'Tiempo', notStarted: 'No hay partida en curso', ended: 'Terminada',
     pause: 'Pausar', resume: 'Seguir', lost: 'Lifepad no responde. ¿Sigue abierta la pantalla Wi-Fi en el pad?',
@@ -373,7 +375,7 @@ function renderSettings() {
     <h2>${t('display')}</h2><div class="card">
       <div class="row" style="flex-wrap:wrap"><span class="grow">${t('brightness')}</span><b id="bv">${b} %</b><input type="range" min="10" max="100" step="5" value="${b}" data-range="brightness"></div>
       ${segRow(t('sleep'), 'sleep-minutes', [['0', t('never')], ['5', t('min', 5)], ['15', t('min', 15)], ['30', t('min', 30)]])}
-      ${tog('dim-when-idle', t('dim'))}${tog('stay-awake-in-game', t('awake'))}
+      ${tog('dim-when-idle', t('dim'))}${tog('stay-awake-in-game', t('awake'))}${tog('battery', t('batteryFitted'), t('batteryFittedSub'))}
       ${segRow(t('language'), 'language', [['en', 'English'], ['es', 'Español']])}</div>`;
 }
 function wireSettings() {
@@ -485,7 +487,7 @@ function fillSystem(s) {
     <h2>${t('storage')}</h2>${kvs([[t('nvs'), t('entries', s.storage.used, s.storage.total)], [t('saves'), `${s.storage.saves} · ${s.storage.failed} ${t('failed')}`, s.storage.failed ? 'warn' : '']])}
     <h2>${t('card')}</h2>${s.card.mounted ? kvs([[t('mounted'), t('ok')], [t('cardName'), esc(s.card.name)], [t('size'), kb(s.card.size)], [t('freeSpace'), kb(s.card.free)],
       ...s.card.files.map(f => [esc(f.name), kb(f.size)]), [t('lastWrite'), s.card.last_write_ok === null ? t('none') : s.card.last_write_ok ? t('ok') : t('failed'), s.card.last_write_ok === false ? 'warn' : '']]) : kvs([[t('mounted'), t('notFound')]])}
-    <h2>${t('battery')}</h2>${s.battery && s.battery.cell ? kvs([[t('level'), `${s.battery.level} %`], [t('voltage'), `${(s.battery.mv / 1000).toFixed(2)} V`], [t('charging'), t(s.battery.charging ? 'yes' : 'no')]]) : kvs([[t('present'), t('noBattery')]])}
+    <h2>${t('battery')}</h2>${s.battery ? kvs([[t('level'), `${s.battery.level} %`], [t('voltage'), `${(s.battery.mv / 1000).toFixed(2)} V`], [t('computer'), t(s.battery.usb ? 'yes' : 'no')]]) : kvs([[t('present'), t('noBattery')]])}
     <h2>${t('wifi')}</h2>${kvs([[t('network'), esc(s.wifi.network)], [t('channel'), s.wifi.channel], [t('phones'), s.wifi.phones.map(p => `${esc(p.mac)} · ${p.rssi} dBm`).join('<br>') || '0'], [t('requests'), s.wifi.requests]])}
     <h2>${t('game')}</h2>${s.game ? kvs([[t('format'), `${t(s.game.format)}${s.game.ended ? ` · ${t('ended')}` : ''}`], [t('turn'), s.game.turn], [t('time'), dur(s.game.game_ms)],
       ...s.game.seats.map((p, i) => [`<span style="color:${COLORS[p.color]}">●</span> ${esc(p.name || t('noName', i + 1))}`, `${p.life}${p.poison ? ` · ☠ ${p.poison}` : ''}${p.out ? ` · ${t(OUT_KEYS[p.out])}` : ''}`])]) : kvs([[t('game'), t('notStarted')]])}`;

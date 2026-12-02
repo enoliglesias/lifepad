@@ -114,6 +114,7 @@ size_t lp_backup_write(char *out, size_t size, const lp_settings_t *settings)
     line(&t, "stay-awake-in-game=%s\n", on_off(settings->stay_awake_in_game));
     line(&t, "match-play=%s\n", on_off(settings->match_play));
     line(&t, "sound=%s\n", k_sounds[settings->sound]);
+    line(&t, "battery=%s\n", on_off(settings->battery_fitted));
     for (int slot = 0; slot < LP_NAME_SLOTS; slot++) {
         line(&t, "name%d=%s\n", slot + 1, settings->names[slot]);
     }
@@ -233,6 +234,8 @@ static bool apply(lp_settings_t *s, const char *key, const char *value)
         if ((i = find(k_sounds, LP_SOUND_LEVEL_COUNT, value)) >= 0) {
             lp_settings_set_sound(s, (lp_sound_level_t)i);
         }
+    } else if (strcmp(key, "battery") == 0) {
+        set_switch(&s->battery_fitted, value);
     } else if ((i = numbered(key, "name", "", LP_NAME_SLOTS)) >= 0) {
         lp_settings_set_name(s, (uint8_t)i, value);
     }

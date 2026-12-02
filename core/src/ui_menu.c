@@ -83,8 +83,10 @@ static layout_choice_t s_layout_ctx[2][LP_LAYOUT_COUNT] = {
     {{4, LP_LAYOUT_FACING}, {4, LP_LAYOUT_SAME_SIDE}},
 };
 static lpui_settings_screen_t s_settings_ctx[UI_SETTINGS_COUNT] = {
-    UI_SETTINGS_PLAYERS, UI_SETTINGS_TABLE, UI_SETTINGS_RULES, UI_SETTINGS_DISPLAY, UI_SETTINGS_ABOUT, UI_SETTINGS_CARD,
-    UI_SETTINGS_WIFI,
+    [UI_SETTINGS_PLAYERS] = UI_SETTINGS_PLAYERS, [UI_SETTINGS_TABLE] = UI_SETTINGS_TABLE,
+    [UI_SETTINGS_RULES] = UI_SETTINGS_RULES,     [UI_SETTINGS_DISPLAY] = UI_SETTINGS_DISPLAY,
+    [UI_SETTINGS_ABOUT] = UI_SETTINGS_ABOUT,     [UI_SETTINGS_CARD] = UI_SETTINGS_CARD,
+    [UI_SETTINGS_WIFI] = UI_SETTINGS_WIFI,       [UI_SETTINGS_BATTERY] = UI_SETTINGS_BATTERY,
 };
 
 static lp_format_t s_choice_format = LP_FORMAT_COMMANDER;
@@ -517,9 +519,24 @@ static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_scree
     return add_settings_row_at(page, 40, y, PAGE_W, ctx, title, sub);
 }
 
+/* Keeps About 12 px right of the Settings title, centered on it, as the language changes the title's width. */
+static void on_settings_title_size(lv_event_t *e)
+{
+    lv_obj_t *title = lv_event_get_target_obj(e);
+    lv_obj_align_to((lv_obj_t *)lv_event_get_user_data(e), title, LV_ALIGN_OUT_RIGHT_MID, 12, 0);
+}
+
 static void build_settings(lv_obj_t *page)
 {
-    lpui_page_title(page, LP_TEXT_PAGE_SETTINGS);
+    lv_obj_t *title = lpui_page_title(page, LP_TEXT_PAGE_SETTINGS);
+    /* About, beside the title, looks like Go to: 40x36 drawn, 60x56 to the touch, clear of Go to and Players. */
+    lv_obj_t *about = lpui_button(page, UI_BTN_SECONDARY, 40, 36, on_settings_row, &s_settings_ctx[UI_SETTINGS_ABOUT]);
+    lv_obj_set_style_radius(about, 12, 0);
+    lv_obj_set_ext_click_area(about, 10);
+    lv_obj_center(lpui_image(about, &lp_icon_info_22, UI_TEXT_2));
+    lv_obj_add_event_cb(title, on_settings_title_size, LV_EVENT_SIZE_CHANGED, about);
+    lv_obj_update_layout(title);
+    lv_obj_align_to(about, title, LV_ALIGN_OUT_RIGHT_MID, 12, 0);
     lv_obj_t *colors_sub = add_settings_row(page, 114, &s_settings_ctx[UI_SETTINGS_PLAYERS], LP_TEXT_PLAYERS,
                                             LP_TEXT_NAMES_AND_COLORS);
     lv_obj_t *colors_row = lv_obj_get_parent(colors_sub);
@@ -538,9 +555,8 @@ static void build_settings(lv_obj_t *page)
     lpui_card_set_status_label(add_settings_tile(page, 40, third, &s_settings_ctx[UI_SETTINGS_CARD], LP_TEXT_MICROSD_TILE));
     lpui_wifi_set_status_label(add_settings_tile(page, 40 + third + SETTINGS_PAIR_GAP, third,
                                                  &s_settings_ctx[UI_SETTINGS_WIFI], LP_TEXT_WIFI));
-    lv_obj_t *version = add_settings_tile(page, 40 + 2 * (third + SETTINGS_PAIR_GAP), third,
-                                          &s_settings_ctx[UI_SETTINGS_ABOUT], LP_TEXT_ABOUT);
-    lv_label_set_text_fmt(version, lpui_text(LP_TEXT_VERSION_SHORT), UI_VERSION);
+    lpui_battery_set_status_label(add_settings_tile(page, 40 + 2 * (third + SETTINGS_PAIR_GAP), third,
+                                                    &s_settings_ctx[UI_SETTINGS_BATTERY], LP_TEXT_BATTERY));
 }
 
 /* ---------- Public ---------- */

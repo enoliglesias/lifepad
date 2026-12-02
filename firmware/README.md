@@ -104,13 +104,11 @@ Built: see `knowledge/architecture/firmware.md` (Clock). The companion page sets
 
 There is no SW6106 on this board, and so no light-load cut-off to work around.
 
-Built: see `knowledge/architecture/firmware.md` (Battery) and `knowledge/domain/battery.md`. Measured with no cell: the charger's output reads about 4.1 V with bursts spreading 5 to 39 counts, and EXIO0 stays low. Still open, with a cell plugged in:
+Built: see `knowledge/architecture/firmware.md` (Battery) and `knowledge/domain/battery.md`. Measured on two boards, with a cell and without: on USB the voltage and its swing look the same (4.1 to 4.3 V, bursts spreading up to about 50 counts) and EXIO0 always reads low, so Settings → Battery says whether a cell is fitted. Checked with a cell: it runs the board, plugging USB in while on battery is seamless, and unplugging USB switches the board off (the key starts it again). Still open:
 
-- **A cell's spread.** The boot log's `Battery:` line should read `cell` with a spread of a few counts; above 10 the cell would be hidden, and `LP_BATTERY_SPREAD_MAX` needs another look.
 - **The curve.** Log a full discharge on battery (the `Battery:` lines every 5 points) and adjust `lp_battery_percent`'s points to it.
-- **Plugged in, full.** A full cell on a charger with no computer, or on a computer that suspended its USB port, reads as on battery: find another hint if it matters.
 - **Power hold.** `SYS_EN` (CH32 EXIO5) has to stay high, or the board switches off when it runs on battery. The boot raises it right after finding the CH32; check on battery that a restart (`esp_restart()`, a panic) does not switch the board off.
-- **The cells.** The main cell is an EEMB 103454, 2000 mAh, with a JST PH2.0 plug for header J1. Check both connectors' polarity against the silkscreen before plugging them in, and watch the first charge.
+- **The cells.** The main cell is an EEMB 103454, 2000 mAh, with a JST PH2.0 plug for header J1 (its `+` is marked on the silkscreen). The EEMB's plug came wired the other way round and its two contacts had to be swapped: check every cell's polarity against the silkscreen before plugging it in.
 - **The power key** (GPIO16, `SYS_OUT`) is built: see `knowledge/architecture/firmware.md` (Power) and `knowledge/domain/power.md`. Checked on USB (tap, hold, deep sleep, wake by the key). Still to check on battery: that the power goes on the key's release, how long the boot takes to raise `SYS_EN` after a press, the battery empty card at 0 % and the switch-off after 30 minutes asleep.
 
 ### I2C

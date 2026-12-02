@@ -33,7 +33,8 @@ On the Rev 4.0 board the key switches the battery's power on by itself. The firm
   - calls `platform->power_off`.
 
   From there the host takes over: it finishes the saves and cuts the power. The game is resumed from its save at the next start. When the asleep-on-battery rule switches off, the screen is not woken: the card is drawn but stays dark.
-- **Battery empty.** On battery at 0 % for three readings in a row (`lp_battery_empty`, about 10 s), the empty card shows with the alert and counts down `LP_POWER_EMPTY_COUNTDOWN_S` (10) seconds. Then it switches off as above. A reading that is no longer on battery closes the card: a charger plugged in, or the reading lost; one still on battery above 0 % does not. The card wakes a sleeping screen and replaces an open hold card.
+- **Only with a battery fitted.** The two automatic rules below, and the low-battery alert, need Settings → Battery on ([battery](battery.md)): with it off the battery state is always hidden, so none of them runs.
+- **Battery empty.** On battery at 0 % for three readings in a row (`lp_battery_empty`, about 10 s), the empty card shows with the alert and counts down `LP_POWER_EMPTY_COUNTDOWN_S` (10) seconds. Then it switches off as above. A reading that is no longer on battery closes the card: a computer plugged in over USB (a phone charger is not seen), Battery fitted turned off, or the reading lost; one still on battery above 0 % does not. The card wakes a sleeping screen and replaces an open hold card.
 - **Asleep on battery.** After `LP_POWER_SLEEP_OFF_MIN` (30) minutes asleep on battery (the state normal or low, never charging or hidden; the count starts again while on external power), the board switches off as above. A touch or the key before that wakes it as usual.
 - Without `platform->power_off` the hold card still shows, but at 2 s it closes and nothing switches off, and neither automatic rule runs. Without `platform->read_power_key` there is no key.
 
@@ -46,4 +47,6 @@ On the Rev 4.0 board the key switches the battery's power on by itself. The firm
   After a brownout the boot does not hold the power at all, so an empty cell does not restart the board again and again.
 
   On battery the power goes at once, or when the key is released if it is still held (always after a hold). On USB it stays, so the board sleeps (ESP32-S3 deep sleep) until the key is pressed, which starts it as from off. See [firmware](../architecture/firmware.md#power).
+
+  Unplugging USB switches the board off, battery or not: while USB is plugged in the board keeps its boost converter off, and when USB goes the 3.3 V drops before the converter is up, which also resets the CH32 that holds `SYS_EN` (checked on the board, with the power held even after a brownout). The key then starts it on the battery. Plugging USB in while on battery is seamless.
 - **Simulator.** F9 is the power key. `power_off` logs `Switching off`; the saves are already written (they are synchronous), and the window keeps running 1.5 s to show the card, then closes.

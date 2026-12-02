@@ -78,20 +78,105 @@ static void reads_millivolts_from_the_adc(void)
     CHECK(lp_battery_mv(341) == 3300);
 }
 
-static void smooths_towards_each_sample(void)
+static void the_first_samples_make_a_running_mean(void)
 {
-    CHECK(lp_battery_smooth(0, 3900) == 3900);
-    CHECK(lp_battery_smooth(3900, 3900) == 3900);
-    CHECK(lp_battery_smooth(3900, 3700) == 3850);
-    CHECK(lp_battery_smooth(3700, 3900) == 3750);
+    CHECK(lp_battery_smooth(0, 3900, 0) == 3900);
+    CHECK(lp_battery_smooth(4100, 3900, 0) == 3900);
+    CHECK(lp_battery_smooth(3900, 3700, 1) == 3800);
+    CHECK(lp_battery_smooth(3800, 3500, 2) == 3700);
+    CHECK(lp_battery_smooth(3700, 3780, 3) == 3720);
+}
+
+static void from_the_sixteenth_sample_it_moves_a_sixteenth(void)
+{
+    CHECK(lp_battery_smooth(3900, 3740, LP_BATTERY_SMOOTH_SAMPLES - 1) == 3890);
+    CHECK(lp_battery_smooth(3900, 3740, 200) == 3890);
+    CHECK(lp_battery_smooth(3740, 3900, 255) == 3750);
+    CHECK(lp_battery_smooth(3900, 3900, 255) == 3900);
     /* It gets all the way there, from either side, despite the integer steps. */
     uint16_t up = 3700, down = 3900;
-    for (int i = 0; i < 60; i++) {
-        up = lp_battery_smooth(up, 3801);
-        down = lp_battery_smooth(down, 3801);
+    for (int i = 0; i < 400; i++) {
+        up = lp_battery_smooth(up, 3801, 255);
+        down = lp_battery_smooth(down, 3801, 255);
     }
     CHECK(up == 3801);
     CHECK(down == 3801);
+}
+
+/* A load step of 40 mV moves the smoothed voltage by under 3 mV per reading once it has settled. */
+static void a_load_step_moves_it_slowly(void)
+{
+    uint16_t mv = 0;
+    for (uint8_t n = 0; n < 20; n++) {
+        mv = lp_battery_smooth(mv, 4000, n);
+    }
+    CHECK(mv == 4000);
+    mv = lp_battery_smooth(mv, 3960, 20);
+    CHECK(mv >= 3997 && mv <= 3998);
+}
+
+static bool held_level(lp_battery_held_t *held, bool present, bool external_power, uint8_t percent, uint8_t expected)
+{
+    const lp_battery_t battery = {.present = present, .external_power = external_power, .percent = percent};
+    return lp_battery_shown(held, &battery) == expected;
+}
+
+static void on_battery_the_level_shows_in_steps_and_only_goes_down(void)
+{
+    lp_battery_held_t held = {0};
+    CHECK(held_level(&held, true, false, 82, 80));
+    CHECK(held_level(&held, true, false, 87, 80));
+    CHECK(held_level(&held, true, false, 74, 75));
+    CHECK(held_level(&held, true, false, 80, 75));
+    CHECK(held_level(&held, true, false, 72, 70));
+    CHECK(held_level(&held, true, false, 2, 0));
+    CHECK(held_level(&held, true, false, 100, 0));
+
+    lp_battery_held_t fresh = {0};
+    CHECK(held_level(&fresh, true, false, 83, 85));
+    lp_battery_held_t full = {0};
+    CHECK(held_level(&full, true, false, 100, 100));
+}
+
+static void on_external_power_the_held_level_stays(void)
+{
+    lp_battery_held_t held = {0};
+    CHECK(held_level(&held, true, true, 94, 100));
+    CHECK(held_level(&held, true, false, 77, 75));
+    CHECK(held_level(&held, true, true, 94, 75));
+    CHECK(held_level(&held, true, true, 40, 75));
+    /* Back on battery the level starts again from the reading. */
+    CHECK(held_level(&held, true, false, 91, 90));
+    CHECK(held_level(&held, true, false, 95, 90));
+}
+
+static void no_battery_holds_nothing(void)
+{
+    lp_battery_held_t held = {0};
+    CHECK(held_level(&held, true, false, 60, 60));
+    CHECK(held_level(&held, false, false, 60, 0));
+    CHECK(held_level(&held, true, false, 90, 90));
+    CHECK(held_level(&held, true, false, 150, 0));
+    CHECK(held_level(&held, true, false, 90, 90));
+    CHECK(lp_battery_shown(&held, NULL) == 0);
+    CHECK(held_level(&held, true, false, 95, 95));
+    const lp_battery_t battery = {.present = true, .percent = 50};
+    CHECK(lp_battery_shown(NULL, &battery) == 0);
+}
+
+static void not_fitted_reads_as_no_battery(void)
+{
+    const lp_battery_t reading = {.present = true, .external_power = false, .percent = 0, .mv = 3300};
+    const lp_battery_t fitted = lp_battery_as_fitted(&reading, true);
+    CHECK(fitted.present && !fitted.external_power && fitted.percent == 0 && fitted.mv == 3300);
+    const lp_battery_t loose = lp_battery_as_fitted(&reading, false);
+    CHECK(!loose.present && loose.percent == 0 && loose.mv == 3300);
+    CHECK(lp_battery_state(&loose, LP_BATTERY_LOW) == LP_BATTERY_HIDDEN);
+    uint8_t reads = LP_BATTERY_EMPTY_READS - 1;
+    CHECK(!lp_battery_empty(&reads, &loose));
+    CHECK(reads == 0);
+    const lp_battery_t none = lp_battery_as_fitted(NULL, true);
+    CHECK(!none.present && !none.external_power && none.percent == 0 && none.mv == 0);
 }
 
 static void maps_the_voltage_to_a_level(void)
@@ -118,84 +203,14 @@ static void the_level_never_goes_down_as_the_voltage_rises(void)
     }
 }
 
-static void add_calm(lp_battery_spreads_t *spreads, unsigned bursts)
-{
-    for (unsigned i = 0; i < bursts; i++) {
-        lp_battery_spread_add(spreads, 3);
-    }
-}
-
-static void a_cell_is_seen_after_a_full_calm_run(void)
-{
-    lp_battery_spreads_t spreads = {0};
-    CHECK(!lp_battery_cell_seen(&spreads));
-    add_calm(&spreads, LP_BATTERY_SPREADS - 1);
-    CHECK(!lp_battery_cell_seen(&spreads));
-    lp_battery_spread_add(&spreads, LP_BATTERY_SPREAD_MAX);
-    CHECK(lp_battery_cell_seen(&spreads));
-}
-
-static void the_chargers_swing_never_shows_it(void)
-{
-    /* Spreads measured on the board with no cell plugged in, 8 samples 4 ms apart, played twice over. */
-    static const uint16_t no_cell[] = {5, 18, 27, 39, 16, 16, 17, 37, 29, 17, 15, 8, 13, 30, 15, 14, 20, 7, 15};
-    lp_battery_spreads_t spreads = {0};
-    for (int round = 0; round < 2; round++) {
-        for (size_t i = 0; i < sizeof no_cell / sizeof no_cell[0]; i++) {
-            lp_battery_spread_add(&spreads, no_cell[i]);
-            CHECK(!lp_battery_cell_seen(&spreads));
-        }
-    }
-}
-
-static void one_wide_burst_does_not_hide_a_cell(void)
-{
-    lp_battery_spreads_t spreads = {0};
-    add_calm(&spreads, LP_BATTERY_SPREADS);
-    lp_battery_spread_add(&spreads, 60);
-    CHECK(lp_battery_cell_seen(&spreads));
-    add_calm(&spreads, LP_BATTERY_SPREADS - 1);
-    lp_battery_spread_add(&spreads, 60); /* the first wide one has just dropped out */
-    CHECK(lp_battery_cell_seen(&spreads));
-}
-
-static void two_wide_bursts_hide_it_until_a_calm_run(void)
-{
-    lp_battery_spreads_t spreads = {0};
-    add_calm(&spreads, LP_BATTERY_SPREADS);
-    lp_battery_spread_add(&spreads, 60);
-    add_calm(&spreads, 2);
-    lp_battery_spread_add(&spreads, LP_BATTERY_SPREAD_MAX + 1);
-    CHECK(!lp_battery_cell_seen(&spreads));
-    add_calm(&spreads, LP_BATTERY_SPREADS - 1);
-    CHECK(!lp_battery_cell_seen(&spreads));
-    lp_battery_spread_add(&spreads, 3);
-    CHECK(lp_battery_cell_seen(&spreads));
-}
-
-static void a_wide_first_burst_delays_it(void)
-{
-    lp_battery_spreads_t spreads = {0};
-    lp_battery_spread_add(&spreads, 25);
-    add_calm(&spreads, LP_BATTERY_SPREADS - 1);
-    CHECK(!lp_battery_cell_seen(&spreads));
-    lp_battery_spread_add(&spreads, 3);
-    CHECK(lp_battery_cell_seen(&spreads));
-}
-
-static void spreads_ignore_null(void)
-{
-    lp_battery_spread_add(NULL, 3);
-    CHECK(!lp_battery_cell_seen(NULL));
-}
-
 static void conversions_hold_at_the_extremes(void)
 {
     CHECK(lp_battery_mv(1022) == 9890); /* 9890.32 */
     CHECK(lp_battery_mv(1) == 10);      /* 9.68 */
-    CHECK(lp_battery_smooth(1, 65535) == 16384);
-    CHECK(lp_battery_smooth(65535, 0) == 49152);
-    CHECK(lp_battery_smooth(65535, 65535) == 65535);
+    CHECK(lp_battery_smooth(1, 65535, 255) == 4097);
+    CHECK(lp_battery_smooth(65535, 0, 255) == 61439);
+    CHECK(lp_battery_smooth(65535, 65535, 255) == 65535);
+    CHECK(lp_battery_smooth(0, 65535, 1) == 32768);
 }
 
 static bool empty_after(uint8_t *reads, bool present, bool external_power, uint8_t percent)
@@ -255,15 +270,15 @@ int main(void)
     once_low_it_stays_low_until_the_clear_level();
     external_power_is_charging_at_any_level();
     reads_millivolts_from_the_adc();
-    smooths_towards_each_sample();
+    the_first_samples_make_a_running_mean();
+    from_the_sixteenth_sample_it_moves_a_sixteenth();
+    a_load_step_moves_it_slowly();
+    on_battery_the_level_shows_in_steps_and_only_goes_down();
+    on_external_power_the_held_level_stays();
+    no_battery_holds_nothing();
+    not_fitted_reads_as_no_battery();
     maps_the_voltage_to_a_level();
     the_level_never_goes_down_as_the_voltage_rises();
-    a_cell_is_seen_after_a_full_calm_run();
-    the_chargers_swing_never_shows_it();
-    one_wide_burst_does_not_hide_a_cell();
-    two_wide_bursts_hide_it_until_a_calm_run();
-    a_wide_first_burst_delays_it();
-    spreads_ignore_null();
     conversions_hold_at_the_extremes();
     empty_takes_readings_in_a_row();
     any_other_reading_starts_the_count_again();

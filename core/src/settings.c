@@ -66,6 +66,7 @@ void lp_settings_defaults(lp_settings_t *settings)
         .match_play = false,
         .seat_name = {LP_NO_NAME, LP_NO_NAME, LP_NO_NAME, LP_NO_NAME},
         .sound = LP_SOUND_OFF,
+        .battery_fitted = false,
     };
 }
 
@@ -162,7 +163,8 @@ static bool bools_are_valid(const lp_settings_t *settings)
         }
     }
     return is_bool_byte(&settings->dim_when_idle) && is_bool_byte(&settings->stay_awake_in_game) &&
-           is_bool_byte(&settings->match_play) && settings->sound < LP_SOUND_LEVEL_COUNT;
+           is_bool_byte(&settings->match_play) && settings->sound < LP_SOUND_LEVEL_COUNT &&
+           is_bool_byte(&settings->battery_fitted);
 }
 
 static bool seat_names_are_valid(const lp_settings_t *settings)

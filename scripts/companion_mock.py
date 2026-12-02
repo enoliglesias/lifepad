@@ -52,6 +52,7 @@ dim-when-idle=on
 stay-awake-in-game=off
 match-play=off
 sound=alerts
+battery=off
 name1=ANA
 name2=LUIS
 name3=MARTA

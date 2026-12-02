@@ -50,6 +50,7 @@ extern const lv_image_dsc_t lp_icon_play_24;
 extern const lv_image_dsc_t lp_icon_layout_24;
 extern const lv_image_dsc_t lp_icon_gear_24;
 extern const lv_image_dsc_t lp_icon_pages_22;
+extern const lv_image_dsc_t lp_icon_info_22;
 /* Battery outline and nub (26x14; the UI draws the fill), a charging bolt (10x14), the battery empty card's battery
  * with its sliver of fill (78x42) and the power symbol (40x40). */
 extern const lv_image_dsc_t lp_icon_battery_26;

@@ -12,13 +12,16 @@ _Static_assert(sizeof(lp_save_t) == 1480, "lp_save_t layout changed: bump LP_SAV
 _Static_assert(offsetof(lp_save_t, checksum) + sizeof(uint32_t) == sizeof(lp_save_t),
                "the checksum must be the last bytes of lp_save_t");
 
-/* Version 12 had no `sound`: it now sits in what was padding after `seat_name`, so a version 12 blob has the
- * same size and layout and only that byte needs a value. */
+/* Version 12 had no `sound` and versions 12 and 13 no `battery_fitted`: they sit in what was padding after
+ * `seat_name`, so those blobs have the same size and layout and only those bytes need a value. */
 #define SAVE_VERSION_NO_SOUND 12u
+#define SAVE_VERSION_NO_BATTERY 13u
 _Static_assert(offsetof(lp_settings_t, sound) ==
                    offsetof(lp_settings_t, seat_name) + sizeof(((lp_settings_t *)0)->seat_name),
                "`sound` must stay where version 12 had padding");
-_Static_assert(sizeof(lp_settings_t) == 188, "lp_settings_t changed size: version 12 blobs no longer fit");
+_Static_assert(offsetof(lp_settings_t, battery_fitted) == offsetof(lp_settings_t, sound) + 1,
+               "`battery_fitted` must stay where version 13 had padding");
+_Static_assert(sizeof(lp_settings_t) == 188, "lp_settings_t changed size: version 12 and 13 blobs no longer fit");
 
 /* A match is played only in a Standard game, which always has LP_MATCH_PLAYERS players. */
 static bool match_fits(const lp_match_t *match, const lp_game_t *game, lp_format_t format)
@@ -82,15 +85,19 @@ bool lp_save_unpack(const lp_save_t *save, lp_settings_t *settings, lp_game_t *g
     unsigned char in_game_byte;
     memcpy(&in_game_byte, &save->in_game, 1);
     const bool no_sound = save->version == SAVE_VERSION_NO_SOUND;
-    if (save->magic != LP_SAVE_MAGIC || (save->version != LP_SAVE_VERSION && !no_sound) ||
+    const bool no_battery = no_sound || save->version == SAVE_VERSION_NO_BATTERY;
+    if (save->magic != LP_SAVE_MAGIC || (save->version != LP_SAVE_VERSION && !no_battery) ||
         save->checksum != lp_save_checksum(save) || in_game_byte > 1) {
         return false;
     }
-    /* Version 12's padding byte is set, never read: it may hold anything. */
+    /* The older versions' padding bytes are set, never read: they may hold anything. */
     lp_settings_t loaded;
     memcpy(&loaded, &save->settings, sizeof loaded);
     if (no_sound) {
         loaded.sound = LP_SOUND_OFF;
+    }
+    if (no_battery) {
+        loaded.battery_fitted = false;
     }
     if (!lp_settings_is_valid(&loaded)) {
         return false;

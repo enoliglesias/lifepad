@@ -207,6 +207,13 @@ def pages_icon(c):
             c.rect(x, y, 4.5, 4.5, radius=1)
 
 
+def info_icon(c):
+    # A ring with an i (dot and stem): About, beside the Settings title.
+    c.circle(12, 12, 9, width=2)
+    c.circle(12, 7.4, 1.6)
+    c.rect(10.7, 10.2, 2.6, 7.6, radius=1.3)
+
+
 # ---------- Logo ----------
 
 # The four default seat colors in their seats of a four-player game, blue and green on top, red and violet below,
@@ -461,6 +468,7 @@ ICONS = [
     ("lp_icon_layout_24", layout_icon, 24, 24, 24, 24),
     ("lp_icon_gear_24", gear_icon, 24, 24, 24, 24),
     ("lp_icon_pages_22", pages_icon, 22, 22, 24, 24),
+    ("lp_icon_info_22", info_icon, 22, 22, 24, 24),
     ("lp_icon_battery_26", battery_icon, 26, 14, 26, 14),
     ("lp_icon_bolt_14", bolt_icon, 10, 14, 10, 14),
     ("lp_icon_battery_empty_78", battery_empty_icon, 78, 42, 26, 14),

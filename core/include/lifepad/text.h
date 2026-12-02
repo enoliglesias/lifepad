@@ -373,7 +373,6 @@
       "Insert a FAT16 or FAT32 card and restart the board: it looks for one only when it starts. Without a card, games are not archived and the settings are not copied.", \
       "Mete una tarjeta FAT16 o FAT32 y reinicia: solo la busca al arrancar. Sin tarjeta, ni se archivan las partidas ni se copian los ajustes.") \
     X(LP_TEXT_MICROSD_TILE, "microSD", "microSD")                                                                    \
-    X(LP_TEXT_VERSION_SHORT, "v%s", "v%s")                                                                           \
     X(LP_TEXT_WIFI, "Wi-Fi", "Wi-Fi")                                                                                \
     X(LP_TEXT_WIFI_SUB_OFF, "Turned off", "Apagado")                                                                 \
     X(LP_TEXT_WIFI_SUB_NONE, "Not available", "No disponible")                                                       \
@@ -482,8 +481,28 @@
     X(LP_TEXT_POWER_OFF_SUB, "The game is saved. Press the key to switch on.",                                       \
       "La partida está guardada. Pulsa la tecla para encender.")                                                     \
     X(LP_TEXT_BATTERY_EMPTY, "Battery empty", "Batería agotada")                                                     \
-    X(LP_TEXT_BATTERY_EMPTY_SUB, "Switching off in %u s to keep the game. Plug it in to keep playing.",              \
-      "Se apaga en %u s para guardar la partida. Enchúfalo para seguir jugando.")
+    X(LP_TEXT_BATTERY_EMPTY_SUB,                                                                                     \
+      "Switching off in %u s to keep the game. Connect it to a computer to keep playing.",                           \
+      "Se apaga en %u s para guardar la partida. Conéctalo a un ordenador para seguir jugando.")                     \
+    X(LP_TEXT_BATTERY, "Battery", "Batería")                                                                         \
+    X(LP_TEXT_BATTERY_SUB_OFF, "Not fitted", "No puesta")                                                            \
+    X(LP_TEXT_BATTERY_NO_READING, "No reading", "Sin lectura")                                                       \
+    X(LP_TEXT_BATTERY_FITTED, "Battery fitted", "Batería puesta")                                                    \
+    X(LP_TEXT_BATTERY_FITTED_SUB, "The pad cannot tell by itself", "El pad no puede detectarla")                         \
+    X(LP_TEXT_BATTERY_LEVEL, "Level", "Nivel")                                                                       \
+    X(LP_TEXT_BATTERY_VOLTAGE, "Voltage", "Tensión")                                                                 \
+    X(LP_TEXT_BATTERY_CHARGING, "Charging", "Cargando")                                                              \
+    X(LP_TEXT_BATTERY_FROM_COMPUTER, "From a computer", "Desde un ordenador")                                        \
+    X(LP_TEXT_BATTERY_NOT_CHARGING, "No", "No")                                                                      \
+    X(LP_TEXT_BATTERY_NOT_MEASURED, "Not measured on USB", "No se mide con USB")                                     \
+    X(LP_TEXT_BATTERY_PERCENT, "%u %%", "%u %%")                                                                     \
+    X(LP_TEXT_BATTERY_VOLTS, "%u.%02u V", "%u,%02u V")                                                               \
+    X(LP_TEXT_BATTERY_NOTE_OFF,                                                                                      \
+      "Turn this on when a battery is plugged into the board: the pad cannot tell by itself while USB is plugged in. Then the level shows on the menus, a low battery warns you, and the pad switches itself off when the battery runs out or after 30 minutes asleep.", \
+      "Actívalo cuando pongas una batería en la placa: con el USB enchufado, el pad no puede detectarla. Con el ajuste activado, el nivel sale en los menús, el pad avisa cuando queda poca batería y se apaga solo cuando se agota o tras 30 minutos con la pantalla apagada.") \
+    X(LP_TEXT_BATTERY_NOTE_ON,                                                                                       \
+      "Unplugging the USB cable switches the pad off: press the power key to start it on the battery. A phone charger charges it too, but the pad only sees a computer.", \
+      "Si desenchufas el USB, el pad se apaga: enciéndelo con la tecla. Un cargador de móvil también carga la batería, pero el pad solo detecta un ordenador.")
 
 typedef enum {
 #define LP_TEXT_ID(id, english, spanish) id,

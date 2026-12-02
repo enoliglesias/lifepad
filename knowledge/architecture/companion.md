@@ -10,7 +10,7 @@ The board can open its own Wi-Fi network and serve a small web page to a phone: 
 ## What it does
 
 - **Names**: the eight saved names, typed on the phone's keyboard, and each seat's name and color.
-- **Settings**: every setting of the Settings screens (table, rules, display, sound, language, layouts).
+- **Settings**: every setting of the Settings screens (table, rules, display, sound, language, layouts, Battery fitted).
 - **Records**: the playgroup records ([records](../domain/records.md)), read only.
 - **Games**: downloads `lifepad/GAMES.CSV` (the game archive, [archive](../domain/archive.md)) and `lifepad/SETTINGS.TXT` from the microSD card, when there is one, lists the last 10 games of the archive, and shows the screenshots the BOOT key saved (`lifepad/SHOTS`), newest first, to open or download.
 - **System**: a status page with everything the board knows about itself, refreshed every 2 s, and its log (see Status), the pad's clock with **Set from this phone**, and the firmware update (see Updating the firmware).
@@ -71,7 +71,7 @@ Served by ESP-IDF's `esp_http_server` on port 80, at most four open connections 
 - **Display and touch**: frames drawn per second (LVGL draws only when something changes, so 0 at rest), the backlight level last asked for, asleep when that is 0, and the touch points the controller tracks (5).
 - **Storage**: the `lp_state` NVS partition's entries (used, free, total) and the saves done and failed since boot.
 - **microSD**: in use or not, card name (escaped: it comes from the card) and size, free space, the size of each Lifepad file and the last write's result (`null` before the first).
-- **Battery**: `cell` (a cell is seen), `level` (%), `mv` (smoothed), `raw` (the last burst's mean ADC reading) and `spread`, `charging` and `usb` (a computer connected), or `null` without a fresh reading (none yet, or the last one 3 minutes old) ([firmware](firmware.md), Battery). The page shows "No battery" while `cell` is false.
+- **Battery**: `level` (%), `mv` (smoothed), `raw` (the last burst's mean ADC reading) and `usb` (a computer connected), or `null` without a fresh reading (none yet, or the last one 3 minutes old) ([firmware](firmware.md), Battery). The reading is there whether a battery is fitted or not (with none, it is the charger's output). The System tab shows Level, Voltage and Computer on USB (Yes or No), or "No reading" for `null`; Battery fitted is a switch in the Settings tab's Display card.
 - **Wi-Fi**: network, channel, requests served and the phones connected, each with its signal strength and the first and last byte of its MAC address.
 - **Game**: the current game as `lp_export_game` writes it, or `null` without one. The records have their own tab.
 - **Log**: the board's log since boot, kept in a 16 KB ring in PSRAM (the oldest lines drop first; a line over 255 bytes is cut there, keeping its line end) as well as on the serial port (except while a USB screenshot is sent, [firmware](firmware.md), USB link).

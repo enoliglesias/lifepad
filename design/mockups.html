@@ -244,6 +244,9 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 /* Go to: a button at the right of the status line opens a sheet with every page of the menu. */
 .goto { position: absolute; top: 20px; right: 32px; width: 40px; height: 36px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; color: var(--text-2); z-index: 4; cursor: pointer; }
 .goto svg { width: 22px; height: 22px; }
+/* About, beside the Settings title: the Go to button's look, an 'i' in a ring, and a 56 px touch area. */
+.about-chip { width: 40px; height: 36px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; color: var(--text-2); cursor: pointer; flex: none; }
+.about-chip svg { width: 22px; height: 22px; }
 .goto-sheet { left: 20px; right: 20px; top: 76px; padding: 10px 20px 18px; }
 .goto-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .goto-tile { height: 112px; border-radius: 14px; background: var(--surface-2); border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 16px; font-weight: 700; cursor: pointer; }
@@ -496,7 +499,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 
 <section>
   <h2>Battery</h2>
-  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The board takes a 3.7 V lithium battery on its PH2.0 connector; its ETA6098 charger reports no level, so the firmware estimates one from the battery&rsquo;s voltage. The level shows where people already look between turns (the main menu and the game menu), never on the player panels, and the table only warns when it runs low. Nothing here is a control: it only shows state. Without a battery (USB or DC power only) every indicator stays hidden.</p>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">The board takes a 3.7 V lithium battery on its PH2.0 connector; its ETA6098 charger reports no level, so the firmware estimates one from the battery&rsquo;s voltage. The level shows where people already look between turns (the main menu and the game menu), never on the player panels, and the table only warns when it runs low. The indicators only show state; the one control is Settings &rarr; <b>Battery</b>, which says whether a battery is fitted, since the board cannot tell while USB is plugged in. With it off (the default) every indicator stays hidden. Unplugging the USB cable switches the board off even with a battery: the board turns its battery supply off while on USB, and starting it again takes longer than the board can wait, so press the power key to start it on the battery.</p>
   <div class="row" id="battery-row"></div>
 </section>
 
@@ -1445,6 +1448,8 @@ const REC_DEMO = [['ANA', 14, 7], ['LUIS', 12, 5], ['MARTA', 13, 4], ['PABLO', 9
 const recPct = (g, w) => Math.round(100 * w / g);
 let logoId = 0;
 /* The menu's status line: the logo and name on the left (the battery sits on the right of the same line). */
+/* About's icon: a ring with an 'i' (dot and stem), our own shape. */
+const INFO_ICON = '<svg viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="11" cy="6.8" r="1.5" fill="currentColor"/><rect x="9.8" y="9.4" width="2.4" height="7" rx="1.2" fill="currentColor"/></svg>';
 function brand() {
   return `<div class="eyebrow brand">${logo(16)}LIFEPAD</div><div class="goto" title="Go to">${GOTO_GRID}</div>`;
 }
@@ -1514,7 +1519,7 @@ const pages = [
     ${hints(3)}</div>`,
   () => recordsPage(REC_DEMO),
   () => `<div class="page" data-page="settings">
-    ${brand()}<div class="title">Settings</div>
+    ${brand()}<div class="title">Settings<span class="about-chip" title="About">${INFO_ICON}</span></div>
     <div class="rows">
       <div class="rowi"><span class="grow">Players<span class="sub">Names and colors per seat</span></span>${SEAT_COLORS.map(c => `<span class="sw" style="background:${c}"></span>`).join('')}<span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">Table<span class="sub">Hold step 5, turn counter on, timer off</span></span><span class="chev">&rsaquo;</span></div>
@@ -1523,7 +1528,7 @@ const pages = [
       <div class="rowpair tri">
         <div class="rowi"><span class="grow">microSD<span class="sub">Up to date</span></span></div>
         <div class="rowi"><span class="grow">Wi-Fi<span class="sub">Turned off</span></span></div>
-        <div class="rowi"><span class="grow">About<span class="sub">v0.3.0</span></span></div>
+        <div class="rowi"><span class="grow">Battery<span class="sub">82 %</span></span></div>
       </div>
     </div>${hints(5)}</div>`,
 ];
@@ -1731,7 +1736,7 @@ const pageNotes = [
   ['Tap the coin to flip it: the black mana skull is heads, the white mana sun tails. The last 8 results stay as chips below.'],
   ['One choice for 2 players and one for 3 to 4. "Face to face" and "Around" flip the far side; "Same side" keeps every panel upright, for players sitting along one edge.'],
   ['The playgroup&rsquo;s records: one card per saved name with a finished game, best first. A card opens that player&rsquo;s detail; the row above opens the group&rsquo;s figures. More in section "Playgroup records".'],
-  ['Top-level rows only, so the page never scrolls inside the pager. Each row opens a sub-screen (section 4).'],
+  ['Top-level rows only, so the page never scrolls inside the pager. Each row opens a sub-screen (section 4); the <b>i</b> beside the title opens About.'],
 ];
 pages.forEach((p, i) => {
   const page = el(p());
@@ -2266,26 +2271,28 @@ function battIcon(level, scale = 1) {
   const w = Math.max(2, Math.round(15 * level / 100));
   return `<svg viewBox="0 0 26 14" width="${26 * scale}" height="${14 * scale}"><rect x="1" y="1" width="21" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="23" y="4.5" width="2.5" height="5" rx="1" fill="currentColor"/><rect x="4" y="4" width="${w}" height="6" rx="1" fill="currentColor"/></svg>`;
 }
-/* While charging, a bolt before the number: its own shape, so it never depends on the fill under it. */
+/* While charging, a bolt instead of the number: its own shape, so it never depends on the fill under it. */
 const BOLT = '<svg viewBox="0 0 10 14" width="10" height="14"><polygon points="6.5,0 0.5,8 4.5,8 3.5,14 9.5,5.5 5.5,5.5" fill="currentColor"/></svg>';
-/* Low from 15 %, unless it is charging. */
+/* Low from 15 %, unless it is charging. Charging shows no number: on USB the board reads the charger, not the cell;
+ * the fill keeps the level last shown on battery (full when there was none since it started). */
 function batt(level, charging, cls = '') {
   const state = charging ? ' charging' : level <= 15 ? ' low' : '';
-  return `<span class="batt${state}${cls ? ' ' + cls : ''}">${charging ? BOLT : ''}${level}%${battIcon(level)}</span>`;
+  return `<span class="batt${state}${cls ? ' ' + cls : ''}">${charging ? BOLT : `${level}%`}${battIcon(level)}</span>`;
 }
 {
   const page = el(pages[0]());
-  page.insertAdjacentHTML('beforeend', batt(82, false, 'batt-menu'));
-  wire(figure('battery-row', 'Main menu · 82 %', [
+  page.insertAdjacentHTML('beforeend', batt(80, false, 'batt-menu'));
+  wire(figure('battery-row', 'Main menu · 80 %', [
     'Top right, on the status line of every page, across from the logo: the percentage and a battery whose fill follows it. In <code>text-2</code>, as quiet as the LIFEPAD name across from it. On LVGL it sits on the screen, outside the pager, so it stays still while the pages scroll.',
-    'It reads the battery every 5 s (only a copy of the firmware&rsquo;s last reading) and redraws only when the level or the state changed, so a plugged charger shows within seconds.',
+    'It reads the battery every 5 s (only a copy of the firmware&rsquo;s last reading) and redraws only when the level or the state changed, so plugging in a computer shows within seconds (a phone charger is not seen).',
+    'The level is the voltage averaged over about 30 s, in steps of 5 %. On battery it only goes down until the board is plugged in, so the load of the screen or of Wi-Fi does not make it jump between 74 and 80 %.',
   ], page).parentElement);
 }
 {
   const table = makeTable({ ...DEMO4, sheet: 'game' });
   table.querySelector('.sheet h4 .back').insertAdjacentHTML('beforebegin', `<span style="margin-right:14px">${batt(47, true)}</span>`);
   figure('battery-row', 'Game menu · charging', [
-    'The game menu shows it in its title row, left of the rotate button, so it turns with the menu. While charging, a bolt shows before the number and both turn <code>gain</code> green: the bolt carries the meaning, the color only helps.',
+    'The game menu shows it in its title row, left of the rotate button, so it turns with the menu. While a computer is connected, a bolt replaces the number, since the board then reads the charger&rsquo;s output instead of the battery and any figure would be wrong. The battery turns <code>gain</code> green too: the bolt carries the meaning, the color only helps. The fill keeps the level last shown on battery, or is full when there was none.',
   ], table);
 }
 {
@@ -2296,10 +2303,30 @@ function batt(level, charging, cls = '') {
     'It does nothing of its own: a tap on it acts as a tap on the hub (the game menu, which shows the exact level). It goes away as soon as charging starts.',
   ], table);
 }
+/* Settings → Battery. `fitted`: the switch; `usb`: a computer on USB. */
+function batteryScreen(fitted, usb) {
+  const rows = [['Level', usb ? 'Not measured on USB' : '80 %'], ['Voltage', '4.12 V'], ['Charging', usb ? 'From a computer' : 'No']];
+  const note = fitted
+    ? 'Unplugging the USB cable switches the pad off: press the power key to start it on the battery. A phone charger charges it too, but the pad only sees a computer.'
+    : 'Turn this on when a battery is plugged into the board: the pad cannot tell by itself while USB is plugged in. Then the level shows on the menus, a low battery warns you, and the pad switches itself off when the battery runs out or after 30 minutes asleep.';
+  const screen = el(sub('Battery', `
+    <div class="rowi compact" data-batt-fit style="margin-top:14px"><span class="grow">Battery fitted<span class="sub">The pad cannot tell by itself</span></span><span class="toggle${fitted ? ' on' : ''}"></span></div>
+    ${fitted ? `<div class="kv" style="margin-top:10px">${rows.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join('')}</div>` : ''}
+    <p class="card-note" style="margin-top:12px">${note}</p>`));
+  return screen;
+}
+figure('battery-row', 'Settings → Battery: off', [
+  'Settings &rarr; <b>Battery</b>, the third tile on the Settings page&rsquo;s last line (its caption reads the level, Charging, No reading, or Not fitted); About is the <b>i</b> button beside the Settings title. Off by default: a board on USB alone shows nothing about a battery.',
+  'The board cannot tell whether a battery is plugged in while USB is: with no battery, the charger&rsquo;s output reads like a full one, and the charger&rsquo;s status line reads "charging" all the time, so you set it here once.',
+], batteryScreen(false, false));
+figure('battery-row', 'Settings → Battery: on, on USB', [
+  'With the switch on, the level comes from the battery&rsquo;s voltage, on battery only: on USB the board reads the charger, so Level reads "Not measured on USB" and the voltage is the charger&rsquo;s. <b>Charging</b> reads "From a computer" only while a computer is connected: it is the one source the board can see. A phone charger charges the battery as well, but the pad shows the level as if on battery.',
+  'Saved with the settings (and in the card&rsquo;s copy), editable from the companion page. Turning it off hides every indicator and stops the low-battery alert, the empty card and the switch-off after 30 minutes asleep.',
+], batteryScreen(true, true));
 figure('battery-row', 'States', [
-  'Normal, charging, low and charging from low. Low is the fill nearly empty plus red, never red alone; charging is the bolt plus green. No pop-ups or sounds: the badge on the hub is the only warning during a game.',
+  'Normal, charging and low. Low is the fill nearly empty plus red, never red alone; charging is the bolt plus green, with no number. No pop-ups: the badge on the hub, and the alert once, are the only warnings during a game.',
 ], `<div class="page sub"><div class="eyebrow">BATTERY</div><div class="title">States</div><div class="batt-states">
-  ${[[82, false, 'On battery'], [47, true, 'Charging'], [12, false, 'Low (15 % or less)'], [9, true, 'Charging from low']].map(([l, c, s]) => `<div class="rowi"><span class="grow">${s}</span>${batt(l, c)}</div>`).join('')}
+  ${[[80, false, 'On battery'], [80, true, 'Charging'], [10, false, 'Low (15 % or less)']].map(([l, c, s]) => `<div class="rowi"><span class="grow">${s}</span>${batt(l, c)}</div>`).join('')}
 </div></div>`);
 
 /* ================= Power key ================= */
@@ -2352,9 +2379,9 @@ figure('power-row', 'Switching off', [
   'On USB the power stays, so the board sleeps with the screen dark and the radio off until the key is pressed; that press starts it as from off: the logo, then the Play page with <b>Resume game</b>.',
 ], powerCard(`${powerRing(1)}<b>Switching off</b><span>The game is saved.<br>Press the key to switch on.</span>`));
 figure('power-row', 'Battery empty', [
-  'On battery at 0 % (about 3.3 V) for three readings in a row (about 10 s), the board warns with this card and the alert (when Sound is Alerts or All), counts down 10 s and switches off as above, before the voltage gets low enough to cut a save short. Plugging in a charger during the countdown closes the card. Nothing to tap: the card closes only when power arrives (or the reading is lost).',
+  'On battery at 0 % (about 3.3 V) for three readings in a row (about 10 s), the board warns with this card and the alert (when Sound is Alerts or All), counts down 10 s and switches off as above, before the voltage gets low enough to cut a save short. Plugging in a computer over USB during the countdown closes the card (a phone charger is not seen), as does turning Settings &rarr; Battery off. Nothing to tap: the card closes only then (or when the reading is lost).',
   'At 15 % the badge on the hub appears as before, now with the alert once (with sound on), never repeated while the level stays low.',
-], powerCard(`<svg viewBox="0 0 26 14" width="78" height="42" style="color:var(--loss)"><rect x="1" y="1" width="21" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="23" y="4.5" width="2.5" height="5" rx="1" fill="currentColor"/><rect x="4" y="4" width="2" height="6" rx="1" fill="currentColor"/></svg><b>Battery empty</b><span>Switching off in 8 s to keep the game.<br>Plug it in to keep playing.</span>`, 'empty'));
+], powerCard(`<svg viewBox="0 0 26 14" width="78" height="42" style="color:var(--loss)"><rect x="1" y="1" width="21" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="23" y="4.5" width="2.5" height="5" rx="1" fill="currentColor"/><rect x="4" y="4" width="2" height="6" rx="1" fill="currentColor"/></svg><b>Battery empty</b><span>Switching off in 8 s to keep the game.<br>Connect it to a computer to keep playing.</span>`, 'empty'));
 figure('power-row', 'Asleep on battery', [
   'Nothing new to see: when the screen has been asleep for 30 minutes on battery, the board switches off on its own, so a pad left on the table does not run flat overnight. Waking it before that is a touch or the key, as now. On USB it just stays asleep.',
 ], (() => { const t = makeTable({ ...DEMO4 }); t.insertAdjacentHTML('beforeend', '<div style="position:absolute;inset:0;background:#000;z-index:8"></div>'); return t; })());
@@ -2384,7 +2411,7 @@ figure('logo-row', 'Boot screen', [
 ], `<div class="boot">${logo(150)}${wordmark()}</div><div class="boot-ver">LIFE COUNTER &middot; v0.3.0</div>`);
 {
   const page = el(pages[0]());
-  page.insertAdjacentHTML('beforeend', batt(82, false, 'batt-menu'));
+  page.insertAdjacentHTML('beforeend', batt(80, false, 'batt-menu'));
   wire(figure('logo-row', 'Main menu', [
     'The menu&rsquo;s status line: the 16 px logo and LIFEPAD on the left, the battery on the right, at the top of every page (Play, Dice, Coin, Layout, Records, Settings). On LVGL both sit on the screen, outside the pager, so they stay still while the pages scroll and only the title changes.',
     'Sub-screens (Settings &rarr; Players, a player&rsquo;s records, Dice and Coin opened from a game) have a back button and their title instead: the way back matters more there than the name.',
@@ -2480,7 +2507,7 @@ const ES = new Map(Object.entries({
   'Brightness 70 %, sleep after 15 min': 'Brillo 70 %, apagar a los 15 min', 'About': 'Acerca de',
   'microSD card': 'Tarjeta microSD', 'Backup up to date': 'Copia al día', 'Version, credits': 'Versión, créditos',
   'Card': 'Tarjeta', 'Ready': 'Lista', 'Not found': 'No encontrada', 'Settings copy': 'Copia de ajustes',
-  'Up to date': 'Al día', 'Turned off': 'Apagado', 'v0.3.0': 'v0.3.0', 'microSD': 'microSD', 'Wi-Fi': 'Wi-Fi',
+  'Up to date': 'Al día', 'Turned off': 'Apagado', 'microSD': 'microSD', 'Wi-Fi': 'Wi-Fi',
   'Use your phone to edit names and settings, read the records, download the game archive and check the system.': 'Desde el móvil puedes editar los nombres y los ajustes, ver los récords, descargar el archivo de partidas y consultar el estado del sistema.',
   'Lifepad makes its own network: nothing goes to the internet. It stays on only while this screen is open.': 'Lifepad crea su propia red: nada sale a internet. Solo está encendida mientras esta pantalla esté abierta.',
   'Turn on Wi-Fi': 'Encender el Wi-Fi', 'Turning on…': 'Encendiendo…', 'Try again': 'Reintentar', 'Turn off': 'Apagar',
@@ -2519,9 +2546,16 @@ const ES = new Map(Object.entries({
   'Hold to switch off': 'Mantén para apagar', 'Let go to keep playing.': 'Suelta para seguir jugando.',
   'Switching off': 'Apagando', 'The game is saved.': 'La partida está guardada.', 'Press the key to switch on.': 'Pulsa la tecla para encender.',
   'Battery empty': 'Batería agotada', 'Switching off in 8 s to keep the game.': 'Se apaga en 8 s para guardar la partida.',
-  'Plug it in to keep playing.': 'Enchúfalo para seguir jugando.',
+  'Connect it to a computer to keep playing.': 'Conéctalo a un ordenador para seguir jugando.',
+  'Not measured on USB': 'No se mide con USB', '4.12 V': '4,12 V', '80 %': '80 %',
+  'Battery': 'Batería', '82 %': '82 %', 'Battery fitted': 'Batería puesta', 'The pad cannot tell by itself': 'El pad no puede detectarla',
+  'Level': 'Nivel', 'Voltage': 'Tensión',  'From a computer': 'Desde un ordenador', 'No': 'No',
+  'Unplugging the USB cable switches the pad off: press the power key to start it on the battery. A phone charger charges it too, but the pad only sees a computer.':
+    'Si desenchufas el USB, el pad se apaga: enciéndelo con la tecla. Un cargador de móvil también carga la batería, pero el pad solo detecta un ordenador.',
+  'Turn this on when a battery is plugged into the board: the pad cannot tell by itself while USB is plugged in. Then the level shows on the menus, a low battery warns you, and the pad switches itself off when the battery runs out or after 30 minutes asleep.':
+    'Actívalo cuando pongas una batería en la placa: con el USB enchufado, el pad no puede detectarla. Con el ajuste activado, el nivel sale en los menús, el pad avisa cuando queda poca batería y se apaga solo cuando se agota o tras 30 minutos con la pantalla apagada.',
   'On battery': 'Con batería', 'Charging': 'Cargando', 'Low (15 % or less)': 'Baja (15 % o menos)',
-  'Charging from low': 'Cargando desde baja', 'ALL DICE': 'TODOS', 'Shapes': 'Formas', 'OUT': 'FUERA',
+  'ALL DICE': 'TODOS', 'Shapes': 'Formas', 'OUT': 'FUERA',
   'Tap to keep playing': 'Toca para seguir jugando', 'Draw a card': 'Roba una carta', 'life': 'vida', 'Back': 'Atrás',
   'Undo': 'Deshacer', 'Drain and group life': 'Drenar y vida en grupo', 'Each opponent loses': 'Cada rival pierde',
   'Everyone loses': 'Todos pierden', 'Everyone gains': 'Todos ganan', 'Who': 'Quién', 'Amount': 'Cantidad',

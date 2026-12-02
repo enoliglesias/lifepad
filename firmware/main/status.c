@@ -316,9 +316,8 @@ size_t lp_status_json(char *out, size_t size)
     put_card(&j);
     lp_board_battery_t battery;
     if (lp_board_battery(&battery)) {
-        put(&j, ",\"battery\":{\"cell\":%s,\"level\":%u,\"mv\":%u,\"raw\":%u,\"spread\":%u,\"charging\":%s,\"usb\":%s}",
-            battery.cell ? "true" : "false", (unsigned)battery.percent, (unsigned)battery.mv, (unsigned)battery.raw,
-            (unsigned)battery.spread, battery.charging ? "true" : "false", battery.usb ? "true" : "false");
+        put(&j, ",\"battery\":{\"level\":%u,\"mv\":%u,\"raw\":%u,\"usb\":%s}", (unsigned)battery.percent,
+            (unsigned)battery.mv, (unsigned)battery.raw, battery.usb ? "true" : "false");
     } else {
         put(&j, ",\"battery\":null");
     }
