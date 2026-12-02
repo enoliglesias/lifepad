@@ -2,7 +2,9 @@
 
 What changed in each release of Lifepad. Each release on GitHub carries `lifepad-esp32s3.bin`, a single image to flash at address 0 with esptool or the install button on the project page.
 
-## Unreleased
+## 0.4.0 (2026-12-02)
+
+The pad's clock, the battery and the power key.
 
 - **The pad's clock.**
   - The board keeps the time in its PCF85063 real-time clock, so archived games are dated.
@@ -22,6 +24,8 @@ What changed in each release of Lifepad. Each release on GitHub carries `lifepad
   - At 0 % a card counts down 10 s and switches the board off before the battery is empty.
   - After 30 minutes asleep on battery, the board switches off by itself.
 - The project page works better on phones and with the keyboard.
+
+From 0.3.0 it installs over Wi-Fi from the companion page's System tab. Saved games and settings are kept, with Settings → Battery off: turn it on if the board has a battery.
 
 ## 0.3.0 (2026-11-30)
 

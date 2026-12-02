@@ -2408,7 +2408,7 @@ const wordmark = () => '<div class="wordmark">Lifepad</div>';
 figure('logo-row', 'Boot screen', [
   'The logo at 150 px, the name and the version, on <code>bg</code>, while the other screens are built and for at least 2.5 s, so it does not flash; then the main menu. It takes no touches.',
   'The name is text in the wordmark font, which holds only its letters.',
-], `<div class="boot">${logo(150)}${wordmark()}</div><div class="boot-ver">LIFE COUNTER &middot; v0.3.0</div>`);
+], `<div class="boot">${logo(150)}${wordmark()}</div><div class="boot-ver">LIFE COUNTER &middot; v0.4.0</div>`);
 {
   const page = el(pages[0]());
   page.insertAdjacentHTML('beforeend', batt(80, false, 'batt-menu'));
@@ -2419,7 +2419,7 @@ figure('logo-row', 'Boot screen', [
 }
 figure('logo-row', 'About', [
   'The logo at 64 px left of the name, the version with the date it was built, and the project page&rsquo;s address in <code>accent</code>; the text below keeps its place.',
-], sub('About', `<div class="about-head">${logo(64)}<div><b>Lifepad</b><span>Version 0.3.0 &middot; 30 Nov 2026</span><span class="about-site">lifepad.enoliglesias.dev</span></div></div>
+], sub('About', `<div class="about-head">${logo(64)}<div><b>Lifepad</b><span>Version 0.4.0 &middot; 2 Dec 2026</span><span class="about-site">lifepad.enoliglesias.dev</span></div></div>
   <p class="about-p">A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.</p>
   <p class="about-p">Made by Enol Iglesias. MIT License.</p>
   <p class="about-p">Built with LVGL (MIT), the Montserrat font and the Mana font&rsquo;s symbols by Andrew Gioia (both SIL Open Font License 1.1).</p>
@@ -2536,7 +2536,7 @@ const ES = new Map(Object.entries({
   'Beaten most by': 'Le gana más', 'Streak': 'Racha', 'Group': 'Grupo', 'Games': 'Partidas', 'Average': 'Media',
   'Longest': 'Más larga', 'First player won': 'Gana quien empieza', 'Won by': 'Ganada por',
   'Delete last game': 'Borrar última partida', 'Reset records': 'Borrar récords',
-  'LIFE COUNTER · v0.3.0': 'CONTADOR DE VIDAS · v0.3.0', 'Version 0.3.0': 'Versión 0.3.0', 'Version 0.3.0 · 30 Nov 2026': 'Versión 0.3.0 · 30 nov 2026',
+  'LIFE COUNTER · v0.4.0': 'CONTADOR DE VIDAS · v0.4.0', 'Version 0.4.0': 'Versión 0.4.0', 'Version 0.4.0 · 2 Dec 2026': 'Versión 0.4.0 · 2 dic 2026',
   'A life counter for tabletop card games on the Waveshare ESP32-S3-Touch-LCD-4.': 'Un contador de vidas para juegos de cartas en la Waveshare ESP32-S3-Touch-LCD-4.',
   'Made by Enol Iglesias. MIT License.': 'Hecho por Enol Iglesias. Licencia MIT.',
   'Built with LVGL (MIT), the Montserrat font and the Mana font’s symbols by Andrew Gioia (both SIL Open Font License 1.1).':

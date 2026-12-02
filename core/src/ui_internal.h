@@ -17,7 +17,7 @@
 #include "lp_assets.h"
 #include "lvgl.h"
 
-#define UI_VERSION "0.3.0"
+#define UI_VERSION "0.4.0"
 /* The project page, shown on About. */
 #define UI_WEBSITE "lifepad.enoliglesias.dev"
 /* The table screens built at startup: one per player count (2-4) and layout. */
