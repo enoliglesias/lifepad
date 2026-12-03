@@ -52,8 +52,9 @@ uint16_t lp_battery_mv(uint16_t raw);
  * that a burst of load (the backlight, Wi-Fi) barely moves. A gap of a few millivolts always closes by at least 1. */
 uint16_t lp_battery_smooth(uint16_t previous, uint16_t sample, uint8_t count);
 
-/* The level of a one-cell LiPo, 0..100, from its voltage in millivolts, interpolated along a typical discharge curve
- * under light load (knowledge/domain/battery.md): 3300 mV and below is 0, 4200 mV and above is 100. */
+/* The level of a one-cell LiPo, 0..100, from its voltage in millivolts: the share of the running time left,
+ * interpolated along a curve measured on the board with the screen on (knowledge/domain/battery.md). 3330 mV and
+ * below is 0, 4100 mV and above is 100. */
 uint8_t lp_battery_percent(uint16_t mv);
 
 /* `battery` as the UI uses it: unchanged when `fitted`, with `present` false otherwise (the user says no battery is

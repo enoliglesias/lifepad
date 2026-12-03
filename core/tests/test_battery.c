@@ -182,15 +182,23 @@ static void not_fitted_reads_as_no_battery(void)
 static void maps_the_voltage_to_a_level(void)
 {
     CHECK(lp_battery_percent(0) == 0);
-    CHECK(lp_battery_percent(3300) == 0);
-    CHECK(lp_battery_percent(3600) == 5);
-    CHECK(lp_battery_percent(3840) == 50);
+    CHECK(lp_battery_percent(3330) == 0);
+    CHECK(lp_battery_percent(3410) == 5);
+    CHECK(lp_battery_percent(3480) == 15);
+    CHECK(lp_battery_percent(3620) == 50);
+    CHECK(lp_battery_percent(4100) == 100);
     CHECK(lp_battery_percent(4200) == 100);
     CHECK(lp_battery_percent(4350) == 100);
     CHECK(lp_battery_percent(9900) == 100);
-    /* Halfway between two points of the curve. */
-    CHECK(lp_battery_percent(3820) == 45);
-    CHECK(lp_battery_percent(4155) == 95);
+    CHECK(lp_battery_percent(65535) == 100);
+    /* Between two points of the curve: exact midpoints, a tie that rounds up, and roundings either side. */
+    CHECK(lp_battery_percent(3555) == 35);
+    CHECK(lp_battery_percent(3370) == 3);
+    CHECK(lp_battery_percent(3833) == 75);
+    CHECK(lp_battery_percent(4038) == 95);
+    /* The empty level reaches a little above the first point, through rounding. */
+    CHECK(lp_battery_percent(3337) == 0);
+    CHECK(lp_battery_percent(3338) == 1);
 }
 
 static void the_level_never_goes_down_as_the_voltage_rises(void)
