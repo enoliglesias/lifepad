@@ -2,7 +2,9 @@
 
 What changed in each release of Lifepad. Each release on GitHub carries `lifepad-esp32s3.bin`, a single image to flash at address 0 with esptool or the install button on the project page.
 
-## Unreleased
+## 0.4.1 (2026-12-03)
+
+A battery level measured on the board.
 
 - **Battery level.** The level now follows the time left. It comes from two full discharges on the board with the screen on: 6 h 52 min from full at 70 % brightness. The old curve read far too low in the second half: it showed 5 % with half the time still left, and the low-battery alert came about four hours before the battery ran out. The alert at 15 % now leaves about an hour.
 
