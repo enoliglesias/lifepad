@@ -678,6 +678,30 @@ static void on_back_timeout(lv_timer_t *timer)
     lpui_table_end_take_back();
 }
 
+/* Ends `seat`'s turn, as the active player: the gold pill's tap and the remote's press. */
+static void end_turn(uint8_t seat)
+{
+    if (lp_history_end_turn(lpui_state.history, game(), lpui_state.stats)) {
+        const uint8_t next = lp_game_active(game());
+        /* A player who is out is not drawing, and a banner or card would cover their OUT scrim. */
+        lpui_play_sound(queue_turn_reminders(seat, next) ? LP_SOUND_ALERT : LP_SOUND_TURN);
+        /* A tap after End turn starts a new pill: the History has a new entry between the two. */
+        for (uint8_t s = 0; s < LP_MAX_PLAYERS; s++) {
+            s_burst[s] = false;
+        }
+        /* After an extra turn the same player is active, and their gold pill ends the turn again. */
+        s_back_seat = next != seat ? seat : LP_NO_PLAYER;
+        s_back_since = lv_tick_get();
+        if (next != seat) {
+            lv_timer_reset(s_back_timer);
+            lv_timer_resume(s_back_timer);
+        } else {
+            lv_timer_pause(s_back_timer);
+        }
+        lpui_table_refresh();
+    }
+}
+
 /* The active player's pill ends the turn. Within TAKE_BACK_MS, the previous player's pill takes it back.
  * Off their turn, the Monarch's pill with the crown in it starts the Monarch pick: the crown changes hands
  * on other players' turns, and there a tap ends nothing. */
@@ -699,25 +723,17 @@ static void on_name_tap(lv_event_t *e)
         }
         return;
     }
-    if (lp_history_end_turn(lpui_state.history, game(), lpui_state.stats)) {
-        const uint8_t next = lp_game_active(game());
-        /* A player who is out is not drawing, and a banner or card would cover their OUT scrim. */
-        lpui_play_sound(queue_turn_reminders(seat, next) ? LP_SOUND_ALERT : LP_SOUND_TURN);
-        /* A tap after End turn starts a new pill: the History has a new entry between the two. */
-        for (uint8_t s = 0; s < LP_MAX_PLAYERS; s++) {
-            s_burst[s] = false;
-        }
-        /* After an extra turn the same player is active, and their gold pill ends the turn again. */
-        s_back_seat = next != seat ? seat : LP_NO_PLAYER;
-        s_back_since = lv_tick_get();
-        if (next != seat) {
-            lv_timer_reset(s_back_timer);
-            lv_timer_resume(s_back_timer);
-        } else {
-            lv_timer_pause(s_back_timer);
-        }
-        lpui_table_refresh();
+    end_turn(seat);
+}
+
+bool lpui_table_remote_end_turn(void)
+{
+    if (!lpui_state.in_game || ended() || s_active == NULL || s_picking ||
+        !lpui_table_is_screen(lv_screen_active()) || lpui_sheets_open() || lpui_power_card_shown()) {
+        return false;
     }
+    end_turn(lp_game_active(game()));
+    return true;
 }
 
 static void on_keep_in(lv_event_t *e)

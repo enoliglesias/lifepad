@@ -2,6 +2,13 @@
 
 What changed in each release of Lifepad. Each release on GitHub carries `lifepad-esp32s3.bin`, a single image to flash at address 0 with esptool or the install button on the project page.
 
+## Unreleased
+
+- **Bluetooth remote.** Settings → **Remote** pairs a Bluetooth LE remote, such as a selfie-stick camera shutter. A press ends the active player's turn, and wakes the screen if it sleeps. It only acts on a clear table: no sheet, pick or power card open.
+  - A remote that sleeps to save its battery wakes with a press, and that press ends the turn too.
+  - The Remote screen shows whether it is connected, its battery and each press, and can forget it or pair another.
+  - Bluetooth is off while the Wi-Fi page is on and while no remote is paired.
+
 ## 0.4.1 (2026-12-03)
 
 A battery level measured on the board.

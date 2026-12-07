@@ -1,5 +1,5 @@
 idf_component_register(SRCS "main.c" "board.c" "display.c" "sdcard.c" "storage.c" "logring.c" "wifi.c" "web.c"
-                            "status.c" "update.c" "usblink.c" "rtc.c" "power.c"
+                            "status.c" "update.c" "usblink.c" "rtc.c" "power.c" "remote.c"
                        INCLUDE_DIRS ".")
 
 # The companion page (companion/index.html), gzipped at build time and embedded as _binary_index_html_gz_*.

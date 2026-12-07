@@ -74,6 +74,7 @@ typedef enum {
     UI_SETTINGS_CARD,
     UI_SETTINGS_WIFI,
     UI_SETTINGS_BATTERY,
+    UI_SETTINGS_REMOTE,
     UI_SETTINGS_NAMES,    /* saved names, opened from Players */
     UI_SETTINGS_KEYBOARD, /* name keyboard, opened from the saved names */
     UI_SETTINGS_COUNT
@@ -215,6 +216,10 @@ void lpui_table_flash(uint8_t seat);
 /* Adds `delta` to `seat`'s delta pill, as after a tap, and shows it. */
 void lpui_table_show_change(uint8_t seat, int delta);
 bool lpui_table_seat_flipped(uint8_t seat);
+/* A press of the remote: ends the active player's turn as a tap on the gold name pill does, and returns true, only
+ * when a table is the active screen with a game in progress that has not ended, and no sheet, pick or power card
+ * lies over it. Otherwise does nothing and returns false. */
+bool lpui_table_remote_end_turn(void);
 
 /* lpui_sheets.c */
 void lpui_sheets_create(void);
@@ -315,6 +320,18 @@ void lpui_card_set_status_label(lv_obj_t *label);
 void lpui_card_offer_create(void);
 void lpui_card_offer_show(void);
 
+/* ui_remote.c: the Bluetooth remote (knowledge/domain/remote.md). */
+/* Builds Settings -> Remote on `screen`; lpui_remote_refresh shows its state. */
+void lpui_remote_build(lv_obj_t *screen, lv_event_cb_t on_back);
+/* Shows the last status on the Remote screen and the tile: on opening the screen and after a language switch. */
+void lpui_remote_refresh(void);
+/* The Settings page's Remote tile caption: Not paired, Connected, Asleep, Paused, or Not available without the
+ * hooks. */
+void lpui_remote_set_status_label(lv_obj_t *label);
+/* Reads the remote now and every 100 ms when the host has one; an accepted press wakes the screen, then flashes the
+ * Remote screen's test row or ends the turn (lpui_table_remote_end_turn). Call once, after the screens exist. */
+void lpui_remote_start(void);
+
 /* lpui_battery.c: indicators only, refreshed together from one reading. Build them first, then call
  * lpui_battery_start. */
 /* The percentage and battery (with a bolt on external power), hidden without a reading; position it with
@@ -343,6 +360,8 @@ void lpui_power_create(void);
 void lpui_power_off(void);
 /* Whether platform->power_off was called. */
 bool lpui_power_is_off(void);
+/* Whether a power card (hold to switch off, Switching off, battery empty) is shown. */
+bool lpui_power_card_shown(void);
 /* Opens the battery empty card (waking the screen, with the alert), which switches off after its countdown. */
 void lpui_power_battery_empty(void);
 /* Closes the battery empty card while it counts down: power arrived, or the reading was lost. */

@@ -8,6 +8,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "remote.h"
 #include "sdcard.h"
 #include "storage.h"
 #include "wifi.h"
@@ -61,6 +62,8 @@ static void power_task(void *arg)
     (void)arg;
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     const int64_t start_us = esp_timer_get_time();
+    /* Before Wi-Fi: its stop lets Bluetooth on again otherwise. */
+    lp_remote_pause(LP_REMOTE_PAUSE_POWER);
     stop_wifi();
     wait_for_saves();
     ESP_LOGI(TAG, "Switching off (Wi-Fi and saves took %lld ms)", (long long)((esp_timer_get_time() - start_us) / 1000));

@@ -310,6 +310,121 @@ static bool read_wifi(lp_wifi_status_t *status)
     return true;
 }
 
+/* The simulator has no radio: a fake remote (knowledge/domain/remote.md, "In the simulator"). A search finds two
+ * remotes, a pick pairs a second and a half later, and F8 is the paired remote's button. LIFEPAD_REMOTE=connected, asleep
+ * or failed starts in that state. Wi-Fi pauses it, as on the board. */
+#define REMOTE_FIRST_FOUND_MS 1000u
+#define REMOTE_SECOND_FOUND_MS 1500u
+#define REMOTE_PAIR_MS 1500u
+#define REMOTE_BATTERY 80
+
+static lp_remote_status_t s_remote;
+static bool s_remote_paired;
+static char s_remote_paired_name[LP_REMOTE_NAME_SIZE];
+static uint32_t s_remote_since;
+static bool s_remote_key_down;
+
+static void remote_set_paired_state(void)
+{
+    s_remote.found_count = 0;
+    if (!s_remote_paired) {
+        s_remote.state = LP_REMOTE_NONE;
+        s_remote.name[0] = '\0';
+        s_remote.battery = -1;
+        return;
+    }
+    snprintf(s_remote.name, sizeof s_remote.name, "%s", s_remote_paired_name);
+    if (s_wifi_state != LP_WIFI_OFF) {
+        s_remote.state = LP_REMOTE_PAUSED;
+        s_remote.battery = -1;
+    } else if (s_remote.state != LP_REMOTE_WAITING) {
+        s_remote.state = LP_REMOTE_CONNECTED;
+        s_remote.battery = REMOTE_BATTERY;
+    }
+}
+
+static void remote_init(void)
+{
+    s_remote.battery = -1;
+    const char *value = SDL_getenv("LIFEPAD_REMOTE");
+    if (value == NULL) {
+        return;
+    }
+    if (strcmp(value, "connected") == 0 || strcmp(value, "asleep") == 0) {
+        s_remote_paired = true;
+        snprintf(s_remote_paired_name, sizeof s_remote_paired_name, "TupSelfie");
+        s_remote.state = strcmp(value, "asleep") == 0 ? LP_REMOTE_WAITING : LP_REMOTE_CONNECTED;
+        remote_set_paired_state();
+    } else if (strcmp(value, "failed") == 0) {
+        s_remote.state = LP_REMOTE_FAILED;
+        snprintf(s_remote.name, sizeof s_remote.name, "TupSelfie");
+    }
+}
+
+static void remote_search(void)
+{
+    s_remote.state = LP_REMOTE_SEARCHING;
+    s_remote.found_count = 0;
+    s_remote_since = SDL_GetTicks();
+}
+
+static void remote_search_stop(void)
+{
+    if (s_remote.state == LP_REMOTE_SEARCHING || s_remote.state == LP_REMOTE_PAIRING ||
+        s_remote.state == LP_REMOTE_FAILED) {
+        s_remote.state = LP_REMOTE_NONE;
+        remote_set_paired_state();
+    }
+}
+
+static void remote_pair(uint8_t index)
+{
+    if (s_remote.state != LP_REMOTE_SEARCHING || index >= s_remote.found_count) {
+        return;
+    }
+    s_remote.state = LP_REMOTE_PAIRING;
+    snprintf(s_remote.name, sizeof s_remote.name, "%s", s_remote.found[index].name);
+    s_remote_since = SDL_GetTicks();
+}
+
+static void remote_forget(void)
+{
+    s_remote_paired = false;
+    s_remote.state = LP_REMOTE_NONE;
+    remote_set_paired_state();
+}
+
+static bool read_remote(lp_remote_status_t *status)
+{
+    const uint32_t elapsed = SDL_GetTicks() - s_remote_since;
+    if (s_remote.state == LP_REMOTE_SEARCHING) {
+        static const lp_remote_found_t k_found[] = {{"TupSelfie", -47}, {"Remote 9EFE", -78}};
+        s_remote.found_count = elapsed >= REMOTE_SECOND_FOUND_MS ? 2u : elapsed >= REMOTE_FIRST_FOUND_MS ? 1u : 0u;
+        memcpy(s_remote.found, k_found, sizeof k_found);
+    } else if (s_remote.state == LP_REMOTE_PAIRING && elapsed >= REMOTE_PAIR_MS) {
+        s_remote_paired = true;
+        snprintf(s_remote_paired_name, sizeof s_remote_paired_name, "%s", s_remote.name);
+        s_remote.state = LP_REMOTE_CONNECTED;
+        remote_set_paired_state();
+    } else if (s_remote_paired && s_remote.state != LP_REMOTE_PAUSED && s_wifi_state != LP_WIFI_OFF) {
+        remote_set_paired_state();
+    } else if (s_remote.state == LP_REMOTE_PAUSED && s_wifi_state == LP_WIFI_OFF) {
+        s_remote.state = LP_REMOTE_CONNECTED;
+        remote_set_paired_state();
+    }
+    const bool down = SDL_GetKeyboardState(NULL)[SDL_SCANCODE_F8] != 0;
+    if (down && !s_remote_key_down &&
+        (s_remote.state == LP_REMOTE_CONNECTED || s_remote.state == LP_REMOTE_WAITING)) {
+        s_remote.presses++;
+        /* The press that wakes a sleeping remote counts, as the board counts its reconnection. */
+        s_remote.state = LP_REMOTE_CONNECTED;
+        remote_set_paired_state();
+    }
+    s_remote_key_down = down;
+    *status = s_remote;
+    return true;
+}
+
 /* F9 stands for the board's power key (F12 breaks into an attached debugger on Windows). */
 static bool read_power_key(void)
 {
@@ -363,8 +478,14 @@ int main(void)
         .wifi_stop = wifi_stop,
         .read_wifi = read_wifi,
         .wifi_same = wifi_same,
+        .read_remote = read_remote,
+        .remote_search = remote_search,
+        .remote_search_stop = remote_search_stop,
+        .remote_pair = remote_pair,
+        .remote_forget = remote_forget,
         .build_date = __DATE__,
     };
+    remote_init();
     if (card_present()) {
         platform.archive_game = archive_game;
         platform.load_backup = load_backup;

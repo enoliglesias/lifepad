@@ -69,6 +69,11 @@ bool lpui_power_is_off(void)
     return s_switched_off;
 }
 
+bool lpui_power_card_shown(void)
+{
+    return s_card_shown != CARD_NONE;
+}
+
 void lpui_power_off(void)
 {
     if (s_switched_off || !can_switch_off()) {

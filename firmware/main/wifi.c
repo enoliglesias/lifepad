@@ -17,6 +17,7 @@
 #include "freertos/task.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "remote.h"
 #include "update.h"
 #include "web.h"
 
@@ -289,12 +290,15 @@ static void wifi_task(void *arg)
         }
         if (want && !on) {
             set_state(LP_WIFI_STARTING);
-            const esp_err_t err = turn_on();
+            /* The two radios share the antenna, and the internal RAM holds only one of them: Bluetooth waits while
+             * Wi-Fi runs, and Wi-Fi does not start if Bluetooth did not stop. */
+            const esp_err_t err = lp_remote_pause(LP_REMOTE_PAUSE_WIFI) ? turn_on() : ESP_ERR_TIMEOUT;
             on = err == ESP_OK;
             if (!on) {
                 ESP_LOGW(TAG, "Wi-Fi did not start (%s)", esp_err_to_name(err));
                 atomic_store(&s_want_on, false);
                 set_state(LP_WIFI_FAILED);
+                lp_remote_resume(LP_REMOTE_PAUSE_WIFI);
             }
         } else if (!want && on) {
             /* Reported off before the shutdown, which can wait seconds for a slow phone: a start asked meanwhile then
@@ -302,6 +306,7 @@ static void wifi_task(void *arg)
             set_state(LP_WIFI_OFF);
             turn_off();
             on = false;
+            lp_remote_resume(LP_REMOTE_PAUSE_WIFI);
             apply_same();
         }
     }

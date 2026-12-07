@@ -9,6 +9,7 @@
 #include "lifepad/battery.h"
 #include "lifepad/game.h"
 #include "lifepad/records.h"
+#include "lifepad/remote.h"
 #include "lifepad/save.h"
 #include "lifepad/settings.h"
 #include "lifepad/sound.h"
@@ -96,6 +97,22 @@ typedef struct {
      * `read_wifi` reports the option in `same`. Called from LVGL context while Wi-Fi is off; it must not block. May be
      * NULL: the Wi-Fi screen does not offer the option. */
     bool (*wifi_same)(bool on);
+    /* Copies the Bluetooth remote's last status (knowledge/domain/remote.md) into `status` and returns true; false
+     * leaves `status` untouched and the UI keeps the last one. Called from LVGL context every 100 ms: it must not block
+     * or take the LVGL lock, only copy. May be NULL: the build has no Bluetooth, and so must the four requests below
+     * be. */
+    bool (*read_remote)(lp_remote_status_t *status);
+    /* Starts listing the remotes nearby in the status's `found` (Bluetooth comes on for it if no remote is paired)
+     * and returns at once. Called from LVGL context while the Remote screen shows. */
+    void (*remote_search)(void);
+    /* Stops a search or a pairing, or clears a failure, and returns at once: the remote paired before, if any, stays
+     * paired and its state comes back. Called from LVGL context; harmless when there is nothing to stop. */
+    void (*remote_search_stop)(void);
+    /* Stops the search and pairs `found[index]` of the current search, which replaces the remote paired before once
+     * it has paired, and returns at once. An index the search has not listed is ignored. Called from LVGL context. */
+    void (*remote_pair)(uint8_t index);
+    /* Unpairs the remote, turns Bluetooth off and returns at once. Called from LVGL context. */
+    void (*remote_forget)(void);
     /* The date the running firmware was built, as __DATE__ writes it ("Dec  4 2026"), which About shows beside the
      * version. Must outlive the UI. May be NULL: About shows the version alone. */
     const char *build_date;

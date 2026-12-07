@@ -188,6 +188,16 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .rowpair { display: flex; gap: 8px; } .rowpair .rowi { flex: 1; min-width: 0; padding: 0 12px 0 16px; }
 /* The Settings page's last line: three tiles with a one-word caption and no chevron. */
 .rowpair.tri .rowi { padding: 0 14px; } .rowpair.tri .rowi .sub { font-size: 13px; }
+.rowpair.quad .rowi { padding: 0 10px 0 12px; } .rowpair.quad .rowi .sub { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.remote-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.remote-list .rowi.off { opacity: .4; cursor: default; }
+.remote-list .bars { display: flex; align-items: flex-end; gap: 3px; height: 16px; }
+.remote-list .bars i { width: 5px; border-radius: 2px; background: var(--line); }
+.remote-list .bars i.on { background: var(--text-2); }
+.remote-test { margin-top: 12px; }
+.remote-test.flash { background: var(--accent); color: var(--on-accent); }
+.remote-test.flash .sub { color: var(--on-accent); }
+.remote-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gain); margin-right: 6px; }
 .wifi-cols { display: flex; gap: 8px; margin-top: 10px; }
 .wifi-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .wifi-col .step { align-self: stretch; font-size: 14px; font-weight: 700; color: var(--text-2); }
@@ -440,6 +450,7 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
     <tr><td>Check what changed</td><td>A pill adds up a burst of taps: <b style="color:var(--gain);background:#000;padding:0 6px;border-radius:8px">+N</b> in green for gains, <b style="color:var(--loss);background:#000;padding:0 6px;border-radius:8px">&minus;N</b> in red for losses. It shows on the plus half for a net gain and on the minus half for a net loss, toward the top outer corner (in columns, a loss stays centered under the total), and disappears 1.5 s after the last tap.</td></tr>
     <tr><td>End your turn</td><td>The active player's name pill is gold, with a <b>&#9656;</b> after the name. Tap it: the turn passes clockwise (to the left, as in Magic) and the gold outline moves to the next player.</td></tr>
     <tr><td>Take back a mistaken End turn</td><td>Within 3 s, tap the previous player's pill (it shows <b>&#8630;</b> with a gold outline): the turn is theirs again, with its clock. Later, Game menu &rarr; <b>History</b> &rarr; <b>Undo</b> does the same once the changes after it are undone.</td></tr>
+    <tr><td>End the turn with a remote</td><td>Pair a Bluetooth camera shutter or page turner in Settings &rarr; <b>Remote</b>. A press does what tapping the gold name pill does, when the table shows with nothing open over it; it also wakes the screen. A second press within 1 s is ignored, so a double press never passes two turns. A mistake? Tap the previous player&rsquo;s pill within 3 s, as usual.</td></tr>
     <tr><td>Take an extra turn</td><td>When Time Warp or the like resolves in your turn, hold your gold pill &rarr; <b>Extra turn</b>. A &#8635; in the pill shows it is queued; your next End turn keeps the turn with you instead of passing it on. Several queue up. History &rarr; Undo removes one.</td></tr>
     <tr><td>Read the turn number</td><td>The center hub shows each player's own turn number: it goes up when play comes back to the first player (extra turns do not count).</td></tr>
     <tr><td>Open the game menu</td><td>Tap the center hub. It holds the turn number, dice, coin, first player, Monarch, Drain, History (undo), Summary, Restart and the way back to the main menu. Nothing in it is a long press.</td></tr>
@@ -570,6 +581,12 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
   <h2>Wi-Fi and the companion page</h2>
   <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">Settings &rarr; <b>Wi-Fi</b> opens a network of the pad&rsquo;s own and serves a page to phones: the saved names and every setting, typed on the phone&rsquo;s keyboard, the playgroup records, the game archive and settings copy from the microSD card, and a status page with everything the board knows about itself. The network is up only while this screen is shown, has a new password every time unless <b>Same password every time</b> is on, and turns off after 10 minutes without use. Nothing goes to the internet. The QR codes below are placeholders: the board draws real ones.</p>
   <div class="row" id="wifi-row"></div>
+</section>
+
+<section>
+  <h2>Bluetooth remote</h2>
+  <p style="color:var(--text-2);font-size:14px;max-width:1000px;margin:-6px 0 16px">A Bluetooth button on the table ends the active player&rsquo;s turn, so nobody reaches across to the gold name pill: a camera shutter remote, a page turner, or any Bluetooth LE device that types a key. One remote, shared by the table, paired from Settings &rarr; <b>Remote</b>. Bluetooth is on only while a remote is paired, and off while Wi-Fi is on.</p>
+  <div class="row" id="remote-row"></div>
 </section>
 
 <section class="doc">
@@ -1525,9 +1542,10 @@ const pages = [
       <div class="rowi"><span class="grow">Table<span class="sub">Hold step 5, turn counter on, timer off</span></span><span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">Game rules<span class="sub">Poison, commander damage, Monarch</span></span><span class="chev">&rsaquo;</span></div>
       <div class="rowi"><span class="grow">Display<span class="sub">Brightness 70 %, sleep after 15 min</span></span><span class="chev">&rsaquo;</span></div>
-      <div class="rowpair tri">
+      <div class="rowpair quad">
         <div class="rowi"><span class="grow">microSD<span class="sub">Up to date</span></span></div>
         <div class="rowi"><span class="grow">Wi-Fi<span class="sub">Turned off</span></span></div>
+        <div class="rowi"><span class="grow">Remote<span class="sub">Connected</span></span></div>
         <div class="rowi"><span class="grow">Battery<span class="sub">82 %</span></span></div>
       </div>
     </div>${hints(5)}</div>`,
@@ -2213,6 +2231,104 @@ figure('wifi-row', 'Wi-Fi: the update failed', [
   'The codes come back, and the line above Turn off says why in red, with the version still running: the file is not a Lifepad firmware, is damaged or too big, is a version from before updates over Wi-Fi (0.3.0), the phone stopped sending, or the memory could not be written. The pad never switches to a version that failed its check.',
 ], wifiScreen('update-failed', 1));
 
+/* ================= Bluetooth remote ================= */
+/* Signal strength as three bars, from the remote's RSSI in dBm. */
+function bars(rssi) {
+  const n = rssi > -60 ? 3 : rssi > -75 ? 2 : 1;
+  return `<span class="bars">${[6, 11, 16].map((h, i) => `<i style="height:${h}px" class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+const REMOTE_FOUND = [['TupSelfie', -47], ['AB Shutter3', -71], ['Remote 9E4C', -86]];
+/* `state`: 'none', 'searching' (with `found`, how many are listed), 'pairing' (with `pick`), 'connected', 'asleep'
+ * or 'failed'. */
+function remoteScreen(state, found = 0, pick = 0) {
+  const head = `<div class="page sub"><div style="display:flex;align-items:center;gap:14px"><div class="back">&lsaquo;</div><div class="title" style="margin:0">Remote</div></div>`;
+  if (state === 'searching' || state === 'pairing') {
+    const list = REMOTE_FOUND.slice(0, state === 'pairing' ? REMOTE_FOUND.length : found);
+    const rows = list.map(([name, rssi], i) => {
+      const off = state === 'pairing' && i !== pick;
+      const sub = state === 'pairing' && i === pick ? '<span class="sub" style="color:var(--accent)">Pairing&hellip;</span>' : '';
+      return `<div class="rowi compact${off ? ' off' : ''}" data-pick="${i}"><span class="grow">${name}${sub}</span>${bars(rssi)}</div>`;
+    }).join('');
+    return head + `<p class="card-note" style="margin-top:14px">Press a button on the remote to wake it, then tap it below.</p>
+      <div class="label" style="margin-top:14px">${state === 'pairing' ? 'Nearby' : list.length ? 'Nearby &middot; searching&hellip;' : 'Searching&hellip;'}</div>
+      <div class="remote-list">${rows}</div>
+      <div class="btnrow" style="margin-bottom:24px"><div class="secondary" data-remote-cancel>Cancel</div></div></div>`;
+  }
+  if (state === 'connected' || state === 'asleep') {
+    const rows = [['Remote', 'TupSelfie'],
+      ['State', state === 'connected' ? '<span><i class="remote-dot"></i>Connected</span>' : 'Asleep &middot; a press wakes it'],
+      ['Battery', state === 'connected' ? '99 %' : '&ndash;']];
+    return head + `<div class="kv" style="margin-top:14px">${rows.map(([k, v]) => `<div><span>${k}</span>${v}</div>`).join('')}</div>
+      <div class="rowi compact remote-test" data-remote-test><span class="grow">Press the remote to test it<span class="sub">This screen only shows the press</span></span></div>
+      <p class="card-note" style="margin-top:12px">On the table, a press ends the active player&rsquo;s turn. Remotes sleep after a while without use; the press that wakes one still counts.</p>
+      <div class="btnrow" style="margin-bottom:24px"><div class="danger" data-remote-forget>Forget remote</div><div class="secondary" data-remote-pair>Pair another</div></div></div>`;
+  }
+  const failed = state === 'failed';
+  return head + `<p class="wifi-text">End the turn from anywhere at the table with a Bluetooth button: a camera shutter remote, a page turner or any one-key keyboard.</p>
+      <p class="card-note" style="margin-top:14px${failed ? ';color:var(--loss)' : ''}">${failed ? 'TupSelfie did not pair. Press its button and try again.' : 'A press does what tapping the gold name pill does, when the table shows with nothing open over it. Bluetooth stays off until a remote is paired.'}</p>
+      <div class="btnrow" style="margin-bottom:24px"><div class="primary" data-remote-pair>${failed ? 'Try again' : 'Pair a remote'}</div></div></div>`;
+}
+{
+  const live = el('<div style="position:absolute;inset:0"></div>');
+  const timers = [];
+  const later = (f, ms) => timers.push(setTimeout(f, ms));
+  const show = (state, found, pick) => {
+    timers.splice(0).forEach(clearTimeout);
+    live.innerHTML = remoteScreen(state, found, pick);
+    live.querySelectorAll('[data-remote-pair]').forEach(b => b.onclick = () => {
+      show('searching', 0);
+      later(() => show('searching', 1), 900);
+      later(() => show('searching', 2), 1800);
+      later(() => show('searching', 3), 3000);
+    });
+    if (state === 'searching') {
+      for (let n = found + 1; n <= 3; n++) later(() => show('searching', n), (n - found) * 1000);
+      live.querySelectorAll('[data-pick]').forEach(r => r.onclick = () => {
+        const i = +r.dataset.pick;
+        show('pairing', 0, i);
+        later(() => show(i === 0 ? 'connected' : 'failed'), 1500);
+      });
+    }
+    const cancel = live.querySelector('[data-remote-cancel]');
+    if (cancel) cancel.onclick = () => show('none');
+    const test = live.querySelector('[data-remote-test]');
+    if (test) test.onclick = () => {
+      test.classList.add('flash');
+      test.querySelector('.grow').firstChild.nodeValue = 'Press received';
+      later(() => { test.classList.remove('flash'); test.querySelector('.grow').firstChild.nodeValue = 'Press the remote to test it'; }, 600);
+    };
+    const forget = live.querySelector('[data-remote-forget]');
+    if (forget) forget.onclick = () => {
+      if (forget.classList.toggle('armed')) {
+        forget.textContent = 'Tap again';
+        later(() => { forget.classList.remove('armed'); forget.textContent = 'Forget remote'; }, 3000);
+      } else show('none');
+    };
+  };
+  show('none');
+  figure('remote-row', 'Remote: none paired', [
+    'Settings &rarr; <b>Remote</b>, the third tile on the Settings page&rsquo;s last line, between Wi-Fi and Battery (its caption: "Not paired", "Connected", "Asleep", or "Paused" while Wi-Fi is on). Bluetooth is off until a remote is paired.',
+    'Try it: <b>Pair a remote</b> searches, the remotes nearby appear one by one, and tapping <b>TupSelfie</b> pairs it (the others fail, to show that state). Then tap the test row as if it were the remote.',
+  ], live, true);
+}
+figure('remote-row', 'Remote: searching', [
+  'Remotes sleep, so the list asks for a press first: a pressed remote advertises itself and shows up. In the order they show up, up to three (a row never moves, so a tap pairs what it shows), with their names (or "Remote" and the end of their address). The search runs while this screen is open; Cancel or Back stops it and keeps any remote paired before.',
+  'Anyone at the table could pair their own remote while this screen searches, as they could tap the screen. Once paired, only that remote is listened to.',
+], remoteScreen('searching', 3));
+figure('remote-row', 'Remote: pairing', [
+  'The tapped row reads "Pairing&hellip;" and the others dim for the second or two it takes. Pairing a new remote replaces the old one.',
+], remoteScreen('pairing', 0, 0));
+figure('remote-row', 'Remote: connected', [
+  'The remote&rsquo;s name, its state and its battery, when it reports one. While this screen is open a press only flashes the test row, so the remote can be checked without ending a turn.',
+  '<b>Forget remote</b> takes two taps within 3 s and turns Bluetooth off. <b>Pair another</b> searches again; the current remote stays paired until a new one pairs.',
+], remoteScreen('connected'));
+figure('remote-row', 'Remote: asleep', [
+  'Remotes on a coin cell drop the link after a while without a press (10 minutes for the one tested). The pad keeps listening for it, and the press that wakes it ends the turn as any other, a moment later, once it has reconnected.',
+], remoteScreen('asleep'));
+figure('remote-row', 'Remote: pairing failed', [
+  'The remote did not answer or refused to pair (still paired to a phone, for instance: forget it there first). Nothing is kept; <b>Try again</b> searches again.',
+], remoteScreen('failed'));
+
 /* ================= microSD card ================= */
 /* `state`: 'differs' (the card's copy is not this pad's settings), 'same' or 'none' (no card). */
 function cardScreen(state) {
@@ -2496,6 +2612,18 @@ document.getElementById('player-tokens').innerHTML = palette.map(([n, c]) => `<d
  * Spanish for the text inside the screens only, applied over the rendered page so the sketches themselves stay as they
  * are: exact strings first, then patterns for the ones with numbers and names. Text that overflows its box is outlined. */
 const ES = new Map(Object.entries({
+  'Remote': 'Mando', 'Connected': 'Conectado', 'Not paired': 'Ninguno', 'Asleep': 'Dormido', 'Paused': 'En pausa',
+  'Pairing…': 'Emparejando…', 'Nearby': 'Cerca', 'Nearby · searching…': 'Cerca · buscando…', 'Searching…': 'Buscando…',
+  'Press a button on the remote to wake it, then tap it below.': 'Pulsa el mando para despertarlo y tócalo abajo.',
+  'State': 'Estado', 'Asleep · a press wakes it': 'Dormido · una pulsación lo despierta',
+  'Press the remote to test it': 'Pulsa el mando para probarlo', 'This screen only shows the press': 'Aquí solo se muestra la pulsación',
+  'Press received': 'Pulsación recibida',
+  'On the table, a press ends the active player’s turn. Remotes sleep after a while without use; the press that wakes one still counts.': 'En la mesa, una pulsación pasa el turno del jugador activo. Los mandos se duermen si no se usan; la pulsación que despierta uno también cuenta.',
+  'Forget remote': 'Olvidar mando', 'Pair another': 'Emparejar otro',
+  'End the turn from anywhere at the table with a Bluetooth button: a camera shutter remote, a page turner or any one-key keyboard.': 'Pasa el turno desde cualquier sitio con un botón Bluetooth: un disparador de cámara, un pasapáginas o un teclado de una tecla.',
+  'TupSelfie did not pair. Press its button and try again.': 'TupSelfie no se ha emparejado. Púlsalo y reinténtalo.',
+  'A press does what tapping the gold name pill does, when the table shows with nothing open over it. Bluetooth stays off until a remote is paired.': 'Una pulsación hace lo mismo que tocar el nombre dorado, si se ve la mesa sin nada abierto encima. El Bluetooth sigue apagado hasta emparejar un mando.',
+  'Pair a remote': 'Emparejar un mando',
   'Play': 'Jugar', 'Format': 'Formato', 'Players': 'Jugadores', 'Best of 3': 'Duelo', 'Match play': 'Al mejor de 3',
   'Start game': 'Empezar partida', 'Dice': 'Dados', 'Roll': 'Tirar', 'Coin': 'Moneda', 'HEADS': 'CARA', 'TAILS': 'CRUZ',
   'TAP TO FLIP': 'TOCA PARA LANZAR', 'Layout': 'Disposición', 'Face to face': 'Enfrente',

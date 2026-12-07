@@ -3,6 +3,8 @@
 #define PAGE_COUNT 6
 #define PAGE_W 400
 #define SETTINGS_PAIR_GAP 8
+/* The Settings tiles' left and right margin inside. */
+#define SETTINGS_TILE_PAD 12
 /* The Go to sheet: one tile per page, three per row, under a header with Close; its size follows the page count. */
 #define GOTO_COLS 3
 #define GOTO_ROWS ((PAGE_COUNT + GOTO_COLS - 1) / GOTO_COLS)
@@ -87,6 +89,7 @@ static lpui_settings_screen_t s_settings_ctx[UI_SETTINGS_COUNT] = {
     [UI_SETTINGS_RULES] = UI_SETTINGS_RULES,     [UI_SETTINGS_DISPLAY] = UI_SETTINGS_DISPLAY,
     [UI_SETTINGS_ABOUT] = UI_SETTINGS_ABOUT,     [UI_SETTINGS_CARD] = UI_SETTINGS_CARD,
     [UI_SETTINGS_WIFI] = UI_SETTINGS_WIFI,       [UI_SETTINGS_BATTERY] = UI_SETTINGS_BATTERY,
+    [UI_SETTINGS_REMOTE] = UI_SETTINGS_REMOTE,
 };
 
 static lp_format_t s_choice_format = LP_FORMAT_COMMANDER;
@@ -501,15 +504,18 @@ static lv_obj_t *add_settings_row_at(lv_obj_t *page, int32_t x, int32_t y, int32
     return detail;
 }
 
-/* A third of the last line: the title over a one-word caption, with no chevron. Returns the caption. */
+/* A quarter of the last line: the title over a short caption cut to one line, with no chevron. Returns the
+ * caption. */
 static lv_obj_t *add_settings_tile(lv_obj_t *page, int32_t x, int32_t w, lpui_settings_screen_t *ctx, lp_text_t title)
 {
     lv_obj_t *tile = lpui_button(page, UI_BTN_ROW, w, 60, on_settings_row, ctx);
     lv_obj_set_pos(tile, x, 386);
     lv_obj_t *name = lpui_label_text(tile, &lp_font_bold_16, UI_TEXT, title);
-    lv_obj_set_pos(name, 14, 10);
+    lv_obj_set_pos(name, SETTINGS_TILE_PAD, 10);
     lv_obj_t *caption = lpui_label(tile, &lp_font_caption_12, UI_TEXT_2, "");
-    lv_obj_set_pos(caption, 14, 33);
+    lv_obj_set_width(caption, w - 2 * SETTINGS_TILE_PAD);
+    lpui_label_dot(caption);
+    lv_obj_set_pos(caption, SETTINGS_TILE_PAD, 33);
     return caption;
 }
 
@@ -550,13 +556,17 @@ static void build_settings(lv_obj_t *page)
     s_table_sub = add_settings_row(page, 182, &s_settings_ctx[UI_SETTINGS_TABLE], LP_TEXT_TABLE, UI_NO_TEXT);
     add_settings_row(page, 250, &s_settings_ctx[UI_SETTINGS_RULES], LP_TEXT_GAME_RULES, LP_TEXT_GAME_RULES_SUB);
     s_display_sub = add_settings_row(page, 318, &s_settings_ctx[UI_SETTINGS_DISPLAY], LP_TEXT_DISPLAY, UI_NO_TEXT);
-    /* Three tiles on the last line: a sixth full row would not fit above the page hint. */
-    const int32_t third = (PAGE_W - 2 * SETTINGS_PAIR_GAP) / 3;
-    lpui_card_set_status_label(add_settings_tile(page, 40, third, &s_settings_ctx[UI_SETTINGS_CARD], LP_TEXT_MICROSD_TILE));
-    lpui_wifi_set_status_label(add_settings_tile(page, 40 + third + SETTINGS_PAIR_GAP, third,
-                                                 &s_settings_ctx[UI_SETTINGS_WIFI], LP_TEXT_WIFI));
-    lpui_battery_set_status_label(add_settings_tile(page, 40 + 2 * (third + SETTINGS_PAIR_GAP), third,
-                                                    &s_settings_ctx[UI_SETTINGS_BATTERY], LP_TEXT_BATTERY));
+    /* Four tiles on the last line: a sixth full row would not fit above the page hint. */
+    const int32_t quarter = (PAGE_W - 3 * SETTINGS_PAIR_GAP) / 4;
+    const int32_t step = quarter + SETTINGS_PAIR_GAP;
+    lpui_card_set_status_label(
+        add_settings_tile(page, 40, quarter, &s_settings_ctx[UI_SETTINGS_CARD], LP_TEXT_MICROSD_TILE));
+    lpui_wifi_set_status_label(
+        add_settings_tile(page, 40 + step, quarter, &s_settings_ctx[UI_SETTINGS_WIFI], LP_TEXT_WIFI));
+    lpui_remote_set_status_label(
+        add_settings_tile(page, 40 + 2 * step, quarter, &s_settings_ctx[UI_SETTINGS_REMOTE], LP_TEXT_REMOTE));
+    lpui_battery_set_status_label(
+        add_settings_tile(page, 40 + 3 * step, quarter, &s_settings_ctx[UI_SETTINGS_BATTERY], LP_TEXT_BATTERY));
 }
 
 /* ---------- Public ---------- */

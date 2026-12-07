@@ -401,6 +401,42 @@
     X(LP_TEXT_WIFI_NO_PHONES, "No phones yet", "Ningún móvil aún")                                                   \
     X(LP_TEXT_WIFI_PHONE_ONE, "%u phone", "%u móvil")                                                                \
     X(LP_TEXT_WIFI_PHONE_MANY, "%u phones", "%u móviles")                                                            \
+    X(LP_TEXT_REMOTE, "Remote", "Mando")                                                                             \
+    X(LP_TEXT_REMOTE_SUB_NONE, "Not paired", "Ninguno")                                                              \
+    X(LP_TEXT_REMOTE_SUB_CONNECTED, "Connected", "Conectado")                                                        \
+    X(LP_TEXT_REMOTE_SUB_ASLEEP, "Asleep", "Dormido")                                                                \
+    X(LP_TEXT_REMOTE_SUB_PAUSED, "Paused", "En pausa")                                                               \
+    X(LP_TEXT_REMOTE_SUB_UNAVAILABLE, "Not available", "No disponible")                                              \
+    X(LP_TEXT_REMOTE_TEXT,                                                                                           \
+      "End the turn from anywhere at the table with a Bluetooth button: a camera shutter remote, a page turner or any one-key keyboard.", \
+      "Pasa el turno desde cualquier sitio con un botón Bluetooth: un disparador de cámara, un pasapáginas o un teclado de una tecla.") \
+    X(LP_TEXT_REMOTE_NOTE,                                                                                           \
+      "A press does what tapping the gold name pill does, when the table shows with nothing open over it. Bluetooth stays off until a remote is paired.", \
+      "Una pulsación hace lo mismo que tocar el nombre dorado, si se ve la mesa sin nada abierto encima. El Bluetooth sigue apagado hasta emparejar un mando.") \
+    X(LP_TEXT_REMOTE_NOTE_NONE, "This build has no Bluetooth.", "Esta versión no tiene Bluetooth.")                  \
+    X(LP_TEXT_REMOTE_FAILED,                                                                                         \
+      "%s did not pair. Press its button and try again.", \
+      "%s no se ha emparejado. Púlsalo y reinténtalo.") \
+    X(LP_TEXT_REMOTE_PAIR, "Pair a remote", "Emparejar un mando")                                                    \
+    X(LP_TEXT_REMOTE_TRY_AGAIN, "Try again", "Reintentar")                                                           \
+    X(LP_TEXT_REMOTE_WAKE,                                                                                           \
+      "Press a button on the remote to wake it, then tap it below.", \
+      "Pulsa el mando para despertarlo y tócalo abajo.") \
+    X(LP_TEXT_REMOTE_SEARCHING, "Searching...", "Buscando...")                                                       \
+    X(LP_TEXT_REMOTE_NEARBY_SEARCHING, "Nearby · searching...", "Cerca · buscando...")                               \
+    X(LP_TEXT_REMOTE_NEARBY, "Nearby", "Cerca")                                                                      \
+    X(LP_TEXT_REMOTE_PAIRING, "Pairing...", "Emparejando...")                                                        \
+    X(LP_TEXT_REMOTE_STATE, "State", "Estado")                                                                       \
+    X(LP_TEXT_REMOTE_ASLEEP_LONG, "Asleep · a press wakes it", "Dormido · una pulsación lo despierta")               \
+    X(LP_TEXT_REMOTE_PAUSED_LONG, "Off while Wi-Fi is on", "Apagado mientras hay Wi-Fi")                             \
+    X(LP_TEXT_REMOTE_TEST, "Press the remote to test it", "Pulsa el mando para probarlo")                            \
+    X(LP_TEXT_REMOTE_TEST_SUB, "This screen only shows the press", "Aquí solo se muestra la pulsación")              \
+    X(LP_TEXT_REMOTE_RECEIVED, "Press received", "Pulsación recibida")                                               \
+    X(LP_TEXT_REMOTE_TABLE_NOTE,                                                                                     \
+      "On the table, a press ends the active player's turn. Remotes sleep after a while without use; the press that wakes one still counts.", \
+      "En la mesa, una pulsación pasa el turno del jugador activo. Los mandos se duermen si no se usan; la pulsación que despierta uno también cuenta.") \
+    X(LP_TEXT_REMOTE_FORGET, "Forget remote", "Olvidar mando")                                                       \
+    X(LP_TEXT_REMOTE_PAIR_ANOTHER, "Pair another", "Emparejar otro")                                                 \
     X(LP_TEXT_UPDATE_TITLE, "Updating to %s", "Actualizando a la %s")                                                \
     X(LP_TEXT_UPDATE_RESTARTING, "Restarting into %s", "Reiniciando con la %s")                                      \
     X(LP_TEXT_UPDATE_SENDING, "A phone is sending the new firmware.", "Un móvil está enviando el firmware nuevo.")   \

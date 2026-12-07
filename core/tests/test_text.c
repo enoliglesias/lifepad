@@ -137,6 +137,7 @@ static const struct {
     {LP_TEXT_BATTERY_EMPTY_SUB,     "%u"},
     {LP_TEXT_BATTERY_PERCENT,       "%u"},
     {LP_TEXT_BATTERY_VOLTS,         "%u %u"},
+    {LP_TEXT_REMOTE_FAILED,         "%s"},
 };
 
 static const char *expected_args(lp_text_t id)

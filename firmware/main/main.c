@@ -16,6 +16,7 @@
 #include "lifepad/ui.h"
 #include "logring.h"
 #include "power.h"
+#include "remote.h"
 #include "rtc.h"
 #include "lvgl.h"
 #include "sdcard.h"
@@ -121,6 +122,18 @@ void app_main(void)
     } else {
         ESP_LOGE(TAG, "Power task did not start (%s); the board cannot switch itself off", esp_err_to_name(err));
     }
+    /* Optional: without it, Settings → Remote says the board has no Bluetooth. After Wi-Fi, which opens the NVS
+     * partition the pairing is kept in. */
+    err = lp_remote_init();
+    if (err == ESP_OK) {
+        platform.read_remote = lp_remote_read;
+        platform.remote_search = lp_remote_search;
+        platform.remote_search_stop = lp_remote_search_stop;
+        platform.remote_pair = lp_remote_pair;
+        platform.remote_forget = lp_remote_forget;
+    } else {
+        ESP_LOGE(TAG, "Remote task did not start (%s); no Bluetooth remote", esp_err_to_name(err));
+    }
     lp_settings_defaults(&settings);
     const uint32_t seed = hardware_seed();
 
@@ -137,4 +150,6 @@ void app_main(void)
     if (!created) {
         ESP_LOGE(TAG, "Could not build the UI");
     }
+    /* After the seed, which needs the radio off. */
+    lp_remote_start();
 }
