@@ -163,6 +163,8 @@
           <li lang="es">¿Has pasado turno sin querer? Tienes 3 segundos para tocar tu nombre otra vez y recuperarlo.</li>
           <li lang="en">Players who are out are skipped automatically.</li>
           <li lang="es">Los eliminados se saltan automáticamente.</li>
+          <li lang="en">A Bluetooth remote on the table, such as a camera shutter, ends the turn from any seat.</li>
+          <li lang="es">Un mando Bluetooth en la mesa, como un disparador de cámara, pasa el turno desde cualquier sitio.</li>
         </ul>
       </div>
       <div class="screens one">
@@ -339,6 +341,9 @@
           <details open><summary><span lang="en">End your turn</span><span lang="es">Pasar turno</span></summary><div>
             <p lang="en">The active player's name pill is gold, with a ▸ after the name. Tap it: the turn passes clockwise (to the left, as in Magic) and the gold outline moves to the next player still in the game.</p>
             <p lang="es">El nombre del jugador activo está en dorado y lleva un ▸. Tócalo y el turno pasa al siguiente jugador por la izquierda que siga en la partida.</p></div></details>
+          <details><summary><span lang="en">End the turn with a remote</span><span lang="es">Pasar turno con un mando</span></summary><div>
+            <p lang="en">Pair a Bluetooth camera shutter or page turner in <b>Settings → Remote</b>. A press does what tapping the gold name pill does, when the table shows with nothing open over it, and wakes the screen. A second press within 1 s is ignored, so a double press never passes two turns. Remotes sleep after a while without use; the press that wakes one still counts.</p>
+            <p lang="es">Empareja un disparador de cámara o un pasapáginas Bluetooth en <b>Ajustes → Mando</b>. Una pulsación hace lo mismo que tocar el nombre dorado, si se ve la mesa sin nada abierto encima, y despierta la pantalla. Una segunda pulsación en menos de 1 segundo no cuenta, así que una doble pulsación nunca pasa dos turnos. Los mandos se duermen si no se usan, pero la pulsación que despierta uno también cuenta.</p></div></details>
           <details><summary><span lang="en">Take back a mistaken End turn</span><span lang="es">Recuperar un turno pasado sin querer</span></summary><div>
             <p lang="en">Within 3 s, tap the previous player's pill (it shows ↶ with a gold outline): the turn is theirs again, with its clock. Later, <b>History → Undo</b> does the same.</p>
             <p lang="es">Durante 3 segundos, el nombre del jugador anterior muestra ↶ con el borde dorado: tócalo y el turno vuelve a ser suyo, con su cronómetro como estaba. Después de ese rato, se hace con <b>Historial → Deshacer</b>.</p></div></details>
@@ -478,6 +483,7 @@
       <figure><div class="device small"><img src="img/shots/rules-en.webp" class="shot" data-shot="rules" alt="" loading="lazy"></div><figcaption><span lang="en">Game rules</span><span lang="es">Reglas</span></figcaption></figure>
       <figure><div class="device small"><img src="img/shots/card-en.webp" class="shot" data-shot="card" alt="" loading="lazy"></div><figcaption><span lang="en">microSD card</span><span lang="es">Tarjeta microSD</span></figcaption></figure>
       <figure><div class="device small"><img src="img/shots/battery-en.webp" class="shot" data-shot="battery" alt="" loading="lazy"></div><figcaption><span lang="en">Battery</span><span lang="es">Batería</span></figcaption></figure>
+      <figure><div class="device small"><img src="img/shots/remote-en.webp" class="shot" data-shot="remote" alt="" loading="lazy"></div><figcaption><span lang="en">Remote</span><span lang="es">Mando</span></figcaption></figure>
       <figure><div class="device small"><img src="img/shots/about-en.webp" class="shot" data-shot="about" alt="" loading="lazy"></div><figcaption><span lang="en">About</span><span lang="es">Acerca de</span></figcaption></figure>
       <figure><div class="device small"><img src="img/shots/c4same-en.webp" class="shot" data-shot="c4same" alt="" loading="lazy"></div><figcaption><span lang="en">Same side</span><span lang="es">Mismo lado</span></figcaption></figure>
     </div>
@@ -518,12 +524,18 @@
         <p lang="en">A 3.7 V single-cell LiPo with a JST PH2.0 plug, for a pad without a cable; the board charges it over USB. Plugs come wired either way round: check its red wire goes to the <b>+</b> on the board before plugging it in. From version 0.4.0, turn on Settings → Battery: the level shows on the menus, a low battery warns you, and the power key switches the pad on and off.</p>
         <p lang="es">Una LiPo de una celda de 3,7 V con conector JST PH2.0, para usar el pad sin cable; la placa la carga por USB. Hay baterías con el conector cableado al revés: antes de enchufarla, comprueba que el cable rojo va al <b>+</b> de la placa. Desde la versión 0.4.0, activa Ajustes → Batería: el nivel sale en los menús, el pad avisa cuando queda poca batería y la tecla de encendido sirve para encenderlo y apagarlo.</p>
       </div>
+      <div class="card">
+        <span class="badge"><span lang="en">Optional</span><span lang="es">Opcional</span></span>
+        <h3><span lang="en">A Bluetooth remote</span><span lang="es">Un mando Bluetooth</span></h3>
+        <p lang="en">A Bluetooth LE button that acts as a keyboard, to end the turn without reaching the pad: a camera shutter remote (a few euros, often sold with selfie sticks), a page turner or a one-key keypad. It must be Bluetooth, not a presenter with its own USB receiver. From version 0.5.0, pair it in Settings → Remote.</p>
+        <p lang="es">Un botón Bluetooth LE que funcione como teclado, para pasar turno sin estirarse hasta el pad: un disparador de cámara (cuesta unos pocos euros y suele venir con los palos de selfie), un pasapáginas o un teclado de una tecla. Tiene que ser Bluetooth, no un presentador con su propio receptor USB. Desde la versión 0.5.0, se empareja en Ajustes → Mando.</p>
+      </div>
     </div>
     <dl class="specs">
       <div><dt><span lang="en">Screen</span><span lang="es">Pantalla</span></dt><dd>4" · 480×480</dd></div>
       <div><dt><span lang="en">Touch</span><span lang="es">Táctil</span></dt><dd><span lang="en">Capacitive, 5 points</span><span lang="es">Capacitiva, 5 puntos</span></dd></div>
       <div><dt><span lang="en">Chip</span><span lang="es">Chip</span></dt><dd>ESP32-S3 · 16 MB flash · 8 MB PSRAM</dd></div>
-      <div><dt><span lang="en">Extras used</span><span lang="es">Además usa</span></dt><dd><span lang="en">microSD slot, buzzer, battery, clock, power key</span><span lang="es">Ranura microSD, zumbador, batería, reloj, tecla de encendido</span></dd></div>
+      <div><dt><span lang="en">Extras used</span><span lang="es">Además usa</span></dt><dd><span lang="en">microSD slot, buzzer, battery, clock, power key, Bluetooth LE</span><span lang="es">Ranura microSD, zumbador, batería, reloj, tecla de encendido, Bluetooth LE</span></dd></div>
     </dl>
   </div>
 </section>
@@ -619,8 +631,8 @@ idf.py -p PORT flash monitor</code></pre>
         <p lang="en">No. It is unofficial fan content, made by a player for a playgroup, and shares no artwork or symbols that would make it look official.</p>
         <p lang="es">No. Es un proyecto no oficial, hecho por un jugador para su grupo, y no usa ilustraciones ni símbolos que puedan hacerlo pasar por oficial.</p></div></details>
       <details><summary><span lang="en">Does it need Wi-Fi, an app or an account?</span><span lang="es">¿Necesita Wi-Fi, una app o una cuenta?</span></summary><div>
-        <p lang="en">No. Everything runs on the board. Wi-Fi is optional: Settings → Wi-Fi opens a network of the pad's own for the companion page on your phone, only while that screen is open, and nothing goes to the internet.</p>
-        <p lang="es">No. Todo funciona en la propia placa. El Wi-Fi es opcional: en Ajustes → Wi-Fi el pad crea su propia red para usar la página del móvil, solo mientras esa pantalla está abierta, y nada sale a internet.</p></div></details>
+        <p lang="en">No. Everything runs on the board. Wi-Fi is optional: Settings → Wi-Fi opens a network of the pad's own for the companion page on your phone, only while that screen is open, and nothing goes to the internet. Bluetooth is on only while a remote is paired.</p>
+        <p lang="es">No. Todo funciona en la propia placa. El Wi-Fi es opcional: en Ajustes → Wi-Fi el pad crea su propia red para usar la página del móvil, solo mientras esa pantalla está abierta, y nada sale a internet. El Bluetooth solo está encendido si hay un mando emparejado.</p></div></details>
       <details><summary><span lang="en">Will an update erase my games and records?</span><span lang="es">¿Una actualización me borra las partidas y los récords?</span></summary><div>
         <p lang="en">No, unless you choose to erase the board when installing. Saves live in their own area of the flash. If an update ever changes their format, a microSD card's copy brings back the settings and names.</p>
         <p lang="es">No, salvo que borres la placa al instalar: lo guardado está en una zona aparte de la memoria. Y si alguna actualización cambiara su formato, la copia de la microSD te devuelve los ajustes y los nombres.</p></div></details>

@@ -24,6 +24,7 @@ A life counter for Magic: The Gathering (Commander, Standard, ...) that lies in 
 - Player colors, hold step, brightness, dim and sleep settings; English and Spanish, switched instantly.
 - With a microSD card: a CSV archive of every finished game, and a text copy of the settings and saved names that survives firmware updates (Settings → microSD card → Restore).
 - A companion page for your phone over the pad's own Wi-Fi (Settings → Wi-Fi, two QR codes): edit the saved names and every setting on the phone's keyboard, read the records, download the game archive, see the system's status and log, and install a new firmware. The network is up only while that screen is open, with a new password each time (or, if you turn on Same password every time, one that your own phone or computer remembers), and nothing goes to the internet.
+- End the turn with a Bluetooth LE remote, such as a camera shutter or a page turner, paired in Settings → Remote; the press that wakes a sleeping remote counts too.
 - Optional sound on the board's buzzer: Off (the default), Alerts (reminders, players out, a fanfare for the winner) or All (also End turn, First player, holds, dice and coin).
 - The game and the settings are saved a few seconds after each change, so a game survives a power loss, and the records apart from them.
 
@@ -84,7 +85,7 @@ The simulator keeps its game in `lifepad.sav` and `lifepad_records.sav`, and a f
 
 - `core/`: hardware-independent game logic and LVGL screens, plus unit tests. `core/assets/` holds generated fonts, icons and the dice and coin images.
 - `sim/`: desktop simulator (SDL2 window, mouse acts as touch).
-- `firmware/`: ESP-IDF project for the board (Rev 4.0): display, touch, backlight, buzzer, saving in NVS, the microSD card, the clock, the battery, the power key and the LVGL port. See [firmware/README.md](firmware/README.md).
+- `firmware/`: ESP-IDF project for the board (Rev 4.0): display, touch, backlight, buzzer, saving in NVS, the microSD card, the clock, the battery, the power key, the Bluetooth remote and the LVGL port. See [firmware/README.md](firmware/README.md).
 - `web/`: the project page. `python scripts/build_site.py` assembles it with the design guide (and the firmware, once built) into `build/site`.
 - `tools/`: Python scripts that regenerate `core/assets/`.
 - `design/`: screen sketches and user guide (`mockups.html`), the design rules (`design-rules.md`), brand files and the ideas for what comes next (`ideas.md`).

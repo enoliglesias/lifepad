@@ -198,6 +198,8 @@ details > div b { color: var(--text); }
 
 /* Hardware and install */
 .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+/* An odd card out spans the row instead of leaving a gap beside it. */
+.cards > .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .card { background: var(--surface); border: 1px solid #252830; border-radius: var(--radius); padding: 24px; display: flex; flex-direction: column; }
 .card h3 { margin-bottom: 8px; }
 .card p { color: var(--text-2); font-size: 15px; }
