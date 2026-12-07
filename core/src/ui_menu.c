@@ -3,8 +3,12 @@
 #define PAGE_COUNT 6
 #define PAGE_W 400
 #define SETTINGS_PAIR_GAP 8
-/* The Settings tiles' left and right margin inside. */
-#define SETTINGS_TILE_PAD 12
+/* The Settings tiles: two groups of 2x2 under a caption, with their title and caption inset by the pad. */
+#define SETTINGS_TILE_W 196
+#define SETTINGS_TILE_H 64
+#define SETTINGS_TILE_PAD 14
+/* The tiles' caption, cut with an ellipsis clear of the chevron. */
+#define SETTINGS_CAPTION_W 140
 /* The Go to sheet: one tile per page, three per row, under a header with Close; its size follows the page count. */
 #define GOTO_COLS 3
 #define GOTO_ROWS ((PAGE_COUNT + GOTO_COLS - 1) / GOTO_COLS)
@@ -72,7 +76,6 @@ static lv_obj_t *s_start_label;
 
 static lv_obj_t *s_layout_cards[2][LP_LAYOUT_COUNT];
 static thumb_t s_thumbs[2][LP_LAYOUT_COUNT];
-static lv_obj_t *s_color_swatches[LP_MAX_PLAYERS];
 static lv_obj_t *s_display_sub;
 static lv_obj_t *s_table_sub;
 
@@ -488,41 +491,23 @@ static void on_settings_row(lv_event_t *e)
     lpui_show_settings(*(const lpui_settings_screen_t *)lv_event_get_user_data(e));
 }
 
-/* A row of the Settings page, `w` wide at x: `sub` is a fixed text, or UI_NO_TEXT for one filled later. */
-static lv_obj_t *add_settings_row_at(lv_obj_t *page, int32_t x, int32_t y, int32_t w, lpui_settings_screen_t *ctx,
-                                     lp_text_t title, lp_text_t sub)
+/* A tile of the Settings page, in column `col` (0 or 1) at y: the title over a caption cut to one line, and a
+ * chevron. `sub` is a fixed caption, or UI_NO_TEXT for one filled later. Returns the caption. */
+static lv_obj_t *add_settings_tile(lv_obj_t *page, int32_t col, int32_t y, lpui_settings_screen_t *ctx, lp_text_t title,
+                                   lp_text_t sub)
 {
-    lv_obj_t *row = lpui_button(page, UI_BTN_ROW, w, 60, on_settings_row, ctx);
-    lv_obj_set_pos(row, x, y);
-    lv_obj_t *name = lpui_label_text(row, &lp_font_bold_16, UI_TEXT, title);
-    lv_obj_set_pos(name, 16, 10);
-    lv_obj_t *detail = sub != UI_NO_TEXT ? lpui_label_text(row, &lp_font_caption_12, UI_TEXT_2, sub)
-                                           : lpui_label(row, &lp_font_caption_12, UI_TEXT_2, "");
-    lv_obj_set_pos(detail, 16, 33);
-    lv_obj_t *chevron = lpui_label(row, &lv_font_montserrat_16, UI_TEXT_2, LV_SYMBOL_RIGHT);
-    lv_obj_align(chevron, LV_ALIGN_RIGHT_MID, -16, 0);
-    return detail;
-}
-
-/* A quarter of the last line: the title over a short caption cut to one line, with no chevron. Returns the
- * caption. */
-static lv_obj_t *add_settings_tile(lv_obj_t *page, int32_t x, int32_t w, lpui_settings_screen_t *ctx, lp_text_t title)
-{
-    lv_obj_t *tile = lpui_button(page, UI_BTN_ROW, w, 60, on_settings_row, ctx);
-    lv_obj_set_pos(tile, x, 386);
+    lv_obj_t *tile = lpui_button(page, UI_BTN_ROW, SETTINGS_TILE_W, SETTINGS_TILE_H, on_settings_row, ctx);
+    lv_obj_set_pos(tile, 40 + col * (SETTINGS_TILE_W + SETTINGS_PAIR_GAP), y);
     lv_obj_t *name = lpui_label_text(tile, &lp_font_bold_16, UI_TEXT, title);
-    lv_obj_set_pos(name, SETTINGS_TILE_PAD, 10);
-    lv_obj_t *caption = lpui_label(tile, &lp_font_caption_12, UI_TEXT_2, "");
-    lv_obj_set_width(caption, w - 2 * SETTINGS_TILE_PAD);
+    lv_obj_set_pos(name, SETTINGS_TILE_PAD, 12);
+    lv_obj_t *caption = sub != UI_NO_TEXT ? lpui_label_text(tile, &lp_font_caption_12, UI_TEXT_2, sub)
+                                          : lpui_label(tile, &lp_font_caption_12, UI_TEXT_2, "");
+    lv_obj_set_width(caption, SETTINGS_CAPTION_W);
     lpui_label_dot(caption);
-    lv_obj_set_pos(caption, SETTINGS_TILE_PAD, 33);
+    lv_obj_set_pos(caption, SETTINGS_TILE_PAD, 35);
+    lv_obj_t *chevron = lpui_label(tile, &lv_font_montserrat_16, UI_TEXT_2, LV_SYMBOL_RIGHT);
+    lv_obj_align(chevron, LV_ALIGN_RIGHT_MID, -12, 0);
     return caption;
-}
-
-static lv_obj_t *add_settings_row(lv_obj_t *page, int32_t y, lpui_settings_screen_t *ctx, lp_text_t title,
-                                  lp_text_t sub)
-{
-    return add_settings_row_at(page, 40, y, PAGE_W, ctx, title, sub);
 }
 
 /* Keeps About 12 px right of the Settings title, centered on it, as the language changes the title's width. */
@@ -535,7 +520,7 @@ static void on_settings_title_size(lv_event_t *e)
 static void build_settings(lv_obj_t *page)
 {
     lv_obj_t *title = lpui_page_title(page, LP_TEXT_PAGE_SETTINGS);
-    /* About, beside the title, looks like Go to: 40x36 drawn, 60x56 to the touch, clear of Go to and Players. */
+    /* About, beside the title, looks like Go to: 40x36 drawn, 60x56 to the touch, clear of Go to and the Game caption. */
     lv_obj_t *about = lpui_button(page, UI_BTN_SECONDARY, 40, 36, on_settings_row, &s_settings_ctx[UI_SETTINGS_ABOUT]);
     lv_obj_set_style_radius(about, 12, 0);
     lv_obj_set_ext_click_area(about, 10);
@@ -543,30 +528,21 @@ static void build_settings(lv_obj_t *page)
     lv_obj_add_event_cb(title, on_settings_title_size, LV_EVENT_SIZE_CHANGED, about);
     lv_obj_update_layout(title);
     lv_obj_align_to(about, title, LV_ALIGN_OUT_RIGHT_MID, 12, 0);
-    lv_obj_t *colors_sub = add_settings_row(page, 114, &s_settings_ctx[UI_SETTINGS_PLAYERS], LP_TEXT_PLAYERS,
-                                            LP_TEXT_NAMES_AND_COLORS);
-    lv_obj_t *colors_row = lv_obj_get_parent(colors_sub);
-    for (int i = 0; i < LP_MAX_PLAYERS; i++) {
-        lv_obj_t *swatch = lpui_box(colors_row, 18, 18);
-        lv_obj_set_style_radius(swatch, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_opa(swatch, LV_OPA_COVER, 0);
-        lv_obj_align(swatch, LV_ALIGN_RIGHT_MID, -40 - (LP_MAX_PLAYERS - 1 - i) * 26, 0);
-        s_color_swatches[i] = swatch;
-    }
-    s_table_sub = add_settings_row(page, 182, &s_settings_ctx[UI_SETTINGS_TABLE], LP_TEXT_TABLE, UI_NO_TEXT);
-    add_settings_row(page, 250, &s_settings_ctx[UI_SETTINGS_RULES], LP_TEXT_GAME_RULES, LP_TEXT_GAME_RULES_SUB);
-    s_display_sub = add_settings_row(page, 318, &s_settings_ctx[UI_SETTINGS_DISPLAY], LP_TEXT_DISPLAY, UI_NO_TEXT);
-    /* Four tiles on the last line: a sixth full row would not fit above the page hint. */
-    const int32_t quarter = (PAGE_W - 3 * SETTINGS_PAIR_GAP) / 4;
-    const int32_t step = quarter + SETTINGS_PAIR_GAP;
-    lpui_card_set_status_label(
-        add_settings_tile(page, 40, quarter, &s_settings_ctx[UI_SETTINGS_CARD], LP_TEXT_MICROSD_TILE));
+    /* Two groups of four, so the page fits the pager without scrolling: the game's settings, then the board's. */
+    add_label_at(page, LP_TEXT_GAME, 40, 110);
+    add_settings_tile(page, 0, 132, &s_settings_ctx[UI_SETTINGS_PLAYERS], LP_TEXT_PLAYERS, LP_TEXT_NAMES_AND_COLORS);
+    s_table_sub = add_settings_tile(page, 1, 132, &s_settings_ctx[UI_SETTINGS_TABLE], LP_TEXT_TABLE, UI_NO_TEXT);
+    add_settings_tile(page, 0, 204, &s_settings_ctx[UI_SETTINGS_RULES], LP_TEXT_GAME_RULES, LP_TEXT_GAME_RULES_SUB);
+    s_display_sub = add_settings_tile(page, 1, 204, &s_settings_ctx[UI_SETTINGS_DISPLAY], LP_TEXT_DISPLAY, UI_NO_TEXT);
+    add_label_at(page, LP_TEXT_DEVICE, 40, 282);
     lpui_wifi_set_status_label(
-        add_settings_tile(page, 40 + step, quarter, &s_settings_ctx[UI_SETTINGS_WIFI], LP_TEXT_WIFI));
+        add_settings_tile(page, 0, 304, &s_settings_ctx[UI_SETTINGS_WIFI], LP_TEXT_WIFI, UI_NO_TEXT));
     lpui_remote_set_status_label(
-        add_settings_tile(page, 40 + 2 * step, quarter, &s_settings_ctx[UI_SETTINGS_REMOTE], LP_TEXT_REMOTE));
+        add_settings_tile(page, 1, 304, &s_settings_ctx[UI_SETTINGS_REMOTE], LP_TEXT_REMOTE, UI_NO_TEXT));
+    lpui_card_set_status_label(
+        add_settings_tile(page, 0, 376, &s_settings_ctx[UI_SETTINGS_CARD], LP_TEXT_MICROSD_TILE, UI_NO_TEXT));
     lpui_battery_set_status_label(
-        add_settings_tile(page, 40 + 3 * step, quarter, &s_settings_ctx[UI_SETTINGS_BATTERY], LP_TEXT_BATTERY));
+        add_settings_tile(page, 1, 376, &s_settings_ctx[UI_SETTINGS_BATTERY], LP_TEXT_BATTERY, UI_NO_TEXT));
 }
 
 /* ---------- Public ---------- */
@@ -588,15 +564,9 @@ void lpui_menu_refresh(void)
         }
     }
 
-    for (uint8_t i = 0; i < LP_MAX_PLAYERS; i++) {
-        lv_obj_set_style_bg_color(s_color_swatches[i], lpui_seat_color(i), 0);
-    }
     const lp_settings_t *settings = lpui_state.settings;
-    const char *on = lpui_text(LP_TEXT_ON);
-    const char *off = lpui_text(LP_TEXT_OFF);
     lv_label_set_text_fmt(s_table_sub, lpui_text(LP_TEXT_TABLE_SUB), (unsigned)settings->hold_step,
-                          lp_settings_rule(settings, LP_RULE_TURN_COUNTER) ? on : off,
-                          lp_settings_rule(settings, LP_RULE_TURN_TIMER) ? on : off);
+                          lp_settings_rule(settings, LP_RULE_TURN_TIMER) ? lpui_text(LP_TEXT_ON) : lpui_text(LP_TEXT_OFF));
     if (settings->sleep_minutes == 0) {
         lv_label_set_text_fmt(s_display_sub, lpui_text(LP_TEXT_DISPLAY_SUB_NO_SLEEP), (unsigned)settings->brightness);
     } else {

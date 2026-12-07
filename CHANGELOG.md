@@ -8,6 +8,7 @@ What changed in each release of Lifepad. Each release on GitHub carries `lifepad
   - A remote that sleeps to save its battery wakes with a press, and that press ends the turn too.
   - The Remote screen shows whether it is connected, its battery and each press, and can forget it or pair another.
   - Bluetooth is off while the Wi-Fi page is on and while no remote is paired.
+- **Settings page.** Its eight entries are tiles in two groups: **Game** (Players, Table, Game rules, Display) and **Device** (Wi-Fi, Remote, microSD, Battery). Each one has an arrow and a short line with its setting or state.
 
 ## 0.4.1 (2026-12-03)
 

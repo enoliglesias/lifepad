@@ -184,11 +184,13 @@ figcaption h3 { font-size: 15px; margin: 12px 0 4px; }
 .rows { display: flex; flex-direction: column; gap: 8px; }
 .rowi { min-height: 60px; border-radius: 14px; background: var(--surface); display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 16px; font-weight: 700; cursor: pointer; }
 .rowi.compact { min-height: 58px; }
-/* Two rows side by side, for the last line of the Settings page. */
-.rowpair { display: flex; gap: 8px; } .rowpair .rowi { flex: 1; min-width: 0; padding: 0 12px 0 16px; }
-/* The Settings page's last line: three tiles with a one-word caption and no chevron. */
-.rowpair.tri .rowi { padding: 0 14px; } .rowpair.tri .rowi .sub { font-size: 13px; }
-.rowpair.quad .rowi { padding: 0 10px 0 12px; } .rowpair.quad .rowi .sub { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The Settings page: two groups under a caption, each a 2x2 grid of tiles with a one-line caption and a chevron. */
+.settings-groups { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.settings-groups .sgroup + .label { margin-top: 8px; }
+.sgroup { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sgroup .rowi { min-height: 64px; min-width: 0; gap: 6px; padding: 0 12px 0 14px; }
+.sgroup .rowi .grow { min-width: 0; }
+.sgroup .rowi .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .remote-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .remote-list .rowi.off { opacity: .4; cursor: default; }
 .remote-list .bars { display: flex; align-items: flex-end; gap: 3px; height: 16px; }
@@ -1537,16 +1539,20 @@ const pages = [
   () => recordsPage(REC_DEMO),
   () => `<div class="page" data-page="settings">
     ${brand()}<div class="title">Settings<span class="about-chip" title="About">${INFO_ICON}</span></div>
-    <div class="rows">
-      <div class="rowi"><span class="grow">Players<span class="sub">Names and colors per seat</span></span>${SEAT_COLORS.map(c => `<span class="sw" style="background:${c}"></span>`).join('')}<span class="chev">&rsaquo;</span></div>
-      <div class="rowi"><span class="grow">Table<span class="sub">Hold step 5, turn counter on, timer off</span></span><span class="chev">&rsaquo;</span></div>
-      <div class="rowi"><span class="grow">Game rules<span class="sub">Poison, commander damage, Monarch</span></span><span class="chev">&rsaquo;</span></div>
-      <div class="rowi"><span class="grow">Display<span class="sub">Brightness 70 %, sleep after 15 min</span></span><span class="chev">&rsaquo;</span></div>
-      <div class="rowpair quad">
-        <div class="rowi"><span class="grow">microSD<span class="sub">Up to date</span></span></div>
-        <div class="rowi"><span class="grow">Wi-Fi<span class="sub">Turned off</span></span></div>
-        <div class="rowi"><span class="grow">Remote<span class="sub">Connected</span></span></div>
-        <div class="rowi"><span class="grow">Battery<span class="sub">82 %</span></span></div>
+    <div class="settings-groups">
+      <div class="label">Game</div>
+      <div class="sgroup">
+        <div class="rowi"><span class="grow">Players<span class="sub">Names and colors</span></span><span class="chev">&rsaquo;</span></div>
+        <div class="rowi"><span class="grow">Table<span class="sub">Step 5 · timer on</span></span><span class="chev">&rsaquo;</span></div>
+        <div class="rowi"><span class="grow">Game rules<span class="sub">Poison, commander</span></span><span class="chev">&rsaquo;</span></div>
+        <div class="rowi"><span class="grow">Display<span class="sub">70 % · sleep 15 min</span></span><span class="chev">&rsaquo;</span></div>
+      </div>
+      <div class="label">Device</div>
+      <div class="sgroup">
+        <div class="rowi"><span class="grow">Wi-Fi<span class="sub">Turned off</span></span><span class="chev">&rsaquo;</span></div>
+        <div class="rowi"><span class="grow">Remote<span class="sub">Connected</span></span><span class="chev">&rsaquo;</span></div>
+        <div class="rowi"><span class="grow">microSD<span class="sub">Up to date</span></span><span class="chev">&rsaquo;</span></div>
+        <div class="rowi"><span class="grow">Battery<span class="sub">82 %</span></span><span class="chev">&rsaquo;</span></div>
       </div>
     </div>${hints(5)}</div>`,
 ];
@@ -1754,7 +1760,7 @@ const pageNotes = [
   ['Tap the coin to flip it: the black mana skull is heads, the white mana sun tails. The last 8 results stay as chips below.'],
   ['One choice for 2 players and one for 3 to 4. "Face to face" and "Around" flip the far side; "Same side" keeps every panel upright, for players sitting along one edge.'],
   ['The playgroup&rsquo;s records: one card per saved name with a finished game, best first. A card opens that player&rsquo;s detail; the row above opens the group&rsquo;s figures. More in section "Playgroup records".'],
-  ['Top-level rows only, so the page never scrolls inside the pager. Each row opens a sub-screen (section 4); the <b>i</b> beside the title opens About.'],
+  ['Two groups of four tiles, so the page never scrolls inside the pager: <b>Game</b> (Players, Table, Game rules, Display) and <b>Device</b> (Wi-Fi, Remote, microSD, Battery). Each tile has a chevron and opens a sub-screen (section 4); its caption sums up the setting or shows the device&rsquo;s state. The <b>i</b> beside the title opens About.'],
 ];
 pages.forEach((p, i) => {
   const page = el(p());
@@ -2176,7 +2182,7 @@ function wifiScreen(state, phones, percent) {
   };
   show('off');
   figure('wifi-row', 'Wi-Fi: off', [
-    'Settings &rarr; <b>Wi-Fi</b>, the middle tile on the Settings page&rsquo;s last line (its caption: "Turned off"; Wi-Fi is never on outside this screen, and it is off at every boot).',
+    'Settings &rarr; <b>Wi-Fi</b>, the first tile under Device on the Settings page (its caption: "Turned off"; Wi-Fi is never on outside this screen, and it is off at every boot).',
     '<b>Turn on Wi-Fi</b> starts the network; the button reads "Turning on&hellip;" for the fraction of a second that takes. Try it: a phone joins a moment later.',
   ], live, true);
 }
@@ -2307,7 +2313,7 @@ function remoteScreen(state, found = 0, pick = 0) {
   };
   show('none');
   figure('remote-row', 'Remote: none paired', [
-    'Settings &rarr; <b>Remote</b>, the third tile on the Settings page&rsquo;s last line, between Wi-Fi and Battery (its caption: "Not paired", "Connected", "Asleep", or "Paused" while Wi-Fi is on). Bluetooth is off until a remote is paired.',
+    'Settings &rarr; <b>Remote</b>, the tile beside Wi-Fi under Device on the Settings page (its caption: "Not paired", "Connected", "Asleep", or "Paused" while Wi-Fi is on). Bluetooth is off until a remote is paired.',
     'Try it: <b>Pair a remote</b> searches, the remotes nearby appear one by one, and tapping <b>TupSelfie</b> pairs it (the others fail, to show that state). Then tap the test row as if it were the remote.',
   ], live, true);
 }
@@ -2358,7 +2364,7 @@ function cardScreen(state) {
   return screen;
 }
 figure('card-row', 'microSD card: a different copy', [
-  'Settings &rarr; <b>microSD</b> (the first of the three tiles on the Settings page\'s last line, whose caption reads "Up to date", "Differs", "No copy yet", "Unreadable" or "No card"). The copy differs when the card came from another pad, or the board lost its settings in an update.',
+  'Settings &rarr; <b>microSD</b> (the third tile under Device on the Settings page, whose caption reads "Up to date", "Differs", "No copy yet", "Unreadable" or "No card"). The copy differs when the card came from another pad, or the board lost its settings in an update.',
   '<b>Restore settings</b> takes two taps within 3 s, like Reset records. It replaces every setting and saved name at once: the language, brightness, sound and a game in progress (its colors and names) follow straight away. The playgroup records are not part of the copy.',
 ], cardScreen('differs'), true);
 figure('card-row', 'microSD card: up to date', [
@@ -2432,7 +2438,7 @@ function batteryScreen(fitted, usb) {
   return screen;
 }
 figure('battery-row', 'Settings → Battery: off', [
-  'Settings &rarr; <b>Battery</b>, the third tile on the Settings page&rsquo;s last line (its caption reads the level, Charging, No reading, or Not fitted); About is the <b>i</b> button beside the Settings title. Off by default: a board on USB alone shows nothing about a battery.',
+  'Settings &rarr; <b>Battery</b>, the last tile under Device on the Settings page (its caption reads the level, Charging, No reading, or Not fitted); About is the <b>i</b> button beside the Settings title. Off by default: a board on USB alone shows nothing about a battery.',
   'The board cannot tell whether a battery is plugged in while USB is: with no battery, the charger&rsquo;s output reads like a full one, and the charger&rsquo;s status line reads "charging" all the time, so you set it here once.',
 ], batteryScreen(false, false));
 figure('battery-row', 'Settings → Battery: on, on USB', [
@@ -2629,10 +2635,10 @@ const ES = new Map(Object.entries({
   'TAP TO FLIP': 'TOCA PARA LANZAR', 'Layout': 'Disposición', 'Face to face': 'Enfrente',
   'Across the table': 'Uno a cada lado', 'Same side': 'Juntos', 'Side by side': 'Del mismo lado',
   'Around': 'Alrededor', 'Top row flipped': 'Arriba girados', 'All upright': 'Todos derechos', 'Records': 'Récords',
-  'Settings': 'Ajustes', 'Names and colors per seat': 'Nombres y colores por asiento', 'Table': 'Mesa',
-  'Hold step 5, turn counter on, timer off': 'Paso al mantener 5, turnos sí, reloj no', 'Game rules': 'Reglas',
-  'Poison, commander damage, Monarch': 'Veneno, daño de comandante, Monarca', 'Display': 'Pantalla',
-  'Brightness 70 %, sleep after 15 min': 'Brillo 70 %, apagar a los 15 min', 'About': 'Acerca de',
+  'Settings': 'Ajustes', 'Names and colors': 'Nombres y colores', 'Table': 'Mesa',
+  'Step 5 · timer on': 'Paso 5 · reloj sí', 'Game rules': 'Reglas', 'Game': 'Partida', 'Device': 'Dispositivo',
+  'Poison, commander': 'Veneno, comandante', 'Display': 'Pantalla',
+  '70 % · sleep 15 min': '70 % · apagar 15 min', 'About': 'Acerca de',
   'microSD card': 'Tarjeta microSD', 'Backup up to date': 'Copia al día', 'Version, credits': 'Versión, créditos',
   'Card': 'Tarjeta', 'Ready': 'Lista', 'Not found': 'No encontrada', 'Settings copy': 'Copia de ajustes',
   'Up to date': 'Al día', 'Turned off': 'Apagado', 'microSD': 'microSD', 'Wi-Fi': 'Wi-Fi',

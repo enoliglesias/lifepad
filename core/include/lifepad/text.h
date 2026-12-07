@@ -76,17 +76,18 @@
     X(LP_TEXT_ALL_UPRIGHT, "All upright", "Todos derechos")                                                          \
     X(LP_TEXT_TWO_PLAYERS, "2 players", "2 jugadores")                                                               \
     X(LP_TEXT_THREE_FOUR_PLAYERS, "3-4 players", "3-4 jugadores")                                                    \
-    X(LP_TEXT_NAMES_AND_COLORS, "Names and colors per seat", "Nombres y colores por asiento")                        \
+    X(LP_TEXT_NAMES_AND_COLORS, "Names and colors", "Nombres y colores")                                             \
     X(LP_TEXT_TABLE, "Table", "Mesa")                                                                                \
     X(LP_TEXT_GAME_RULES, "Game rules", "Reglas")                                                                    \
-    X(LP_TEXT_GAME_RULES_SUB, "Poison, commander damage, Monarch", "Veneno, daño de comandante, Monarca")            \
+    X(LP_TEXT_GAME_RULES_SUB, "Poison, commander", "Veneno, comandante")                                             \
     X(LP_TEXT_DISPLAY, "Display", "Pantalla")                                                                        \
     X(LP_TEXT_ABOUT, "About", "Acerca de")                                                                           \
-    X(LP_TEXT_TABLE_SUB, "Hold step %u, turn counter %s, timer %s", "Paso al mantener %u, turnos %s, reloj %s")      \
+    X(LP_TEXT_TABLE_SUB, "Step %u · timer %s", "Paso %u · reloj %s")                                                 \
     X(LP_TEXT_ON, "on", "sí")                                                                                        \
     X(LP_TEXT_OFF, "off", "no")                                                                                      \
-    X(LP_TEXT_DISPLAY_SUB_NO_SLEEP, "Brightness %u %%, never sleeps", "Brillo %u %%, no se apaga")                   \
-    X(LP_TEXT_DISPLAY_SUB, "Brightness %u %%, sleep after %u min", "Brillo %u %%, apagar a los %u min")              \
+    X(LP_TEXT_DISPLAY_SUB_NO_SLEEP, "%u %% · never sleeps", "%u %% · no se apaga")                                   \
+    X(LP_TEXT_DISPLAY_SUB, "%u %% · sleep %u min", "%u %% · apagar %u min")                                          \
+    X(LP_TEXT_DEVICE, "Device", "Dispositivo")                                                                       \
     /* Table */                                                                                                      \
     X(LP_TEXT_HOLD_TO_BRING_BACK, "Hold to bring back", "Mantén para volver")                                        \
     X(LP_TEXT_TAP_TO_KEEP_PLAYING, "Tap to keep playing", "Toca para seguir jugando")                                \

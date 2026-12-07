@@ -31,7 +31,7 @@ static const struct {
     {LP_TEXT_RESUME_SUB,            "%s %u %u"},
     {LP_TEXT_FORMAT_SUB_FIXED,      "%d %u"},
     {LP_TEXT_FORMAT_SUB_RANGE,      "%d %u %u"},
-    {LP_TEXT_TABLE_SUB,             "%u %s %s"},
+    {LP_TEXT_TABLE_SUB,             "%u %s"},
     {LP_TEXT_DISPLAY_SUB_NO_SLEEP,  "%u"},
     {LP_TEXT_DISPLAY_SUB,           "%u %u"},
     {LP_TEXT_POISON_N,              "%u"},
